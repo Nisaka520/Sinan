@@ -15,8 +15,11 @@ window.sampleProxy=mode=>{
  const row=(app,proxy,related,direct=0,unknown=0,missing=0)=>({app,proxy,direct,reject:0,unknown,missing,related,relatedProxy:related-direct,relatedDirect:direct})
  const apps=mode==='once'?[row(0,5,5),row(1,4,4,0,1),row(2,1,0,0,0,1)]:
   [row(0,5,5),row(1,mode==='direct'?3:5,4,mode==='direct'?2:0),row(2,2,0)]
- const hits=[[4,1,1,0],[0,3,3,1],[1,0,0,0]]
- apps.forEach((a,i)=>Object.assign(a,{groupHits:hits[i],linked:[5,4,1][i]}))
+ // The same TCPs traverse g2 and g3. Only g4 carries the simulated direct incident.
+ const via=(proxy=0,direct=0)=>({proxy,direct,reject:0,unknown:0})
+ const incident=mode==='direct'
+ const routes=[[via(4),via(1),via(1),via()],[via(),via(3),via(3),incident?via(0,2):via(1)],[via(1),via(),via(),via()]]
+ apps.forEach((a,i)=>Object.assign(a,{groupRoutes:routes[i],linked:[5,incident?5:4,1][i]}))
  const bytes=[[3407872,126615552],[5452595,80740352],[730112,11665408]]
  apps.forEach((a,i)=>Object.assign(a,{upload:bytes[i][0],download:bytes[i][1],measured:a.proxy+a.direct}))
  return {proxy,apps,udp:mode==='once'?[7,1,0,2]:[8,0,0,1]}

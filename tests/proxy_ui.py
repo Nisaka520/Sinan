@@ -10,7 +10,7 @@ def click(action):
 def check(label):
     assert not errors,errors
     oversize=t.evaluate("""()=>[document.documentElement,...document.querySelectorAll(
-      'main,.wrap,.panel,.heading,.proxyGroup,.proxyMember,.proxyIdentity,.proxyRecord,.proxyDiff,.proxyNode,.proxyToolbar,.proxySummary,.proxyDelay,.proxyKey,.nav,dialog[open],.lineReviewCard')]
+      'main,.wrap,.panel,.heading,.proxyGroup,.groupUsage,.groupUsageRows,[data-usage],.proxyMember,.proxyIdentity,.proxyRecord,.proxyDiff,.proxyNode,.proxyToolbar,.proxySummary,.proxyDelay,.proxyKey,.nav,dialog[open],.lineReviewCard')]
       .filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+2).map(e=>[e.className,e.clientWidth,e.scrollWidth])""")
     assert not oversize,(label,w,h,oversize)
     assert t.evaluate("$('rail').scrollHeight<=$('rail').clientHeight+2"),(label,w,h,t.evaluate("[$('rail').scrollHeight,$('rail').clientHeight]"))
@@ -43,6 +43,8 @@ with sync_playwright() as pw:
         assert t.locator('[data-member=n4]').get_attribute('data-level')=='blocked'
         assert t.locator('[data-member=n5]').get_attribute('data-level')=='blocked'
         assert t.locator('[data-member=n1] button').count()==0
+        assert '本组关联 · 5 条 TCP' in t.inner_text('.groupUsage')
+        assert '代理 4' in t.inner_text('[data-usage="0"]') and '未见本组记录' in t.inner_text('[data-usage="1"]')
         check('groups')
         click('lineReview:g1:n5')
         assert '直连或放行' in t.inner_text('dialog')
@@ -50,6 +52,7 @@ with sync_playwright() as pw:
         t.keyboard.press('Escape')
         click('proxy:group:g3')
         assert '节点 06' in t.inner_text('.proxyFlow')
+        assert '本组关联 · 4 条 TCP' in t.inner_text('.groupUsage')
         click('lineReview:g3:n8')
         assert '拒绝出口' in t.inner_text('dialog') and '手动选择型' in t.inner_text('dialog')
         t.keyboard.press('Escape')
@@ -95,11 +98,24 @@ with sync_playwright() as pw:
               proxyDraftMatch({...a,proxy:0,unknown:5},'PROXY',s)[0]==='出口待核实'&&
               proxyDraftMatch({...a,proxy:0,reject:5},'REJECT',s)[0]==='样本相符'
         }""")
-        click('proxy:tab:0')
+        click('proxy:show:g4')
+        assert '直连 2' in t.inner_text('[data-usage="1"]')
+        assert t.locator('.groupSignal').count()==1 and '直连 2' in t.inner_text('.proxyGroup[aria-pressed=true]')
+        check('incident')
+        click('lineReview:g4:n5')
+        assert '直连 2' in t.inner_text('dialog [data-usage="1"]')
+        t.keyboard.press('Escape')
+        click('proxy:group:g1')
+        assert '直连' not in t.inner_text('.groupUsage')
         click('lineReview:g1:n2')
+        assert '直连' not in t.inner_text('dialog .groupUsage') and '直连 2' in t.inner_text('dialog [data-core="1"]')
         assert '相关域名样本直连' in t.inner_text('dialog')
         t.evaluate("act('watch:recover')")
         assert t.evaluate("!modalKind && proxyView.history.length===4 && !gatewaySample.counts[9]")
+        assert not t.locator('.groupSignal').count()
+        click('proxy:group:g4')
+        assert '代理 1' in t.inner_text('[data-usage="1"]') and '直连' not in t.inner_text('.groupUsage')
+        click('proxy:group:g1')
         assert t.locator('[data-member=n2]').get_attribute('data-level')=='review'
         click('lineReview:g1:n2')
         assert '未核实网关关联' in t.inner_text('dialog')
@@ -121,6 +137,7 @@ with sync_playwright() as pw:
             t.get_by_text('快照已过期',exact=True).wait_for(timeout=2500)
             assert t.evaluate("!modalKind && proxyStale()")
         else:t.evaluate("proxyView.current.at-=301000;draw()")
+        assert '过期' in t.inner_text('.groupUsage') and not t.locator('[data-usage]').count()
         click('lineReview:g1:n2')
         assert '已过期' in t.inner_text('dialog')
         click('lineReview:health')
@@ -137,7 +154,7 @@ with sync_playwright() as pw:
           sample:null,finding:{level:'bad',code:'drift',title:'接口变化'}})""")
         assert t.evaluate('!modalKind && !proxyView.current && !gatewaySample')
         t.evaluate("""()=>{for(let i=0;i<65;i++)proxyUpdate({at:Date.now(),...window.sampleProxy('once')})}""")
-        assert t.evaluate("proxyView.history.length===60 && proxyView.history.every(x=>!x.proxy&&!x.nodes&&x.apps.every(a=>!('groupHits' in a)))")
+        assert t.evaluate("proxyView.history.length===60 && proxyView.history.every(x=>!x.proxy&&!x.nodes&&x.apps.every(a=>!('groupRoutes' in a)))")
         click('proxy:tab:2')
         check('many')
         t.evaluate("act('refresh')")

@@ -97,6 +97,18 @@ with patch.object(c.time,'time',return_value=now):
     wire=c.proxy_snapshot(snapshot)
 assert wire=='2,4|selector,g2,3,g2,n2;urltest,n1,1,n1|hysteria2,1,66,29;http,0,-,10;other,-,-,-;direct,1,-,-'
 assert wire.isascii() and all(raw not in wire for raw in [root,sub,node,'private','id-not-exported','novel-type-xyz'])
+# Group numbering follows snapshot priority, not the original adapter order.
+# Repeated hops count once. Never attribute malformed chains or ambiguous pairs.
+paths=[[node,sub,root,sub],['empty',root],[node,sub],[node],[node,{},root],[node,root],[node,sub]]
+connections=[dict(row(i),chains=path) for i,path in zip([1,2,3,4,5,6,6],paths)]
+stdout=io.StringIO()
+with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'), \
+     patch.object(c,'PAIRS',','.join('%d:443' % i for i in range(1,8))), \
+     patch.object(c,'get_json',side_effect=[{'connections':connections},{'proxies':snapshot}]), \
+     patch.object(c,'metric',return_value='-'),contextlib.redirect_stdout(stdout):
+    c.main()
+assert 'apps=pdpppum|3,1,2,0,0,0,0' in stdout.getvalue().splitlines()
+assert all(raw not in stdout.getvalue() for raw in [root,sub,node,client])
 assert c.proxy_snapshot(None)=='-' and c.proxy_snapshot({})=='0,0||'
 for delay in (-1,0,True,1.5,'1',65535,65536):
     assert c.history_fields({'history':[{'time':'bad','delay':delay}]},now)==('-','-','-')
@@ -113,7 +125,7 @@ assert groups[0].startswith('selector,g2,61,g2,') and groups[1].startswith('fall
 assert all(len(g.split(','))<=19 for g in groups) and 'n1' in groups[1].split(',')[3:]
 assert len('|'.join((totals,';'.join(groups),';'.join(nodes))))<5000
 wide_pairs=','.join('%d:443' % i for i in range(1,65))
-wide_rows=[dict(row(i),upload=c.MAX_SAFE_BYTES,download=c.MAX_SAFE_BYTES) for i in range(1,65)]
+wide_rows=[dict(row(i),chains=[members[0]]+list(wide)[60:],upload=c.MAX_SAFE_BYTES,download=c.MAX_SAFE_BYTES) for i in range(1,65)]
 stdout=io.StringIO()
 with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'),patch.object(c,'PAIRS',wide_pairs), \
      patch.object(c,'get_json',side_effect=[{'connections':wide_rows},{'proxies':wide}]) as get, \
@@ -121,6 +133,8 @@ with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'),patch.ob
     c.main()
 wire=stdout.getvalue()
 assert len(wire.encode('ascii'))<8192-512  # Leave room for the host status section.
+# TrustTunnel is displayed but has no verified route classification.
+assert ('apps='+'u'*64+'|'+','.join(['4095']*64)) in wire.splitlines()
 assert wire.count('9007199254740991')==128 and wire.endswith('udp=0,0,0,0\n')
 assert client not in wire and all(name not in wire for name in wide)
 assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']

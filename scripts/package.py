@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.21.0'
+out=dist/'release'/'0.22.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.21.0-Source.zip'
-console='RouteDeck-Console-0.21.0-x64.zip'
-preview='RouteDeck-0.21.0.html'
+source='RouteDeck-0.22.0-Source.zip'
+console='RouteDeck-Console-0.22.0-x64.zip'
+preview='RouteDeck-0.22.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):

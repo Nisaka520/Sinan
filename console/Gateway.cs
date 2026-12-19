@@ -183,7 +183,7 @@ internal sealed partial class ConsoleHost {
         try{
             if(loading||observing||probing||PathReference.Inspect(ReferenceFile,state,plans)[0]!="match")return;
 #if DECKTEST
-            result=GatewayResult("kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=ok|2|0|0|0|1|1|2|2|1|0\nproxy=1,2|selector,n1,2,n1,n2|hysteria2,1,32,60;trojan,1,111,180\napps=Ppm\nbytes=2048,4194304;0,8192;-\nudp=1,2,0,1",3,1,"012",true);
+            result=GatewayResult("kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=ok|2|0|0|0|1|1|2|2|1|0\nproxy=1,2|selector,n1,2,n1,n2|hysteria2,1,32,60;trojan,1,111,180\napps=Ppm|1,1,0\nbytes=2048,4194304;0,8192;-\nudp=1,2,0,1",3,1,"012",true);
 #else
             using(var dialog=new GatewayWindow(state,ReferenceFile)){
                 if(dialog.ShowDialog(this)==DialogResult.OK)result=dialog.Result;

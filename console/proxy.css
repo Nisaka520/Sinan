@@ -16,6 +16,17 @@
 .proxyGroup b,.proxyIdentity b{font-weight:550}
 .proxyGroups,.proxyNodeList,.proxyMemberList,.proxyRecordList{max-height:max(280px,55vh);overflow:auto;scrollbar-width:thin;scrollbar-color:#49515b transparent}
 .proxyFlow{min-height:52px;flex-wrap:wrap;padding:10px var(--pad)}
+.groupUsage{background:var(--section);border-top:1px solid var(--line);padding:11px var(--pad);font-size:12px;color:var(--text-secondary)}
+.groupUsageHead{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:11px}
+.groupUsageHead strong{font-size:12px;color:var(--focus-ring)}
+.groupUsageRows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+.groupUsageRows>div{min-width:0;overflow-wrap:anywhere;line-height:1.65}
+.groupUsageRows>div+div{padding-left:10px;border-left:1px solid var(--line)}
+.groupUsageRows b{font-weight:550;color:var(--text-primary)}
+.groupUsageRows .red,.proxyGroup .groupSignal.red{color:var(--accent)}
+.groupUsageRows .amber,.proxyGroup .groupSignal.amber{color:var(--focus-ring)}
+.proxyJump{display:inline;border:0;border-radius:3px;padding:2px;background:transparent;font:inherit;color:var(--focus-ring);text-decoration:underline;text-underline-offset:3px}
+.proxyJump:hover{background:var(--bg-panel-hover)}
 .proxyFlow small{margin-right:8px}
 .proxyFlow span:last-child{color:#4cc9b6}
 .proxyFlow .icon,.proxyIdentity>.icon{color:var(--text-muted)}

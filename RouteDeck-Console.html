@@ -906,6 +906,17 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 .proxyGroup b,.proxyIdentity b{font-weight:550}
 .proxyGroups,.proxyNodeList,.proxyMemberList,.proxyRecordList{max-height:max(280px,55vh);overflow:auto;scrollbar-width:thin;scrollbar-color:#49515b transparent}
 .proxyFlow{min-height:52px;flex-wrap:wrap;padding:10px var(--pad)}
+.groupUsage{background:var(--section);border-top:1px solid var(--line);padding:11px var(--pad);font-size:12px;color:var(--text-secondary)}
+.groupUsageHead{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;font-size:11px}
+.groupUsageHead strong{font-size:12px;color:var(--focus-ring)}
+.groupUsageRows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+.groupUsageRows>div{min-width:0;overflow-wrap:anywhere;line-height:1.65}
+.groupUsageRows>div+div{padding-left:10px;border-left:1px solid var(--line)}
+.groupUsageRows b{font-weight:550;color:var(--text-primary)}
+.groupUsageRows .red,.proxyGroup .groupSignal.red{color:var(--accent)}
+.groupUsageRows .amber,.proxyGroup .groupSignal.amber{color:var(--focus-ring)}
+.proxyJump{display:inline;border:0;border-radius:3px;padding:2px;background:transparent;font:inherit;color:var(--focus-ring);text-decoration:underline;text-underline-offset:3px}
+.proxyJump:hover{background:var(--bg-panel-hover)}
 .proxyFlow small{margin-right:8px}
 .proxyFlow span:last-child{color:#4cc9b6}
 .proxyFlow .icon,.proxyIdentity>.icon{color:var(--text-muted)}
@@ -1288,8 +1299,11 @@ window.sampleProxy=mode=>{
  const row=(app,proxy,related,direct=0,unknown=0,missing=0)=>({app,proxy,direct,reject:0,unknown,missing,related,relatedProxy:related-direct,relatedDirect:direct})
  const apps=mode==='once'?[row(0,5,5),row(1,4,4,0,1),row(2,1,0,0,0,1)]:
   [row(0,5,5),row(1,mode==='direct'?3:5,4,mode==='direct'?2:0),row(2,2,0)]
- const hits=[[4,1,1,0],[0,3,3,1],[1,0,0,0]]
- apps.forEach((a,i)=>Object.assign(a,{groupHits:hits[i],linked:[5,4,1][i]}))
+ // The same TCPs traverse g2 and g3. Only g4 carries the simulated direct incident.
+ const via=(proxy=0,direct=0)=>({proxy,direct,reject:0,unknown:0})
+ const incident=mode==='direct'
+ const routes=[[via(4),via(1),via(1),via()],[via(),via(3),via(3),incident?via(0,2):via(1)],[via(1),via(),via(),via()]]
+ apps.forEach((a,i)=>Object.assign(a,{groupRoutes:routes[i],linked:[5,incident?5:4,1][i]}))
  const bytes=[[3407872,126615552],[5452595,80740352],[730112,11665408]]
  apps.forEach((a,i)=>Object.assign(a,{upload:bytes[i][0],download:bytes[i][1],measured:a.proxy+a.direct}))
  return {proxy,apps,udp:mode==='once'?[7,1,0,2]:[8,0,0,1]}
@@ -2789,7 +2803,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.21.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.22.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2837,7 +2851,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.21.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.22.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2851,7 +2865,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.21.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.22.0',order:0});break
  }
 }
 
@@ -3402,7 +3416,7 @@ function proxyUpdate(sample,reset=false){
  v.filter=0;v.sort=false
  if(!sample)return
  v.previous=true
- v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps?.map(({groupHits,linked,...counts})=>counts)||null})
+ v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps?.map(({groupRoutes,linked,...counts})=>counts)||null})
  v.history.length=Math.min(60,v.history.length)
  if((!sample.proxy&&!sample.apps)||proxyStale())return
  // Re-evaluate freshness as each existing reading crosses the limit. Never poll the controller.
@@ -3516,6 +3530,14 @@ function proxyMember(data,g,id,inputs){
   <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[level]):''}${text}</span>
  </div>`
 }
+function proxyGroupSignal(id,stale){
+ const {rows}=lineGroupUsage(proxyView.current,id,stale)
+ if(!rows)return ''
+ const count=k=>rows.reduce((sum,row)=>sum+row.counts[k],0)
+ const direct=count('direct'),reject=count('reject'),unknown=count('unknown')
+ const issues=[direct&&'直连 '+direct,reject&&'拒绝 '+reject,unknown&&'未定 '+unknown].filter(Boolean)
+ return issues.length?`<small class="groupSignal ${direct||reject?'red':'amber'}">${issues.join(' · ')}</small>`:''
+}
 function proxyGroups(data){
  const g=data.groups.find(x=>x.id===proxyView.group)
  const inputs=lineInputs()
@@ -3523,10 +3545,11 @@ function proxyGroups(data){
  return `<div class="proxySplit">
   <section class="panel proxySidebar">${panelHead('策略组',tag(data.groups.length+' / '+data.totalGroups))}
    <div class="proxyGroups">${data.groups.map(item=>`<button class="proxyGroup" data-act="proxy:group:${item.id}" aria-pressed="${item===g}">
-    <span><b>${proxyAlias(item.id)}</b><small>${proxyType(item.type)}</small></span><span>${item.total} ${icon('right',14)}</span></button>`).join('')}</div>
+    <span><b>${proxyAlias(item.id)}</b><small>${proxyType(item.type)}</small>${proxyGroupSignal(item.id,inputs.context.stale)}</span><span>${item.total} ${icon('right',14)}</span></button>`).join('')}</div>
   </section>
   <section class="panel proxyMembers">
    <div class="proxyFlow"><small>当前选择</small>${proxyChain(data,g)}</div>
+   ${lineGroupPanel(proxyView.current,g.id,inputs.context.stale)}
    <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
    <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id,inputs)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
    <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}仅离线演练</div>
@@ -3571,10 +3594,15 @@ function proxyDraftContext(){
  const draft=profiles.list.includes(proxyView.draft)?proxyView.draft:linked||currentProfile()
  return {draft,linked:draft===linked}
 }
-function proxyEvidence(a){
- if(!a?.groupHits||proxyStale())return ''
- const hits=a.groupHits.flatMap((n,i)=>n?[proxyAlias('g'+(i+1))+' × '+n]:[])
- const rest=a.proxy+a.direct+a.reject+a.unknown+a.missing-a.linked
+function proxyEvidence(a,interactive=false){
+ if(!a?.groupRoutes||proxyStale())return ''
+ const hits=a.groupRoutes.flatMap((r,i)=>{
+  const n=lineRouteCount(r),id='g'+(i+1)
+  if(!n)return []
+  const label=proxyAlias(id)+' × '+n
+  return [interactive?`<button class="proxyJump" data-act="proxy:show:${id}" aria-label="查看${proxyAlias(id)}的关联应用">${label}</button>`:label]
+ })
+ const rest=lineRouteCount(a)+a.missing-a.linked
  if(rest)hits.push('未关联 '+rest)
  return hits.length?'<small style="white-space:normal">'+hits.join(' · ')+'</small>':''
 }
@@ -3592,7 +3620,7 @@ function proxyCompare(){
   const details=a?['代理 '+a.proxy,`<span class="${a.direct?'red':''}">直连 ${a.direct}</span>`,`<span class="${a.reject?'red':''}">拒绝 ${a.reject}</span>`,'未定 '+(a.unknown+a.missing)].join('　'):'—'
   return `<div class="proxyDiff" data-compare="${i}">
    <b>${app}</b><span>${routesByName[expected.target]}<small>${expected.index<0?'默认路径':'规则 '+(expected.index+1)}</small></span>
-   <span>${details}${proxyEvidence(a)}</span><span>${tag(label,tone)}</span></div>`
+   <span>${details}${proxyEvidence(a,true)}</span><span>${tag(label,tone)}</span></div>`
  }).join('')
  const scope=linked?'已关联当前网关':'仅供对照，未核实网关关联'
  const changed=ruleWire(draft.base)!==ruleWire(draft.model)
@@ -3600,7 +3628,7 @@ function proxyCompare(){
   ${panelHead('草稿与出口',choice,scope+(changed?' · 含未保存修改':''))}
   <div class="proxyDiff proxyColumns"><span>应用</span><span>草稿试算</span><span>最新联查 · ${sample?date(sample.at):'尚无记录'}</span><span>核对结果</span></div>
   ${rows}
-  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 组号仅限本次快照。一条 TCP 可经过多个组，次数不能相加。未关联含未匹配和组未展示。</div>
+  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 点击组号查看本次关联应用。一条 TCP 可经过多个组，次数不能相加。未关联含未匹配和组未展示。</div>
  </section><div class="hint">${icon('info',15)}<span>试算依据本地进程名规则。样本相符不能证明草稿已下发或实际命中。红色出口数字表示观察到直连或拒绝，即使符合草稿也请核对。</span></div>`
 }
 document.addEventListener('change',event=>{
@@ -3612,7 +3640,7 @@ document.addEventListener('change',event=>{
 function proxyPage(){
  const data=proxyView.current?.proxy
  const v=proxyView
- const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'编号只对当前快照有效。延迟取自 Mihomo 历史，未发起测速。上报状态不能保证实际连通性。'
+ const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'组号只在本次快照中有效。既有连接的出口可能与当前选择不同。嵌套组的连接数不能相加。延迟取自历史记录。'
  const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
  return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对','变更前核对'],'proxy:tab:',v.tab)}
   <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
@@ -3622,6 +3650,12 @@ function proxyPage(){
 }
 function proxyAction(key){
  const v=proxyView,[what,arg]=key.split(':')
+ if(what==='show'&&v.tab===3&&!proxyStale()&&v.current?.proxy?.groups.some(g=>g.id===arg)){
+  v.group=arg;v.tab=0
+  draw()
+  document.querySelector('.proxyGroup[aria-pressed=true]')?.focus()
+  return
+ }
  if(what==='group'&&v.current?.proxy?.groups.some(g=>g.id===arg))v.group=arg
  else if(what==='tab'&&/^[01234]$/.test(arg))v.tab=+arg
  else if(['pin','unpin','safety'].includes(what))return lineSafetyAction(what,arg)
@@ -3686,7 +3720,7 @@ function inspectLineSafety({context,core,sample,local,preflight,returnTypeKnown}
   add('original','原线路回退条件',!fresh?'unknown':bad?'blocked':history?'ok':'unknown',!fresh?'当前快照不可用':
    bad?'原出口失活、直连或拒绝，不能作为可靠回退目标':history?'原出口有近期代理记录，实际回退未验证':'原出口、可用状态或近 5 分钟的延迟记录未核实')
  }
- const mapped=captured&&sample.apps?.every(a=>a.groupHits)?sample.apps.reduce((n,a)=>n+a.linked,0):null
+ const mapped=captured&&sample.apps?.every(a=>a.groupRoutes)?sample.apps.reduce((n,a)=>n+a.linked,0):null
  add('mapping','应用与策略组','unknown',mapped==null?'暂无有效连接链记录，无法预测候选出口':
   `本次 ${sample.size} 条 TCP 中有 ${mapped} 条关联到展示组，详见草稿核对。候选出口仍待验证`)
  add('protocols','DNS、IPv6 与 UDP','unknown',fresh&&context.udpDirect>0?'同一来源出现 UDP 直连，无法归属应用':'缺少 DNS、IPv6 和 UDP 的端到端路径证据')
@@ -3795,6 +3829,30 @@ function lineCoreAssessment(targets,sample,linked,stale){
  return {rows,linked,draftBlocked,observedBlocked,uncertain:!linked||rows.some(r=>r.gap)}
 }
 
+const lineRouteCount=r=>r.proxy+r.direct+r.reject+r.unknown
+function lineGroupUsage(sample,groupId,stale){
+ if(stale)return {note:'快照已过期，请重新联查'}
+ if(sample?.status==='empty')return {note:'本次没有已选 TCP 连接'}
+ const groups=sample?.proxy?.groups
+ const index=groups?.findIndex(g=>g.id===groupId)??-1
+ const unavailable={note:'本次未取得完整的应用与策略组记录'}
+ if(index<0||sample.status!=='ok'||sample.apps?.length!==3)return unavailable
+ let total=0,unlinked=0
+ const rows=[]
+ for(let i=0;i<3;i++){
+  const a=sample.apps.find(r=>r.app===i)
+  if(!a?.groupRoutes||a.groupRoutes.length!==groups.length)return unavailable
+  const r=a.groupRoutes[index]
+  if(!r||!['proxy','direct','reject','unknown'].every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<=a[k]))return unavailable
+  const hits=lineRouteCount(r),size=lineRouteCount(a)+a.missing
+  if(!Number.isInteger(a.linked)||a.linked<hits||a.linked>size-a.missing)return unavailable
+  total+=hits
+  unlinked+=size-a.linked
+  rows.push({app:i,hits,size,counts:r})
+ }
+ return {total,unlinked,skipped:sample.skipped,rows}
+}
+
 const lineDuration=20000
 function lineDrillPlan(preflight,core){
  const {current,candidate,level}=preflight
@@ -3816,7 +3874,7 @@ function lineDrillStep(plan,event,now,monotonic){
  if(reason==='tick')return {...plan,remaining:Math.min(plan.remaining,lineDuration-elapsed)}
  return {...plan,phase:'reverted',selected:plan.original,reason}
 }
-if(typeof module==='object'&&module.exports)module.exports={lineCoreAssessment,lineDrillPlan,lineDrillStep}
+if(typeof module==='object'&&module.exports)module.exports={lineGroupUsage,lineCoreAssessment,lineDrillPlan,lineDrillStep}
 
 'use strict'
 const lineAgeLimit=300
@@ -4031,6 +4089,19 @@ function lineEvidence(groupId,candidateId,inputs=lineInputs()){
  const plan=lineDrillPlan(preflight,inputs.core)
  return {...inputs,preflight,plan}
 }
+function lineGroupPanel(sample,groupId,stale){
+ const {note,total,rows,unlinked,skipped}=lineGroupUsage(sample,groupId,stale)
+ if(note)return `<div class="groupUsage muted">本组关联 · ${note}</div>`
+ const items=rows.map(({app,hits,size,counts:r})=>{
+  const breakdown=[['代理',r.proxy],['直连',r.direct,'red'],['拒绝',r.reject,'red'],['未定',r.unknown,'amber']]
+   .filter(([,n])=>n).map(([name,n,tone])=>`<span class="${tone||''}">${name} ${n}</span>`).join('　')
+  return `<div data-usage="${app}"><b>${proxyApps[app]}</b><div>${hits?breakdown:size?'未见本组记录':'无样本'}</div></div>`
+ }).join('')
+ const gaps=[unlinked&&`${unlinked} 条未关联展示组`,skipped&&`${skipped} 条未纳入`].filter(Boolean)
+ return `<section class="groupUsage" aria-label="本组关联应用">
+  <div class="groupUsageHead"><strong>本组关联 · ${total} 条 TCP</strong><span>${gaps.length?'整份快照另有 '+gaps.join('、'):'仅统计本次连接链'}</span></div>
+  <div class="groupUsageRows">${items}</div></section>`
+}
 function lineCoreTable({draft,core,wire}){
  const name=draft?(hide?'方案 '+(profiles.list.indexOf(draft)+1):esc(draft.name)):'无法读取草稿'
  const scope=core.linked?'已关联当前网关':'未核实网关关联'
@@ -4044,7 +4115,7 @@ function lineCoreTable({draft,core,wire}){
    <td>${tag(label,divergence?'red':gap?'amber':'teal')}${divergence&&gap?' '+gap:''}</td></tr>`
  }).join('')
  return `<section class="lineCore"><h3>核心应用 · 均需代理</h3><p>${name} · ${scope}${changed}</p>
-  <table><thead><tr><th>应用</th><th>草稿试算</th><th>联查出口 · TCP</th><th>样本核对</th></tr></thead>
+  <table><thead><tr><th>应用</th><th>草稿试算</th><th>全部出口 · TCP</th><th>样本核对</th></tr></thead>
   <tbody>${rows}</tbody></table>
   <p>组号仅表示本次连接链中的记录，嵌套组可重复计数，无法预测切换后的出口。</p></section>`
 }
@@ -4074,6 +4145,7 @@ function openLineReview(groupId,candidateId){
   ${lineSafetyDetails(safety)}
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
+  ${lineGroupPanel(sample,groupId,evidence.context.stale)}
   ${lineCoreTable(evidence)}
   ${reasons.length?`<section><h3>预检依据</h3>${list(reasons)}</section>`:''}
   <p class="lineReviewNote">只读内存快照。演练仅模拟选择和 20 秒回退。${preflight.unverified.map(esc).join('')}</p></div>`,
@@ -4912,7 +4984,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.21.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.22.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):

@@ -10,7 +10,13 @@ internal sealed partial class ConsoleHost {
         RequireTest(GatewayResult(sys+"audit=empty\nproxy=0,0||\napps=",0,1,"").proxy!=null,"no TCP with proxy state");
         RequireTest(GatewayResult(sys+"audit=missing\nproxy=-\napps=",1,1,"1").apps==null,"missing Python");
         var linked=GatewayResult(sys+report+"|1,1,0",3,1,"002").apps;
-        RequireTest(linked[0].groupHits[0]==2&&linked[0].linked==2&&linked[2].linked==0,"group evidence");
+        RequireTest(linked[0].groupRoutes[0].proxy==2&&linked[0].linked==2&&linked[2].linked==0,"group evidence");
+        var nested=ParseAppRoutes("000012","apps=PDruPm|3,2,1,3,0,0",new[]{2,1,1,1,1,3,0,0,2,1},null,2);
+        var first=nested[0].groupRoutes[0];
+        var second=nested[0].groupRoutes[1];
+        RequireTest(first.proxy==1&&first.direct==0&&first.reject==1&&first.unknown==1&&
+            second.proxy==1&&second.direct==1&&second.reject==0&&second.unknown==1&&
+            nested[0].linked==4&&nested[1].groupRoutes[0].proxy==0&&nested[2].linked==0,"nested group route attribution");
         foreach(var bad in new[]{"|2,0,0","|1,1,1","|1,0","|1,0,0|0"})Reject(()=>GatewayResult(sys+report+bad,3,1,"012"));
         Reject(()=>GatewayResult(sys+report,3,1,"00"));
         Reject(()=>GatewayResult(sys+report.Replace("Ppm","ppm"),3,1,"012"));
@@ -25,6 +31,7 @@ internal sealed partial class ConsoleHost {
             await Expect("gatewayReady() && page===12");
             await core.ExecuteScriptAsync("act('gateway')");
             await Expect("proxyView.current?.proxy?.groups[0].now==='n1' && proxyView.history.length===1 && document.querySelectorAll('[data-member]').length===2");
+            await Expect("document.querySelector('.groupUsage').innerText.includes('本组关联 · 2 条 TCP') && !('groupRoutes' in proxyView.history[0].apps[0])");
             await core.ExecuteScriptAsync("act('lineReview:g1:n2')");
             await Expect("modalKind==='lineReview' && $('modal').innerText.includes('111 ms') && $('modal').innerText.includes('32 ms')");
             await Expect("lineReview.plan.blocked && document.querySelectorAll('[data-core]').length===3");

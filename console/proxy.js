@@ -23,7 +23,7 @@ function proxyUpdate(sample,reset=false){
  v.filter=0;v.sort=false
  if(!sample)return
  v.previous=true
- v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps?.map(({groupHits,linked,...counts})=>counts)||null})
+ v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps?.map(({groupRoutes,linked,...counts})=>counts)||null})
  v.history.length=Math.min(60,v.history.length)
  if((!sample.proxy&&!sample.apps)||proxyStale())return
  // Re-evaluate freshness as each existing reading crosses the limit. Never poll the controller.
@@ -137,6 +137,14 @@ function proxyMember(data,g,id,inputs){
   <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[level]):''}${text}</span>
  </div>`
 }
+function proxyGroupSignal(id,stale){
+ const {rows}=lineGroupUsage(proxyView.current,id,stale)
+ if(!rows)return ''
+ const count=k=>rows.reduce((sum,row)=>sum+row.counts[k],0)
+ const direct=count('direct'),reject=count('reject'),unknown=count('unknown')
+ const issues=[direct&&'直连 '+direct,reject&&'拒绝 '+reject,unknown&&'未定 '+unknown].filter(Boolean)
+ return issues.length?`<small class="groupSignal ${direct||reject?'red':'amber'}">${issues.join(' · ')}</small>`:''
+}
 function proxyGroups(data){
  const g=data.groups.find(x=>x.id===proxyView.group)
  const inputs=lineInputs()
@@ -144,10 +152,11 @@ function proxyGroups(data){
  return `<div class="proxySplit">
   <section class="panel proxySidebar">${panelHead('策略组',tag(data.groups.length+' / '+data.totalGroups))}
    <div class="proxyGroups">${data.groups.map(item=>`<button class="proxyGroup" data-act="proxy:group:${item.id}" aria-pressed="${item===g}">
-    <span><b>${proxyAlias(item.id)}</b><small>${proxyType(item.type)}</small></span><span>${item.total} ${icon('right',14)}</span></button>`).join('')}</div>
+    <span><b>${proxyAlias(item.id)}</b><small>${proxyType(item.type)}</small>${proxyGroupSignal(item.id,inputs.context.stale)}</span><span>${item.total} ${icon('right',14)}</span></button>`).join('')}</div>
   </section>
   <section class="panel proxyMembers">
    <div class="proxyFlow"><small>当前选择</small>${proxyChain(data,g)}</div>
+   ${lineGroupPanel(proxyView.current,g.id,inputs.context.stale)}
    <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
    <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id,inputs)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
    <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}仅离线演练</div>
@@ -192,10 +201,15 @@ function proxyDraftContext(){
  const draft=profiles.list.includes(proxyView.draft)?proxyView.draft:linked||currentProfile()
  return {draft,linked:draft===linked}
 }
-function proxyEvidence(a){
- if(!a?.groupHits||proxyStale())return ''
- const hits=a.groupHits.flatMap((n,i)=>n?[proxyAlias('g'+(i+1))+' × '+n]:[])
- const rest=a.proxy+a.direct+a.reject+a.unknown+a.missing-a.linked
+function proxyEvidence(a,interactive=false){
+ if(!a?.groupRoutes||proxyStale())return ''
+ const hits=a.groupRoutes.flatMap((r,i)=>{
+  const n=lineRouteCount(r),id='g'+(i+1)
+  if(!n)return []
+  const label=proxyAlias(id)+' × '+n
+  return [interactive?`<button class="proxyJump" data-act="proxy:show:${id}" aria-label="查看${proxyAlias(id)}的关联应用">${label}</button>`:label]
+ })
+ const rest=lineRouteCount(a)+a.missing-a.linked
  if(rest)hits.push('未关联 '+rest)
  return hits.length?'<small style="white-space:normal">'+hits.join(' · ')+'</small>':''
 }
@@ -213,7 +227,7 @@ function proxyCompare(){
   const details=a?['代理 '+a.proxy,`<span class="${a.direct?'red':''}">直连 ${a.direct}</span>`,`<span class="${a.reject?'red':''}">拒绝 ${a.reject}</span>`,'未定 '+(a.unknown+a.missing)].join('　'):'—'
   return `<div class="proxyDiff" data-compare="${i}">
    <b>${app}</b><span>${routesByName[expected.target]}<small>${expected.index<0?'默认路径':'规则 '+(expected.index+1)}</small></span>
-   <span>${details}${proxyEvidence(a)}</span><span>${tag(label,tone)}</span></div>`
+   <span>${details}${proxyEvidence(a,true)}</span><span>${tag(label,tone)}</span></div>`
  }).join('')
  const scope=linked?'已关联当前网关':'仅供对照，未核实网关关联'
  const changed=ruleWire(draft.base)!==ruleWire(draft.model)
@@ -221,7 +235,7 @@ function proxyCompare(){
   ${panelHead('草稿与出口',choice,scope+(changed?' · 含未保存修改':''))}
   <div class="proxyDiff proxyColumns"><span>应用</span><span>草稿试算</span><span>最新联查 · ${sample?date(sample.at):'尚无记录'}</span><span>核对结果</span></div>
   ${rows}
-  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 组号仅限本次快照。一条 TCP 可经过多个组，次数不能相加。未关联含未匹配和组未展示。</div>
+  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 点击组号查看本次关联应用。一条 TCP 可经过多个组，次数不能相加。未关联含未匹配和组未展示。</div>
  </section><div class="hint">${icon('info',15)}<span>试算依据本地进程名规则。样本相符不能证明草稿已下发或实际命中。红色出口数字表示观察到直连或拒绝，即使符合草稿也请核对。</span></div>`
 }
 document.addEventListener('change',event=>{
@@ -233,7 +247,7 @@ document.addEventListener('change',event=>{
 function proxyPage(){
  const data=proxyView.current?.proxy
  const v=proxyView
- const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'编号只对当前快照有效。延迟取自 Mihomo 历史，未发起测速。上报状态不能保证实际连通性。'
+ const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'组号只在本次快照中有效。既有连接的出口可能与当前选择不同。嵌套组的连接数不能相加。延迟取自历史记录。'
  const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
  return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对','变更前核对'],'proxy:tab:',v.tab)}
   <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
@@ -243,6 +257,12 @@ function proxyPage(){
 }
 function proxyAction(key){
  const v=proxyView,[what,arg]=key.split(':')
+ if(what==='show'&&v.tab===3&&!proxyStale()&&v.current?.proxy?.groups.some(g=>g.id===arg)){
+  v.group=arg;v.tab=0
+  draw()
+  document.querySelector('.proxyGroup[aria-pressed=true]')?.focus()
+  return
+ }
  if(what==='group'&&v.current?.proxy?.groups.some(g=>g.id===arg))v.group=arg
  else if(what==='tab'&&/^[01234]$/.test(arg))v.tab=+arg
  else if(['pin','unpin','safety'].includes(what))return lineSafetyAction(what,arg)

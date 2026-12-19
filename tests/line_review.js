@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const test=require('node:test')
 const vm=require('node:vm')
 const {inspectLine}=require('../console/line-review.js')
-const {lineCoreAssessment,lineDrillPlan,lineDrillStep}=require('../console/line-drill.js')
+const {lineGroupUsage,lineCoreAssessment,lineDrillPlan,lineDrillStep}=require('../console/line-drill.js')
 
 const context={match:true,pending:false,stale:false,age:15,ready:true,counts:[4,0,0,0,0,3,1,2,3,0]}
 const group=(id,now,members,type='selector',total=members.length)=>({id,type,now,members,total})
@@ -213,6 +213,31 @@ test('cancel, invalidation and close restore the original choice exactly once',(
   assert.equal(lineDrillStep(result,'confirm',100002,402),result)
  }
 })
+test('selected group shows only its observed exits, never inherited parent or unrelated traffic',()=>{
+ const counts=(proxy,direct=0)=>({proxy,direct,unknown:0,reject:0})
+ const apps=[
+  {app:0,...counts(2,1),missing:1,linked:3,groupRoutes:[counts(2),counts(2,1)]},
+  {app:1,...counts(1),missing:0,linked:0,groupRoutes:[counts(0),counts(0)]},
+  {app:2,...counts(0),missing:0,linked:0,groupRoutes:[counts(0),counts(0)]}
+ ]
+ const s={status:'ok',apps,skipped:2,proxy:{groups:[{id:'g1'},{id:'g2'}]}}
+ const one=lineGroupUsage(s,'g1',false)
+ assert.equal(one.total,2)
+ assert.equal(one.unlinked,2)
+ assert.equal(one.skipped,2)
+ assert.equal(one.rows[0].counts.direct,0)
+ assert.equal(one.rows[1].size,1)
+ assert.equal(one.rows[2].size,0)
+ assert.equal(lineGroupUsage(s,'g2',false).rows[0].counts.direct,1)
+ assert.equal(lineGroupUsage(s,'g1',true).rows,undefined)
+ assert.equal(lineGroupUsage(s,'g3',false).rows,undefined)
+ assert.equal(lineGroupUsage({...s,status:'partial'},'g1',false).rows,undefined)
+ assert.equal(lineGroupUsage({...s,status:'empty'},'g1',false).rows,undefined)
+ const next={...s,apps:[{...apps[0],groupRoutes:[counts(0),counts(2,1)]},...apps.slice(1)]}
+ assert.equal(lineGroupUsage(next,'g1',false).total,0)
+ delete next.apps[0].groupRoutes
+ assert.equal(lineGroupUsage(next,'g1',false).rows,undefined)
+})
 test('the modal renders aliases and blocks rehearsal when no draft is readable',()=>{
  const calls=[]
  const browser={
@@ -220,7 +245,7 @@ test('the modal renders aliases and blocks rehearsal when no draft is readable',
   state:{active:[{}]},reference:['match'],snapshot:'',loading:false,problem:'',hide:true,modalKind:'',
   trialCore:['ChatGPT.exe','Codex.exe','codex-app-server.exe'],proxyApps:['ChatGPT','Codex','codex-app-server'],
   proxyDraftContext:()=>({draft:null,linked:false}),routesByName:{},setInterval:()=>1,
-  lineCoreAssessment,lineDrillPlan,lineDrillStep,
+  lineGroupUsage,lineCoreAssessment,lineDrillPlan,lineDrillStep,
   proxyEvidence:()=>"",proxyAlias:id=>({'g1':'策略组 01','n1':'节点 01','n2':'节点 02'}[id]||'未读取'),
   esc:String,tag:title=>title,button:(key,label)=>`${key} ${label}`,
   dialog:(kind,title,body,actions)=>{browser.modalKind=kind;calls.push({kind,title,body,actions})},

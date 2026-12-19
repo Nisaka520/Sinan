@@ -211,6 +211,19 @@ function lineEvidence(groupId,candidateId,inputs=lineInputs()){
  const plan=lineDrillPlan(preflight,inputs.core)
  return {...inputs,preflight,plan}
 }
+function lineGroupPanel(sample,groupId,stale){
+ const {note,total,rows,unlinked,skipped}=lineGroupUsage(sample,groupId,stale)
+ if(note)return `<div class="groupUsage muted">本组关联 · ${note}</div>`
+ const items=rows.map(({app,hits,size,counts:r})=>{
+  const breakdown=[['代理',r.proxy],['直连',r.direct,'red'],['拒绝',r.reject,'red'],['未定',r.unknown,'amber']]
+   .filter(([,n])=>n).map(([name,n,tone])=>`<span class="${tone||''}">${name} ${n}</span>`).join('　')
+  return `<div data-usage="${app}"><b>${proxyApps[app]}</b><div>${hits?breakdown:size?'未见本组记录':'无样本'}</div></div>`
+ }).join('')
+ const gaps=[unlinked&&`${unlinked} 条未关联展示组`,skipped&&`${skipped} 条未纳入`].filter(Boolean)
+ return `<section class="groupUsage" aria-label="本组关联应用">
+  <div class="groupUsageHead"><strong>本组关联 · ${total} 条 TCP</strong><span>${gaps.length?'整份快照另有 '+gaps.join('、'):'仅统计本次连接链'}</span></div>
+  <div class="groupUsageRows">${items}</div></section>`
+}
 function lineCoreTable({draft,core,wire}){
  const name=draft?(hide?'方案 '+(profiles.list.indexOf(draft)+1):esc(draft.name)):'无法读取草稿'
  const scope=core.linked?'已关联当前网关':'未核实网关关联'
@@ -224,7 +237,7 @@ function lineCoreTable({draft,core,wire}){
    <td>${tag(label,divergence?'red':gap?'amber':'teal')}${divergence&&gap?' '+gap:''}</td></tr>`
  }).join('')
  return `<section class="lineCore"><h3>核心应用 · 均需代理</h3><p>${name} · ${scope}${changed}</p>
-  <table><thead><tr><th>应用</th><th>草稿试算</th><th>联查出口 · TCP</th><th>样本核对</th></tr></thead>
+  <table><thead><tr><th>应用</th><th>草稿试算</th><th>全部出口 · TCP</th><th>样本核对</th></tr></thead>
   <tbody>${rows}</tbody></table>
   <p>组号仅表示本次连接链中的记录，嵌套组可重复计数，无法预测切换后的出口。</p></section>`
 }
@@ -254,6 +267,7 @@ function openLineReview(groupId,candidateId){
   ${lineSafetyDetails(safety)}
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
+  ${lineGroupPanel(sample,groupId,evidence.context.stale)}
   ${lineCoreTable(evidence)}
   ${reasons.length?`<section><h3>预检依据</h3>${list(reasons)}</section>`:''}
   <p class="lineReviewNote">只读内存快照。演练仅模拟选择和 20 秒回退。${preflight.unverified.map(esc).join('')}</p></div>`,

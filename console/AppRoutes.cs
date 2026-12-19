@@ -3,16 +3,28 @@ using System.Globalization;
 using System.Linq;
 
 namespace RouteDeckLive {
-internal sealed class AppRoute {
-    public int app,proxy,direct,reject,unknown,missing,related,relatedProxy,relatedDirect;
+internal class RouteCounts {
+    public int proxy,direct,reject,unknown;
+    internal void Count(char result){
+        switch(result){
+            case 'P':case 'p':proxy++;break;
+            case 'D':case 'd':direct++;break;
+            case 'R':case 'r':reject++;break;
+            case 'U':case 'u':unknown++;break;
+            default:throw new InventoryIssue(ConsoleHost.AppRouteError);
+        }
+    }
+}
+internal sealed class AppRoute : RouteCounts {
+    public int app,missing,related,relatedProxy,relatedDirect;
     public long upload,download;
     public int measured;
-    public int[] groupHits;
+    public RouteCounts[] groupRoutes;
     public int linked;
 }
 
 internal sealed partial class ConsoleHost {
-    const string AppRouteError="应用分流数据格式无效，未保留结果。";
+    internal const string AppRouteError="应用分流数据格式无效，未保留结果。";
     const long MaxSafeBytes=9007199254740991L;
 
     static long ByteCount(string value){
@@ -48,7 +60,8 @@ internal sealed partial class ConsoleHost {
         var counters=traffic==null?null:traffic.Substring(bytesPrefix.Length).Split(';');
         Catalog.Check(counters==null||counters.Length==owners.Length,AppRouteError);
         var apps=new[]{new AppRoute{app=0},new AppRoute{app=1},new AppRoute{app=2}};
-        if(masks!=null)foreach(var item in apps)item.groupHits=new int[groupCount];
+        if(masks!=null)foreach(var item in apps)
+            item.groupRoutes=Enumerable.Range(0,groupCount).Select(j=>new RouteCounts()).ToArray();
         for(int i=0;i<owners.Length;i++){
             AppRoute app=apps[owners[i]-'0'];
             char result=line[prefix.Length+i];
@@ -56,19 +69,15 @@ internal sealed partial class ConsoleHost {
                 int mask=NumberField(masks[i],(1<<groupCount)-1);
                 Catalog.Check(mask>=0&&(mask==0||result!='m'),AppRouteError);
                 if(mask!=0)app.linked++;
-                for(int j=0;j<groupCount;j++)if((mask&(1<<j))!=0)app.groupHits[j]++;
+                // One matched connection may traverse multiple nested groups.
+                for(int j=0;j<groupCount;j++)if((mask&(1<<j))!=0)app.groupRoutes[j].Count(result);
             }
-            switch(result){
-                case 'P':app.related++;app.relatedProxy++;app.proxy++;break;
-                case 'D':app.related++;app.relatedDirect++;app.direct++;break;
-                case 'R':app.related++;app.reject++;break;
-                case 'U':app.related++;app.unknown++;break;
-                case 'p':app.proxy++;break;
-                case 'd':app.direct++;break;
-                case 'r':app.reject++;break;
-                case 'u':app.unknown++;break;
-                case 'm':app.missing++;break;
-                default:throw new InventoryIssue(AppRouteError);
+            if(result=='m')app.missing++;
+            else{
+                app.Count(result);
+                if(Char.IsUpper(result))app.related++;
+                if(result=='P')app.relatedProxy++;
+                if(result=='D')app.relatedDirect++;
             }
             if(counters==null||counters[i]=="-")continue;
             var pair=counters[i].Split(',');
