@@ -20,7 +20,7 @@ using System.Reflection;
 [assembly: AssemblyProduct("Sinan Live")]
 #endif
 #if DECK
-[assembly: AssemblyVersion("0.34.2.0")]
+[assembly: AssemblyVersion("0.34.3.0")]
 #else
 [assembly: AssemblyVersion("0.6.0.0")]
 #endif

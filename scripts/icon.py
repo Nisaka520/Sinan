@@ -2,14 +2,17 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from struct import pack
+from xml.etree import ElementTree
 
 mark = Path("assets/mark.svg").read_text(encoding="utf-8-sig")
 offline = Path("src/index.html")
 html = offline.read_bytes().decode("utf-8")
-start = html.index(">", html.index('<symbol id="sinanMark"')) + 1
+start = html.index('<symbol id="sinanMark"')
 end = html.index("</symbol>", start)
+view_box = ElementTree.fromstring(mark).attrib["viewBox"]
+symbol = f'<symbol id="sinanMark" viewBox="{view_box}" fill="none">'
 body = mark.split(">", 1)[1].rsplit("</svg>", 1)[0]
-offline.write_bytes((html[:start] + body + html[end:]).encode("utf-8"))
+offline.write_bytes((html[:start] + symbol + body + html[end:]).encode("utf-8"))
 
 sizes = (16,20,24,32,48,64,128,256)
 table = pack("<HHH",0,1,len(sizes))

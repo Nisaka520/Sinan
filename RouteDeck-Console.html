@@ -1256,51 +1256,32 @@ textarea#trialExtra{height:clamp(95px,20vh,220px)}
 </head>
 <body>
 <header id="titlebar">
-  <div class="brand"><span id="mark"><svg viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="snMark_bg" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#252C36"/>
-      <stop offset="0.55" stop-color="#171C23"/>
-      <stop offset="1" stop-color="#0F1319"/>
-    </linearGradient>
-    <linearGradient id="snMark_rim" x1="32" y1="1" x2="32" y2="63" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#525E70" stop-opacity="0.82"/>
-      <stop offset="0.5" stop-color="#2E3643" stop-opacity="0.62"/>
-      <stop offset="1" stop-color="#1B2029" stop-opacity="0.85"/>
-    </linearGradient>
-    <radialGradient id="snMark_glow" cx="46.5" cy="17.5" r="8.2" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#2ED3A8" stop-opacity="0.4"/>
-      <stop offset="1" stop-color="#2ED3A8" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="snMark_ring" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#92A0B4"/>
-      <stop offset="0.5" stop-color="#606C7F"/>
-      <stop offset="1" stop-color="#818EA2"/>
-    </linearGradient>
-    <linearGradient id="snMark_goldL" x1="32" y1="12" x2="24" y2="45" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFEEAE"/>
-      <stop offset="0.38" stop-color="#F7B733"/>
-      <stop offset="1" stop-color="#DC8512"/>
-    </linearGradient>
-    <linearGradient id="snMark_goldR" x1="32" y1="12" x2="40" y2="45" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#E69B24"/>
-      <stop offset="0.5" stop-color="#BD6B0C"/>
-      <stop offset="1" stop-color="#874505"/>
-    </linearGradient>
-  </defs>
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15" fill="url(#snMark_bg)" stroke="url(#snMark_rim)" stroke-width="1.25"/>
-  <circle cx="46.5" cy="17.5" r="8.2" fill="url(#snMark_glow)"/>
-  <path d="M51.1 24.4A20.5 20.5 0 1 1 39.6 12.9" stroke="url(#snMark_ring)" stroke-width="2.15" stroke-linecap="round"/>
-  <path d="M32 11.5V15.2M32 48.8V52.5M11.5 32H15.2M48.8 32H52.5" stroke="#909DB0" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/>
-  <circle cx="46.5" cy="17.5" r="4" fill="#2ED3A8"/>
-  <circle cx="46.5" cy="17.5" r="1.4" fill="#D2FFF2" opacity="0.82"/>
-  <g transform="rotate(45 32 32)">
-    <path d="M32 13.5C32 13.5 30.1 24.8 28.1 29.5C26.2 33.9 25.2 35.1 25.2 37.9C25.2 41.7 28.25 44.7 32 44.7V13.5Z" fill="url(#snMark_goldL)"/>
-    <path d="M32 13.5C32 13.5 33.9 24.8 35.9 29.5C37.8 33.9 38.8 35.1 38.8 37.9C38.8 41.7 35.75 44.7 32 44.7V13.5Z" fill="url(#snMark_goldR)"/>
-    <path d="M32 13.9V44.1" stroke="#FFF2C2" stroke-opacity="0.5" stroke-width="0.65"/>
-    <circle cx="32" cy="37.8" r="2.9" fill="#171C23" stroke="#5E3506" stroke-width="0.6"/>
-    <circle cx="32" cy="37.8" r="1.15" fill="#F9C958"/>
-  </g>
+  <div class="brand"><span id="mark"><svg viewBox="0 0 256 256" fill="none">
+<defs>
+ <linearGradient id="paper" x2=".2" y2="1"><stop stop-color="#FFFCF3"/><stop offset="1" stop-color="#E9E5DD"/></linearGradient>
+ <linearGradient id="silver" x2="0" y2="1"><stop stop-color="#AEB9C5"/><stop offset="1" stop-color="#6B798B"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="254" height="254" rx="60" fill="url(#paper)" stroke="#CDD1D0" stroke-width="2"/>
+<g transform="translate(0 14)">
+<path d="M31 111L110 123L182 65L226 61L196 85L148 145L112 165L77 158L52 140Z" fill="#EF9D0B"/>
+<path d="M31 111L110 123L151 111L105 136Z" fill="#8F4C0A"/>
+<path d="M31 111L105 136L77 158L52 140Z" fill="#FFCE40"/>
+<path d="M31 111L77 158L52 140Z" fill="#D98708"/>
+<path d="M77 158L140 112L196 85L148 145L112 165Z" fill="#CA6A02"/>
+<path d="M77 158L148 145L112 165Z" fill="#AB590A"/>
+<path d="M105 136L182 65L226 61L150 106Z" fill="#FFBD1B"/>
+<path d="M150 106L226 61L196 85L148 145L112 165Z" fill="#EB9107"/>
+<path d="M202 75L226 61L196 85L148 145Z" fill="#95490C"/>
+<path d="M181 77L192 73L186 81Z" fill="#582904"/>
+<path d="M139 117L83 142L52 108L78 112L41 80L85 90L32 34L108 67Z" fill="#F6AA10"/>
+<path d="M32 34L108 67L139 117Z" fill="#FFCD40"/>
+<path d="M32 34L139 117L85 90Z" fill="#E89006"/>
+<path d="M41 80L139 117L78 112Z" fill="#D17806"/>
+<path d="M52 108L139 117L83 142Z" fill="#F4A609"/>
+<path d="M83 142L139 117L115 142Z" fill="#A05407"/>
+<path d="M37 180H219L201 192H55Z" fill="url(#silver)"/>
+<path d="M37 180H219L206 184H49Z" fill="#C0CAD3"/>
+</g>
 </svg>
 </span>司南 <b>Sinan</b></div>
   <div class="environment" id="environment"></div>
@@ -2907,7 +2888,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.34.2</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.34.3</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>离线核对 SHA-256，无法确认发布者身份。安装、升级或回退请用可信包内的 Setup.ps1，详见控制台说明。</p></section>
@@ -2955,7 +2936,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replaceAll('snMark_','aboutMark_')}<div><b>司南 Sinan</b><small>0.34.2　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replace(/(id="|url\(#)/g,'$1aboutMark_')}<div><b>司南 Sinan</b><small>0.34.3　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2969,7 +2950,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.34.2',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.34.3',order:0});break
  }
 }
 
@@ -5201,7 +5182,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.34.2</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.34.3</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
