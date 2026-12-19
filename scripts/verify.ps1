@@ -11,10 +11,16 @@ function Invoke-CheckedCommand {
 }
 & .\scripts\desktop.ps1
 & .\scripts\live.ps1
+& .\scripts\console.ps1
 Invoke-CheckedCommand 'node.exe' @('--test','tests/model.test.js','tests/workspace.test.js')
 Invoke-CheckedCommand '.\work\LiveChecks.exe'
 Invoke-CheckedCommand 'python.exe' @('tests/host.py')
 Invoke-CheckedCommand 'python.exe' @('tests/rollback.py')
+Invoke-CheckedCommand 'python.exe' @('tests/console_host.py')
+$consoleArgs=@('tests/console_ui.py')
+if($FullTime){$consoleArgs+='--real'}
+Invoke-CheckedCommand 'python.exe' $consoleArgs
+if ($ReadOnly) {Invoke-CheckedCommand 'python.exe' @('tests/console_host.py','--read-only')}
 if ($ReadOnly) {Invoke-CheckedCommand '.\work\LiveChecks.exe' @('--read-only')}
 $guardArgs=@('tests/guard.py')
 $pageArgs=@('tests/browser.py')

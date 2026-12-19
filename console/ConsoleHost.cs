@@ -1,0 +1,307 @@
+using System;
+using System.Drawing;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using System.Threading.Tasks;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Web.Script.Serialization;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace RouteDeckLive {
+// Only selected fields from the read-only probe and profile store may enter the document.
+// This target does not compile the administrative adapter, switch worker or rescue launcher.
+internal sealed partial class ConsoleHost:Form {
+    readonly WebView2 view=new WebView2();
+    readonly NotifyIcon tray=new NotifyIcon();
+    readonly Timer timer=new Timer{Interval=1000};
+    readonly Stopwatch clock=Stopwatch.StartNew();
+    readonly JavaScriptSerializer json=new JavaScriptSerializer();
+    readonly List<object> samples=new List<object>();
+    State state;
+    Plan[] plans=new Plan[2];
+    int revision;
+    bool ready,loading,exiting,minimize,inDialog,probing,reading;
+    Reading last;
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr p,int m,IntPtr w,IntPtr l);
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    ConsoleHost(){
+        Text="枢径 RouteDeck · 开发保护";
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor=Color.FromArgb(20,21,23);
+        StartPosition=FormStartPosition.CenterScreen;
+        FormBorderStyle=FormBorderStyle.None;
+        AutoScaleMode=AutoScaleMode.None;
+        var area=Screen.PrimaryScreen.WorkingArea;
+        float scale;
+        using(var g=CreateGraphics())scale=g.DpiX/96f;
+        MinimumSize=new Size(Math.Min(area.Width,(int)(800*scale)+8),Math.Min(area.Height,(int)(560*scale)+8));
+        Size=new Size(Math.Min(area.Width,(int)(1280*scale)+8),Math.Min(area.Height,(int)(800*scale)+8));
+        Padding=new Padding(4);
+        view.DefaultBackgroundColor=BackColor;
+        view.AllowExternalDrop=false;view.Dock=DockStyle.Fill;
+        Controls.Add(view);
+        var menu=new ContextMenuStrip();
+        tray.Icon=Icon;tray.Text=Text;tray.ContextMenuStrip=menu;
+        tray.DoubleClick+=delegate{RestoreWindow();};
+        menu.Items.Add("打开控制台",null,delegate{RestoreWindow();});
+        menu.Items.Add("完全退出",null,delegate{if(!inDialog){exiting=true;Close();}});
+        FormClosing+=delegate(object sender,FormClosingEventArgs e){
+            if(!exiting&&minimize&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
+        };
+        FormClosed+=delegate{timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();};
+        timer.Tick+=async delegate{await Sample();};
+#if DECKTEST
+        ShowInTaskbar=false;Opacity=0;
+#endif
+        Shown+=async delegate{try{await Initialize();}catch{Fail("无法加载 WebView2。请完整解压并检查运行时。");}};
+    }
+    void RestoreWindow(){
+        Show();if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
+        Activate();
+    }
+    protected override void WndProc(ref Message m){
+        base.WndProc(ref m);
+        if(m.Msg!=0x84||WindowState!=FormWindowState.Normal)return;
+        var p=PointToClient(Cursor.Position);
+        bool l=p.X<4,r=p.X>=Width-4,t=p.Y<4,b=p.Y>=Height-4;
+        int hit=t?(l?13:r?14:12):b?(l?16:r?17:15):l?10:r?11:0;
+        if(hit!=0)m.Result=(IntPtr)hit;
+    }
+    void Fail(string message){
+#if DECKTEST
+        File.WriteAllText(Path.Combine("work","console-test.log"),message);
+#else
+        MessageBox.Show(this,message,Text);
+#endif
+        Environment.ExitCode=2;exiting=true;Close();
+    }
+    async Task Initialize(){
+#if DECKTEST
+        var profile=Path.GetFullPath(Path.Combine("work","console-test-profile"));
+#else
+        var profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RouteDeck","Console","WebView2");
+#endif
+        var env=await CoreWebView2Environment.CreateAsync(null,profile);
+        await view.EnsureCoreWebView2Async(env);
+        var core=view.CoreWebView2;
+        core.Settings.AreDevToolsEnabled=false;
+        core.Settings.AreDefaultContextMenusEnabled=false;
+        core.Settings.AreHostObjectsAllowed=false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled=false;
+        core.Settings.IsZoomControlEnabled=false;
+        core.Settings.IsPasswordAutosaveEnabled=false;
+        core.Settings.IsGeneralAutofillEnabled=false;
+        core.Settings.IsStatusBarEnabled=false;
+        core.NewWindowRequested+=delegate(object o,CoreWebView2NewWindowRequestedEventArgs e){e.Handled=true;};
+        core.DownloadStarting+=delegate(object o,CoreWebView2DownloadStartingEventArgs e){e.Cancel=true;};
+        core.PermissionRequested+=delegate(object o,CoreWebView2PermissionRequestedEventArgs e){e.State=CoreWebView2PermissionState.Deny;};
+        foreach(string rule in new[]{"https://*","http://*","file://*"})core.AddWebResourceRequestedFilter(rule,CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested+=delegate(object o,CoreWebView2WebResourceRequestedEventArgs e){
+            e.Response=env.CreateWebResourceResponse(null,403,"Blocked","");
+        };
+        bool first=true;
+        core.NavigationStarting+=delegate(object o,CoreWebView2NavigationStartingEventArgs e){e.Cancel=!first;first=false;};
+        core.WebMessageReceived+=delegate(object o,CoreWebView2WebMessageReceivedEventArgs e){
+            if(e.Source!="about:blank")return;
+            string cmd;
+            try{cmd=e.TryGetWebMessageAsString();}catch{return;}
+            if(String.IsNullOrEmpty(cmd)||cmd.Length>256)return;
+            // Dispatch after the WebView callback returns. Native modal dialogs require a free message loop.
+            BeginInvoke((Action)(async delegate{try{await Dispatch(cmd);}catch{Error("未能完成操作，请刷新后重试。");}}));
+        };
+#if DECKTEST
+        core.NavigationCompleted+=async delegate{try{await TestHost();}catch(Exception e){Fail("selftest "+e.Message);}};
+#endif
+        using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("console.html")))
+            core.NavigateToString(reader.ReadToEnd());
+    }
+    void Emit(object data){
+        if(!IsDisposed&&!view.IsDisposed&&view.CoreWebView2!=null)
+            view.CoreWebView2.PostWebMessageAsJson(json.Serialize(data));
+    }
+    void Error(string message){Emit(new{kind="error",text=message});}
+    void Config(bool saved,string info){
+        var s=state;
+        var current=s==null?null:new{s.name,s.index,s.ip,s.prefix,s.guid,s.manual,s.hardware,s.dns,s.v6Gateway,s.v6Dns,s.active};
+#if DECKTEST
+        var snapshot="last";
+#else
+        var snapshot=Vault.Exists("pending")?"pending":Vault.Exists("last")?"last":"";
+#endif
+        Emit(new{kind="config",revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot});
+    }
+    async Task RefreshData(){
+        if(loading||probing){Error("当前操作还未完成。");return;}
+        loading=true;
+        last=null;samples.Clear();
+        revision++;
+        string info="";
+        state=null;plans=new Plan[2];
+        try{
+#if DECKTEST && !DECKREAD
+            await Task.Delay(20);
+            state=Fake.Fixture();state.name="以太网 2";
+            plans=new[]{state.Current(),Plan.Parse("192.0.2.50","192.0.2.50 192.0.2.1")};
+#else
+            state=await Task.Run(()=>ReadOnlyProbe.Read(0));
+            try{
+                var profile=Vault.Load<Profiles>("profiles");
+                if(profile!=null&&profile.adapter==state.guid){
+                    state.Verify(profile.direct);state.Verify(profile.split);
+                    plans=new[]{profile.direct,profile.split};
+                }
+            }catch{info="已保存的方案不适用于当前网卡，请重新核对。";}
+#endif
+        }catch{info="系统读取失败，未保留上一网卡的状态。";}
+        finally{loading=false;}
+        Config(false,info);
+        if(state!=null&&!IsDisposed){timer.Start();await Sample();}
+    }
+    static long Ms(DateTime date){return (date.ToUniversalTime().Ticks-621355968000000000L)/10000;}
+    async Task Sample(){
+        if(loading||reading||state==null||!Visible||WindowState==FormWindowState.Minimized)return;
+        reading=true;
+        var gen=revision;string guid=state.guid;
+        try{
+#if DECKTEST && !DECKREAD
+            await Task.Delay(1);
+            double t=clock.Elapsed.TotalSeconds;
+            var cur=new Reading{Seconds=t,Received=(long)(t*1500),Sent=(long)(t*1000)};
+#else
+            var cur=await Task.Run(()=>Rates.Read(guid,clock.Elapsed.TotalSeconds));
+#endif
+            if(gen!=revision||IsDisposed)return;
+            double dt=last==null?0:cur.Seconds-last.Seconds;
+            if(dt>0&&dt<3&&last.Received<=cur.Received&&last.Sent<=cur.Sent){
+                samples.Add(new{time=Ms(DateTime.UtcNow),down=(cur.Received-last.Received)/dt,up=(cur.Sent-last.Sent)/dt,
+                     received=cur.Received,sent=cur.Sent});
+                if(samples.Count>60)samples.RemoveAt(0);
+            }else samples.Clear();
+            last=cur;
+            Emit(new{kind="meter",revision,samples});
+        }catch{
+            if(gen==revision){samples.Clear();last=null;Emit(new{kind="meter",revision,failed=true});}
+        }finally{reading=false;}
+    }
+    void Trial(string[] tokens){
+        int i,at,n;
+        if(tokens.Length!=6||tokens[1]!=revision.ToString()||!Int32.TryParse(tokens[2],out i)||i<0||i>1||
+           !Int32.TryParse(tokens[3],out at)||at<0||at>7||!Int32.TryParse(tokens[5],out n)||n<0||
+           (tokens[4]!="1"&&tokens[4]!="0")||plans[i]==null||state.Problem()!=null)return;
+        var full=new Rehearsal(state,plans[i],0,tokens[4]=="1");
+        if(at>full.forward.Count)return;
+        var test=at==0?full:new Rehearsal(state,plans[i],at,tokens[4]=="1");
+        Emit(new{kind="trial",seq=n,forward=test.forward,back=test.back,count=full.forward.Count});
+    }
+    bool Ask(string message,string title){
+        return MessageBox.Show(this,message,title,MessageBoxButtons.OKCancel,MessageBoxIcon.Question,
+                 MessageBoxDefaultButton.Button2)==DialogResult.OK;
+    }
+    void Edit(string[] tokens){
+        if(tokens.Length!=6||tokens[1]!=revision.ToString()||state.Problem()!=null){Error("网卡已更新或不支持保存，请刷新。");return;}
+        var direct=Plan.Parse(tokens[2],tokens[3]);var split=Plan.Parse(tokens[4],tokens[5]);
+        try{state.Verify(direct);state.Verify(split);}catch(InvalidOperationException e){Error(e.Message);return;}
+        if(direct.Same(split)){Error("两条方案完全一致。");return;}
+        var next=new Profiles{adapter=state.guid,direct=direct,split=split};
+#if !DECKTEST
+        if(!Ask("为 "+state.name+" 加密保存两条本地方案？这会覆盖之前保存的方案，不会应用到网卡。\n\n直连    "+direct.Describe()+
+              "\n分流    "+split.Describe(),"枢径  /  核对本地方案"))return;
+        Vault.Save("profiles",next);
+#endif
+        plans=new[]{next.direct,next.split};revision++;
+        Config(true,"");
+    }
+    async Task Dispatch(string command){
+        if(IsDisposed||inDialog)return;
+        if(command=="ready"){
+            if(!ready){ready=true;await RefreshData();}
+            return;
+        }
+        if(!ready)return;
+        switch(command){
+          case "min":WindowState=FormWindowState.Minimized;return;
+          case "max":MaximizedBounds=Screen.FromControl(this).WorkingArea;WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;return;
+          case "drag":if(WindowState==FormWindowState.Normal){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}return;
+          case "close":Close();return;
+          case "tray0":case "tray1":
+            tray.Visible=minimize=command=="tray1";Emit(new{kind="tray",enabled=minimize});return;
+          case "refresh":await RefreshData();return;
+        }
+        if(loading){Error("请等待网卡刷新完成。");return;}
+        if(command=="evidence"){
+#if DECKTEST
+            Emit(new{kind="evidence",name="以太网 2",gateway="192.0.2.1",dns=new[]{"192.0.2.1"}});
+#else
+            var job=Vault.Load<Change>(Vault.Exists("pending")?"pending":"last");
+            if(job==null){Error("没有可用的快照。");return;}
+            job.Validate();
+            var original=job.before.Current();
+            Emit(new{kind="evidence",name=job.before.name,original.gateway,original.dns});
+#endif
+            return;
+        }
+        if(state==null)return;
+        if(command.StartsWith("trial|",StringComparison.Ordinal)){Trial(command.Split('|'));return;}
+        inDialog=true;
+        bool startProbe=false;
+        try{
+            if(command.StartsWith("save|",StringComparison.Ordinal)){Edit(command.Split('|'));return;}
+#if !DECKTEST
+            if(command=="import"&&state.Problem()==null){
+                using(var f=new OpenFileDialog{Title="选择旧版 app.cs · 仅解析地址",Filter="C# 源文件|*.cs",RestoreDirectory=true}){
+                    var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"_netapp");
+                    if(Directory.Exists(folder))f.InitialDirectory=folder;
+                    if(f.ShowDialog(this)!=DialogResult.OK)return;
+                    if(new FileInfo(f.FileName).Length>256000){Error("文件过大，未读取。");return;}
+                    var profiles=Vault.Import(state,File.ReadAllText(f.FileName));
+                    Emit(new{kind="imported",plans=new[]{profiles.direct,profiles.split}});
+                }
+            }else if(command=="linux"){
+                using(var f=new LinuxStatus(state,plans[1]==null?"":plans[1].gateway,false)){
+                    f.ShowDialog(this);
+                    var value=f.LastResult;
+                    Emit(new{kind="linux",value=value==null?null:new{value.kernel,value.seconds,time=Ms(f.CheckedAt),
+                        states=value.states.Select(k=>LinuxSnapshot.States[k]).ToArray()}});
+                }
+            }else if(command=="probeChat"||command=="probeApi"){
+                if(probing)return;
+                if(!Ask("通过已选 IPv4 地址直接检查 "+Health.Host(command=="probeApi")+" 的 HTTPS 入口？\n\n仅发送未认证 HEAD 请求，不使用模型凭据。","枢径  /  手动检测")){
+                    Emit(new{kind="health",revision});return;
+                }
+                startProbe=true;
+            }
+#endif
+        }finally{inDialog=false;}
+        if(startProbe){
+            bool api=command=="probeApi";string local=state.ip;int requested=revision;
+            probing=true;
+            try{
+                var signal=await Task.Run(()=>Health.Bounded(()=>Health.Probe(local,api),()=>false,Health.Limit));
+                Emit(new{kind="health",revision=requested,result=Health.Describe(signal),ok=signal==Signal.Reachable});
+            }finally{probing=false;}
+        }
+    }
+    [STAThread] static int Main(string[] args){
+        if(args.Length!=0)return 1;
+        try{SetProcessDpiAwarenessContext((IntPtr)(-4));}catch(EntryPointNotFoundException){}
+        Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+#if DECKTEST
+        Environment.ExitCode=3;
+        Application.Run(new ConsoleHost());
+#else
+        bool created;
+        using(var m=new System.Threading.Mutex(true,@"Local\RouteDeck.Console.v05",out created)){
+            if(!created){MessageBox.Show("控制台已运行，请查看已有窗口或系统托盘。","枢径");return 1;}
+            Application.Run(new ConsoleHost());
+        }
+#endif
+        return Environment.ExitCode;
+    }
+}
+}

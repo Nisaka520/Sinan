@@ -58,6 +58,7 @@ internal sealed class ReadOnlyProbe:IDisposable {
         }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}finally{child.Dispose();}
     }
 }
+#if !DECK
 // Keep argument formatting independent of the administrative adapter and OS execution.
 internal static class NetworkArgument {
     static void Validate(int index,string address){
@@ -124,4 +125,5 @@ internal sealed class WindowsLink : IAdapter,IDisposable {
     public void SetDns(int index,string dns,string registration){Execute(NetworkArgument.SetDns(index,dns,registration));}
     public void AppendDns(int index,string dns,int order){Execute(NetworkArgument.AppendDns(index,dns,order));}
 }
+#endif
 }

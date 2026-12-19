@@ -1,0 +1,21 @@
+$ErrorActionPreference='Stop'
+Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+& .\scripts\console-page.ps1
+New-Item -ItemType Directory -Force -Path dist/Console,work/Console-Test | Out-Null
+$sdk='vendor/webview2'
+foreach($folder in @('dist/Console','work/Console-Test')){
+    Copy-Item "$sdk/*.dll","$sdk/*.txt" -Destination $folder
+}
+$compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe','/win32icon:assets\preview.ico','/main:RouteDeckLive.ConsoleHost',
+    '/resource:work\console.html,console.html','/resource:live\Inspect.ps1,Inspect.ps1','/resource:live\Status.sh,Status.sh',
+    '/reference:System.Web.Extensions.dll','/reference:System.Security.dll','/reference:System.Core.dll',
+    '/reference:vendor\webview2\Microsoft.Web.WebView2.Core.dll','/reference:vendor\webview2\Microsoft.Web.WebView2.WinForms.dll',
+    '.\live\Engine.cs','.\live\Main.cs','.\live\Preview.cs','.\live\WindowsLink.cs','.\live\Vault.cs','.\live\Monitor.cs',
+    '.\live\HostProbe.cs','.\live\LinuxStatus.cs','.\live\Health.cs','.\console\ConsoleHost.cs'
+& $compiler /define:DECK /out:dist\Console\RouteDeck.Console.exe @common
+if ($LASTEXITCODE -ne 0){throw 'Console build failed'}
+& $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common .\tests\ConsoleChecks.cs
+if ($LASTEXITCODE -ne 0){throw 'Console checks failed to compile'}
+& $compiler /define:DECK,DECKTEST,DECKREAD /out:work\Console-Test\ReadChecks.exe @common .\tests\ConsoleChecks.cs
+if ($LASTEXITCODE -ne 0){throw 'Read-only console checks failed to compile'}

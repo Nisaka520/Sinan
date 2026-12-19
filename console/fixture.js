@@ -1,0 +1,52 @@
+'use strict'
+window.sampleDeck=(()=>{
+ let plans=[{gateway:'192.0.2.1',dns:['192.0.2.1']},{gateway:'192.0.2.50',dns:['192.0.2.50','192.0.2.1']}]
+ const state={name:'以太网 2',index:8,guid:'8a4c2b10-9f11-4e2a-9b01-000000008f3a',ip:'192.0.2.57',prefix:24,manual:true,hardware:true,active:[{gateway:'192.0.2.50',metric:1}],dns:['192.0.2.50','192.0.2.1'],v6Gateway:['fe80::1'],v6Dns:['2001:db8::1']}
+ let revision=0,seed=22,buf=[],count=0,received=983014010,sent=224103763
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)
+ function measure(){
+  let i=count++,time=Date.now()-(59-i)*1000
+  const down=1048576*Math.max(.05,2.2+.9*Math.sin(i/4)+.7*Math.cos(i/1.8)+random()*1.5+Math.pow(Math.max(0,Math.sin((i-8)/3)),6)*5.4)
+  const up=1048576*(.65+.38*Math.sin(i/3.2)+random()*.65+Math.pow(Math.max(0,Math.sin(i/4)),9)*1.3)
+  received+=down;sent+=up;buf.push({time,down,up,received,sent});buf=buf.slice(-60)
+ }
+ function exercise(p,at,separate){
+  let steps=[],prior=state.active[0].gateway,changed=prior!==p.gateway
+  if(changed){
+   steps.push('添加路由　'+p.gateway)
+   if(separate)steps.push('激活路由　'+p.gateway)
+   steps.push('移除旧路由　'+prior)
+  }
+  const gate=steps.length
+  if(p.dns.join()!=state.dns.join())p.dns.forEach((d,i)=>steps.push((i?'追加':'设置')+' DNS　'+d))
+  let forward=steps.slice(0,at||steps.length),back=[]
+  if(changed){
+   if(forward.length>=gate){back.push('添加原路由　'+prior);if(separate)back.push('激活路由　'+prior)}
+   back.push('移除新路由　'+p.gateway)
+  }
+  if(forward.length>gate)state.dns.forEach((d,i)=>back.push((i?'追加':'恢复')+' DNS　'+d))
+  return {forward,back,count:steps.length}
+ }
+ const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
+ return {receive(cmd,emit){
+  let [op,...args]=cmd.split('|')
+  const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
+  if(op==='ready'){
+   config(false)
+   for(let i=0;i<60;i++)measure()
+   const meter=()=>emit({kind:'meter',samples:[...buf],revision})
+   meter();setInterval(()=>{measure();meter()},1000)
+  }else if(op==='refresh')setTimeout(()=>config(false),350)
+  else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
+  else if(op==='probeChat'||op==='probeApi')setTimeout(()=>emit({kind:'health',revision,result:'模拟可达',ok:true}),420)
+  else if(op==='evidence')emit({kind:'evidence',name:'以太网 2',gateway:'192.0.2.1',dns:['192.0.2.1']})
+  else if(op==='import')emit({kind:'imported',plans:['192.0.2.1','192.0.2.50'].map(gateway=>({gateway,dns:[gateway]}))})
+  else if(op==='trial')emit({kind:'trial',seq:+args[4],...exercise(plans[+args[1]],+args[2],args[3]==='1')})
+  else if(op==='save'){
+   let next=[1,3].map(i=>({gateway:args[i],dns:args[i+1].split(' ')}))
+   if(next.some(p=>!valid(p.gateway)||!p.dns.every(valid)||new Set(p.dns).size!==p.dns.length||p.dns.length>4)||JSON.stringify(next[0])===JSON.stringify(next[1]))
+    return emit({kind:'error',text:'请使用不同方案及有效示例网段地址'})
+   plans=next;config(true)
+  }
+ }}
+})()

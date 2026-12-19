@@ -9,13 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.4.0'
+out=dist/'release'/'0.5.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.4.0-Source.zip'
+source='RouteDeck-0.5.0-Source.zip'
+console='RouteDeck-Console-0.5.0-x64.zip'
+preview='RouteDeck-0.5.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -48,6 +50,21 @@ developer=dist/'Live'/'RouteDeck.Live.exe'
 emergency=dist/'Rescue'/'RouteDeck.Rescue.exe'
 def literal(path,pattern):
     return pattern.encode('utf-16-le') in path.read_bytes()
+exe=dist/'Console'/'RouteDeck.Console.exe'
+embedded=Path('work/console.html').read_bytes()
+fixture=(dist/'RouteDeck-Console.html').read_bytes()
+if embedded not in exe.read_bytes() or b'192.0.2.' in embedded or b'window.sampleDeck=(()' in embedded:
+    raise RuntimeError('Stale or sample-filled control console')
+if any(literal(exe,k) for k in ('netsh.exe','--commit','--repair','--recover','runas','192.0.2.57')):
+    raise RuntimeError('Unexpected administrative or test entry in console')
+for page_bytes in (embedded,fixture):
+    if any(txt in page_bytes.lower() for txt in [b'http://',b'https://',b'<script src=',b'fetch(',b'xmlhttprequest',b'<iframe']):
+        raise RuntimeError('Unexpected network dependency in control page')
+if not all(x.startswith(b'192.0.2.') for x in re.findall(rb'\b(?:\d{1,3}\.){3}\d{1,3}\b',fixture)):
+    raise RuntimeError('Unexpected address in console fixture')
+(out/preview).write_bytes(fixture)
+archive(console,[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]+
+        [('console/使用说明.md','先读我-控制台.md'),('断网自救.md','断网自救.md')])
 if literal(developer,'netsh.exe') or not literal(developer,'开发构建不包含网络写入实现'):
     raise RuntimeError('Developer write lock missing')
 if not literal(emergency,'netsh.exe') or not literal(emergency,'--recover') or any(
@@ -69,14 +86,17 @@ include=['README.md','项目进度.md','验收记录.md','package.json','.gitign
  'tests/guard.py','tests/host.py','tests/workspaces.py','tests/LiveChecks.cs','tests/LiveUiChecks.cs']
 include+=['vendor/webview2/'+s for s in demos[1:]]
 include+=['live/Health.cs','live/Rescue.cs','断网自救.md','tests/rollback.py']+linux_files
+include+=['console/'+f for f in ['ConsoleHost.cs','app.js','icons.js','styles.css','index.html',
+         'fixture.js','drill.js','使用说明.md']]
+include+=['scripts/console.ps1','scripts/console-page.ps1','tests/ConsoleChecks.cs','tests/console_host.py','tests/console_ui.py']
 for entry in include:
     p=Path(entry)
     if p.suffix.lower() in ['.dll','.ico']:continue
     content=p.read_text(encoding='utf-8-sig')
     if re.search(r'(?i)([A-Z]:\\Users\\|-----BEGIN [A-Z ]*PRIVATE KEY-----|192\.168\.\d+\.\d+)',content):
         raise RuntimeError('Personal data pattern in '+entry)
-archive(source,[(f,f) for f in include]+[(dist/'RouteDeck.html','RouteDeck.html')])
+archive(source,[(f,f) for f in include]+[(dist/'RouteDeck.html','RouteDeck.html'),(dist/'RouteDeck-Console.html','RouteDeck-Console.html')])
 with (out/'SHA256SUMS.txt').open('w',encoding='ascii',newline='\n') as sums:
-    for f in [live,rescue,linux,demo,source,page]:
+    for f in [console,preview,live,rescue,linux,demo,source,page]:
         sums.write(sha256((out/f).read_bytes()).hexdigest()+'  '+f+'\n')
 print('Release set verified.')

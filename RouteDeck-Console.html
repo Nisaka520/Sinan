@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>枢径 RouteDeck</title>
+<style>:root {
+ color-scheme:dark;
+ --bg-frame:#141517;--bg-canvas:#1B1D20;--bg-panel:#22252A;--bg-panel-hover:#282C33;--bg-active-warm:#27221C;--bg-caution-zone:#1F191A;
+ --text-primary:#ECEEF2;--text-secondary:#A4AAB6;--text-muted:#858D9C;--text-disabled:#747B89;--text-inverse:#141517;
+ --border-subtle:#2B2F37;--border-strong:#3A404B;--border-active:#E5922E;--border-danger-zone:#7A2E32;
+ --accent-split:#E5922E;--accent-split-soft:rgba(229,146,46,.14);--accent-direct:#1F9D8B;--accent-direct-soft:rgba(31,157,139,.14);
+ --sem-warn:#D9A026;--sem-danger:#E05252;--sem-danger-soft:rgba(224,82,82,.14);--sem-unknown:#8B93A3;--focus-ring:#F4B055;
+ --font-sans:"Microsoft YaHei UI","Segoe UI Variable Text","Segoe UI",sans-serif;
+ --font-mono:"Cascadia Mono",Consolas,"Segoe UI Mono",monospace;
+ --rail:196px;--gap:16px;--pad:20px;--margin:26px;--head:44px;--foot:30px;
+ font:13px/1.5 var(--font-sans);color:var(--text-primary);font-variant-numeric:tabular-nums;
+ background:var(--bg-frame);--line:#34383f;--section:#191b1f;--accent:var(--text-secondary);--tint:var(--bg-panel-hover);
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,hr,p{margin:0}
+body{display:grid;grid-template:var(--head) minmax(0,1fr) var(--foot) / var(--rail) minmax(0,1fr);overflow:hidden;height:100vh;user-select:none}
+button,input,select{font:inherit;color:inherit;outline:none}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.25;white-space:nowrap;font-weight:500;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:5px;min-height:33px;padding:0 13px;transition:background-color .12s,color .12s,border-color .12s}
+button:disabled{cursor:default;color:var(--text-disabled)}
+button:hover:not(:disabled){background:#31363e;border-color:#545c67}
+button:active:not(:disabled){background:#393e46}
+button:focus-visible,input:focus-visible,select:focus-visible,.plot:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+button.primary{background:var(--accent-split);border-color:var(--accent-split);color:var(--text-inverse);font-weight:650}
+button.primary:hover:not(:disabled){background:#f1aa53;border-color:#f1aa53}
+button.primary:disabled{background:var(--bg-panel-hover);color:var(--text-muted);border-color:var(--line)}
+.icon{flex-shrink:0;vertical-align:middle}
+hr{border:0;border-top:1px solid var(--border-subtle)}
+h1{font-size:23px;line-height:1.3;letter-spacing:.02em}
+h2{font-size:15px;line-height:1.45}
+h3{font-size:14px}
+small{font-size:12px;color:var(--text-muted)}
+.number,time,.timeline,.version{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.flex{flex:1}
+.teal{--accent:#3ac3b0;--tint:var(--accent-direct-soft)}
+.amber{--accent:#f2a344;--tint:var(--accent-split-soft)}
+.red{--accent:#fa807b;--tint:var(--sem-danger-soft)}
+.neutral{--accent:var(--text-primary);--tint:#353a42}
+.muted{--accent:var(--sem-unknown);--tint:#30343c}
+.dot{width:6px;height:6px;background:var(--accent);display:inline-block;border-radius:50%;flex-shrink:0}
+.tag{display:inline-flex;align-items:center;gap:4px;line-height:20px;min-height:20px;padding:0 7px;border-radius:4px;color:var(--accent);background:var(--tint);font-size:11px;font-weight:500;white-space:nowrap}
+#titlebar,#foot{grid-column:1/-1;display:flex;align-items:center;position:relative}
+#titlebar{border-bottom:1px solid var(--border-subtle);justify-content:space-between}
+.brand,#win,.environment,#foot span,.heading>div,.railEnd,.nav,.hint,.notice,.strip,.row>span:nth-child(2),.panelHead,.routeTop,.signal>div,.actions,.editGroup h3{display:flex;align-items:center}
+.brand{gap:9px;margin-left:18px;font-size:16px;font-weight:700;letter-spacing:.02em}
+.brand b{font:600 16px 'Segoe UI',sans-serif;letter-spacing:-.025em}
+#mark,#mark svg{display:block;width:26px;height:26px}
+.environment{position:absolute;left:50%;transform:translateX(-50%);color:#57c7b5;background:rgba(31,157,139,.1);border:1px solid #275146;white-space:nowrap;height:25px;font-size:12px;gap:7px;padding:0 12px;border-radius:99px}
+.environment.sample{color:#efa94f;background:#32281b;border-color:#5f4629}
+#win{height:100%;padding-right:6px;gap:5px}
+button.plain,button.link,button.textBtn,button.iconOnly,button.winBtn{background:transparent;color:var(--text-secondary);border-color:transparent;font-size:12px;padding:0 7px;min-height:28px;gap:6px}
+button.textBtn:hover:not(:disabled),button.link:hover:not(:disabled),button.iconOnly:hover:not(:disabled),button.plain:hover:not(:disabled){background:#30343b;border-color:transparent;color:#fff}
+button.textBtn:disabled{color:var(--text-disabled)}
+button.iconOnly{padding:0;width:30px}
+button.winBtn{height:100%;border-radius:0;border:0;width:38px}
+button[data-act="close"]:hover:not(:disabled){background:#b74543;color:#fff}
+.divider{width:1px;height:16px;background:var(--line);margin:0 4px}
+#rail{background:#17191c;border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;justify-content:space-between;min-height:0;overflow:auto;padding:0 0 14px}
+nav label{font-size:11px;color:var(--text-muted);display:block;padding:24px 23px 10px;letter-spacing:.1em}
+nav hr{margin:18px 20px 0}
+nav hr+label{padding-top:18px}
+.nav{position:relative;justify-content:flex-start;gap:13px;height:43px;margin:3px 0;width:100%;border:0;background:none;color:#acb2bf;padding:0 22px;border-radius:0;font-size:14px}
+.nav .icon{color:#929baa}
+.nav.selected,.nav.selected:hover:not(:disabled){background:#2b251e;color:#f0a347;font-weight:600}
+.nav.selected .icon{color:inherit}
+.nav.selected:before{content:"";position:absolute;top:0;bottom:0;width:3px;left:0;background:var(--accent-split)}
+.nav:focus-visible{outline-offset:-3px}
+.railEnd{flex-direction:column;gap:13px}
+.safeCard{margin:10px 14px 0;gap:9px;background:#192622;color:#40b8a4;border:1px solid #28423b;border-radius:6px;padding:13px 10px;text-align:left;font-size:12px}
+.safeCard:hover:not(:disabled){background:#20342e;border-color:#376056}
+.safeCard small{display:block;color:#8aa69e;font-size:10px;margin-top:6px}
+#foot{color:var(--text-muted);border-top:1px solid var(--border-subtle);padding:0 18px;gap:16px;font-size:11px}
+#foot span{gap:7px}
+#foot .version{border-left:1px solid var(--border-strong);padding-left:14px}
+main{overflow:auto;background:var(--bg-canvas);outline:none;scrollbar-width:thin;scrollbar-color:#4a505a transparent;min-width:0}
+.wrap{max-width:1570px;margin:auto;padding:22px var(--margin) 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);min-height:fit-content}
+.heading{display:flex;align-items:center;justify-content:space-between;min-height:38px;gap:10px;margin-bottom:2px}
+.heading>div{gap:13px;min-width:0}
+.heading .actions{gap:9px;flex-shrink:0}
+.heading h1{flex-shrink:0}
+button.adapter{font-size:12px;overflow:hidden;max-width:375px;white-space:nowrap;justify-content:flex-start;padding-left:11px}
+button.adapter:before{content:'';height:16px;border-left:1px solid var(--border-strong);margin-right:9px}
+.adapter span{font-family:var(--font-mono);color:#a4aab6;margin-left:2px}
+.panel{background:var(--bg-panel);border:1px solid var(--line);border-radius:8px;min-width:0;overflow:hidden}
+.panelHead{padding:15px var(--pad) 12px;gap:10px;min-height:51px}
+.panelHead button{margin-right:0}
+.panelHead .primary,.panelHead .seg button{margin-right:0}
+.panelHead h2{font-weight:600;letter-spacing:.012em}
+.panelHead small{color:var(--text-muted);font-size:11px}
+.warning,.notice{display:flex;align-items:center;gap:9px;padding:9px 13px;background:var(--bg-caution-zone);color:#f28781;border:1px solid var(--border-danger-zone);border-radius:5px;font-size:12px}
+.warning button{margin-left:auto}
+.warning.soft{background:var(--bg-active-warm);border-color:#51402d;color:#e7ac60}
+.signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+button.signal{position:relative;flex-direction:column;align-items:stretch;justify-content:center;gap:0;padding:18px var(--pad) 19px;text-align:left;background:none;font-weight:400;white-space:normal;border:none;min-width:0;min-height:144px}
+button.signal:hover:not(:disabled){background:#262a30}
+.signal>div{gap:9px;font-size:12px;color:var(--text-secondary);margin-bottom:12px}
+.signalIcon{background:var(--tint);width:30px;height:30px;border-radius:6px;color:var(--accent);display:grid;place-items:center;flex-shrink:0}
+.signal em{font:11px var(--font-mono);letter-spacing:.05em;margin-left:auto;color:#787f8d}
+.signal strong{font-size:20px;line-height:1.4;margin-bottom:5px;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere}
+.signal:first-child strong,.signal.red strong{color:var(--accent)}
+.signal strong.number{font-size:21px;letter-spacing:.01em}
+.signal small{color:var(--text-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.signal+.signal:before{content:'';position:absolute;width:1px;left:0;top:20px;bottom:20px;background:var(--border-strong)}
+.signal+.signal:after{content:'›';color:#788191;position:absolute;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:50%;width:17px;height:17px;top:calc(50% - 9px);left:-9px;line-height:14px;font-size:17px;text-align:center}
+.middle{display:grid;grid-template-columns:minmax(0,1.37fr) minmax(0,1fr);gap:var(--gap)}
+.routes,.flow{display:flex;flex-direction:column;min-width:0}
+.routeList{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:1px var(--pad) 16px;flex:1}
+.route{position:relative;display:flex;flex-direction:column;background:#1c1f23;min-width:0;border:1px solid var(--border-strong);padding:14px;border-radius:6px;overflow:hidden}
+.route.active.amber{border-color:#ac742e;background:#2c261f}
+.route.active.teal{border-color:#258f81;background:#182c2b}
+.route.active:before{content:'';position:absolute;height:34px;width:3px;border-radius:0 2px 2px 0;left:0;top:12px;background:var(--accent)}
+.routeTop{gap:8px}
+.routeIcon{color:var(--accent)}
+.routeTop .tag{margin-left:auto}
+.gateway{font-size:clamp(18px,1.67vw,23px);font-weight:550;margin:13px 0 1px;overflow-wrap:anywhere;line-height:1.4}
+.gateway span{font:500 16px var(--font-sans);color:var(--text-secondary)}
+.subDNS{font:12px/1.7 var(--font-mono);color:var(--text-secondary);margin-bottom:13px;overflow-wrap:anywhere}
+.routeBtn{margin-top:auto;color:var(--accent);background:var(--tint);border-color:transparent;font-size:12px;min-height:32px}
+.routeBtn:hover:not(:disabled){border-color:var(--accent);background:var(--tint)}
+.active .routeBtn:disabled{background:none;color:var(--accent);border-color:transparent}
+.strip{padding:9px var(--pad);background:#1e2126;min-height:44px;border-top:1px solid var(--line);gap:7px;font-size:11px;color:var(--text-secondary)}
+.strip>.icon{color:#57b9aa}
+.strip button{margin-left:auto;margin-right:-7px}
+.rates{display:flex;align-items:center;gap:15px;padding:0 var(--pad) 12px}
+.rates>div{flex:1;min-width:0}
+.rates>div+div{padding-left:16px;border-left:1px solid var(--border-strong)}
+.rates span{color:var(--accent);font-size:12px;display:flex;align-items:center;gap:4px;margin-bottom:2px}
+.rates strong{font-size:24px;line-height:1.45;letter-spacing:-.02em;font-weight:550}
+.rates small{margin-left:6px;font:12px var(--font-mono);color:var(--text-secondary)}
+.plot{flex:1;min-height:98px;margin:0 var(--pad);position:relative;cursor:crosshair}
+#chart,.empty{position:absolute;inset:0}
+.empty{display:grid;place-items:center;color:var(--text-secondary);font-size:12px;background:#22252a7d}
+#tip{position:absolute;top:7px;border:1px solid var(--border-strong);padding:7px 10px;background:#141517ed;font:12px/1.6 var(--font-mono);border-radius:4px;pointer-events:none}
+.timeline{display:flex;justify-content:space-between;color:var(--text-muted);font-size:11px;margin:9px var(--pad) 16px}
+.expanded .plot{min-height:clamp(170px,30vh,420px)}
+.expanded .rates{padding-block:10px 21px}
+.expanded .rates strong{font-size:32px}
+.stats,.stepGrid{display:grid;grid-template-columns:1fr 1fr;gap:25px;padding:0 var(--pad) 12px}
+.rows{padding:0 var(--pad) 12px}
+.row{display:grid;grid-template-columns:80px 70px 1fr;align-items:center;min-height:34px;border-top:1px solid #30343a;font-size:12px;color:#c5cbd4}
+.row time{color:var(--text-muted)}
+.row>span:nth-child(2){font-size:11px;gap:6px;color:var(--accent)}
+.row .dot{width:5px;height:5px}
+.row>span:last-child{overflow-wrap:anywhere;user-select:text}
+.blank,.hint{padding:18px;color:var(--text-secondary);font-size:12px;line-height:1.8;gap:8px}
+.hint{padding:0 2px}
+.seg{display:flex;gap:2px;padding:3px;border:1px solid var(--line);background:#181b1f;border-radius:6px;flex-shrink:0}
+.seg button{font-size:12px;min-height:26px;padding:0 12px;border-radius:4px;background:transparent;border:none;color:var(--text-secondary)}
+.seg button[aria-pressed=true]{color:#f2b360;background:#3b3024}
+.content{padding:0 var(--pad) 12px}
+.content .panelHead{padding:12px 0}
+.kv,.dialogTitle,.dialogEnd,.fault{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.kv{min-height:46px;border-top:1px solid var(--line);padding:8px 0}
+.kv>span{color:var(--text-secondary);flex-shrink:0}
+.kv>b{font-weight:500;overflow-wrap:anywhere;word-break:break-word;text-align:right;user-select:text}
+.content p,dialog p{color:var(--text-secondary);margin:10px 0;line-height:1.8;font-size:12px}
+.switch{padding:3px;width:36px;min-height:21px;border-radius:99px;background:#3c414b;justify-content:flex-start}
+.switch:before{content:'';width:13px;height:13px;background:#e5e7ed;border-radius:99px}
+.switch[aria-checked=true],.switch[aria-checked=true]:hover:not(:disabled){background:var(--accent-direct);justify-content:flex-end}
+.diagram{position:relative;min-height:320px;background-color:var(--section);background-image:radial-gradient(#343840 1px,transparent 1px);background-size:16px 16px;border-top:1px solid var(--line)}
+#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.node{position:absolute;justify-content:flex-start;gap:12px;background:#21252a;border:1px solid #414754;height:72px;border-radius:7px;font-size:13px;text-align:left;min-width:0}
+.node span{overflow:hidden;flex:1}
+.node b,.node small{display:block;text-overflow:ellipsis;overflow:hidden}
+.node small{margin-top:7px;font:13px var(--font-mono);color:var(--text-secondary)}
+.node>.icon:first-child{color:var(--accent)}
+.node>.icon:last-child{color:var(--text-muted)}
+.node.amber{border-color:#a17034;background:#30271f}
+.node.teal{border-color:#26796f;background:#182b29}
+.node:hover:not(:disabled){border-color:var(--accent)}
+.addresses{padding:0 var(--pad) 10px}
+.addresses .panelHead{padding-inline:0}
+button.address{width:100%;display:grid;grid-template-columns:20px 155px minmax(0,1fr) 20px;gap:10px;min-height:44px;padding:6px 2px;border:0;border-radius:0;border-top:1px solid var(--line);text-align:left}
+.address b{font:14px var(--font-mono)}
+.address>span{display:flex;gap:7px;flex-wrap:wrap}
+.address>.icon{color:#9aa4b3}
+dialog{width:min(670px,93vw);max-height:90vh;border-radius:9px;overflow:auto;background:var(--bg-panel);color:var(--text-primary);border:1px solid #48505a;padding:0}
+dialog::backdrop{background:#090a0cc9}
+.dialogTitle,.dialogEnd{padding:16px 22px;background:#1e2125}
+.dialogTitle{border-bottom:1px solid var(--border-strong)}
+.dialogTitle h2{font-size:17px}
+.dialogEnd{border-top:1px solid var(--border-strong);justify-content:flex-end;gap:10px}
+.body{padding:15px 23px}
+#feedback{margin-right:auto;font-size:12px;color:#efb467}
+.editGroup{padding:8px 0 13px}
+.editGroup h3{gap:8px;margin-bottom:12px}
+.fields{display:grid;grid-template-columns:1fr 1.8fr;gap:14px}
+.fields label,.fault label{font-size:12px;color:var(--text-secondary)}
+input:not([type=checkbox]),select{padding:7px 10px;border:1px solid #484e58;border-radius:4px;background:#191b1e;color:var(--text-primary)}
+input:not([type=checkbox]){font:15px var(--font-mono);width:100%;margin-top:5px}
+input[type=checkbox]{accent-color:var(--accent-split)}
+.fault select{margin-left:8px}
+.fault{margin:15px 0}
+.diff{display:grid;grid-template-columns:50px minmax(0,1fr) 20px minmax(0,1fr);align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.diff b{font:14px/1.5 var(--font-mono);overflow-wrap:anywhere}
+.diff span,.diff .icon{color:var(--text-secondary)}
+.diff b:last-child{color:#f1b45d}
+.stepGrid{gap:12px;padding:0}
+.stepGrid>div{background:var(--section);border:1px solid var(--line);border-radius:5px;padding:13px}
+.stepGrid h3,#steps p.teal,.notice{color:var(--accent)}
+.stepGrid p{margin:5px 0;color:#cdd1d9;overflow-wrap:anywhere}
+.notice{background:#1b2c2a;border-color:#30564e;color:#71c4b8}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:52px;padding:11px 19px;background:#101214;border:1px solid #535a64;border-radius:6px;z-index:20}
+[hidden]{display:none!important}
+@media(min-width:1400px) and (min-height:860px){
+ :root{--rail:208px;--margin:32px;--gap:20px;--pad:24px}
+ button.signal{min-height:158px}
+ .route{padding:19px}
+ .subDNS{margin-bottom:19px}
+ .row{min-height:39px}
+ .wrap{padding-top:29px}
+}
+@media(max-width:1120px){
+ :root{--rail:60px;--margin:19px;--gap:14px;--pad:16px}
+ .nav{justify-content:center;padding:0}
+ .nav span,.safeCard span,nav label{display:none}
+ nav{padding-top:14px}
+ nav hr{margin:14px 12px}
+ .safeCard{padding:8px;margin:8px 0}
+ .brand{margin-left:14px}
+ .heading h1{font-size:21px}
+ .routeTop{gap:6px}
+ .route{padding:12px}
+ .strip{font-size:11px}
+}
+@media(max-width:1024px){
+ .signals{grid-template-columns:1fr 1fr}
+ button.signal{min-height:93px;display:grid;grid-template-columns:42% 58%;grid-template-rows:auto auto;align-items:center;padding:13px 17px}
+ .signal>div{margin:0;grid-row:1/3;gap:7px}
+ .signal em,.signal+.signal:after,.signal:nth-child(3):before{display:none}
+ .signal:nth-child(n+3){border-top:1px solid var(--line);border-radius:0}
+ .signal strong,.signal strong.number{font-size:17px;margin:0}
+ .signal small{font-size:11px}
+ .middle{grid-template-columns:minmax(0,1fr)}
+ .flow:not(.expanded){display:grid;grid-template-columns:36% 64%;grid-template-rows:51px 84px 22px}
+ .flow:not(.expanded) .panelHead{grid-column:1/-1}
+ .flow:not(.expanded) .rates{grid-row:2/4}
+ .flow:not(.expanded) .plot{grid-row:2;grid-column:2;min-height:0}
+ .flow:not(.expanded) .timeline{grid-row:3;grid-column:2;margin:0 var(--pad) 6px}
+ .rates strong{font-size:20px}
+ .rates small{font-size:10px}
+ .route{display:grid;grid-template-columns:1fr auto;column-gap:8px;align-items:center}
+ .routeTop{grid-column:1/-1}
+ .routeBtn{grid-row:2/4;grid-column:2;margin:auto 0}
+ .gateway{margin-top:7px}
+ .subDNS{margin:0}
+}
+@media(max-width:860px){
+ :root{--margin:14px;--pad:13px;--gap:12px}
+ .heading>div{gap:5px}
+ .heading .actions{gap:6px}
+ .heading h1{font-size:19px}
+ button.adapter{padding-left:4px;gap:4px;max-width:242px}
+ button.adapter:before,.panelHead small,.brand b,.signal em{display:none}
+ .routeBtn{padding:0 8px}
+ .subDNS{font-size:11px}
+ .flow:not(.expanded){grid-template-columns:38% 62%}
+ .rates{gap:8px}
+ .rates>div+div{padding-left:9px}
+ .rates small{display:block;margin:0}
+ .diagram{padding:22px}
+}
+@media(max-height:680px){
+ .wrap{padding-block:13px}
+ nav{padding-top:6px}
+ .nav{height:38px;margin-block:1px}
+ .railEnd{gap:6px}
+ .safeCard{margin-top:3px}
+ .heading{min-height:34px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Keep the signal strip and controls visible on smaller desktop screens. */
+.wrap{padding-bottom:9px}
+@media(min-width:1025px) and (max-width:1120px){.p0 .row{min-height:30px}}
+button{appearance:none}
+@media(max-width:1024px){
+ .wrap{padding-top:15px}
+ .wrap.p0{gap:12px}
+ button.signal{min-height:66px;padding:9px 15px;row-gap:0}
+ .signal+.signal:before{top:10px;bottom:10px}
+ .panelHead{min-height:41px;padding-block:8px}
+ .routeList{padding-bottom:11px}
+ .route{padding-block:10px}
+ .strip{min-height:37px;padding-block:4px}
+ .middle{gap:12px}
+ .flow:not(.expanded){grid-template-rows:43px 78px 20px}
+ .flow:not(.expanded) .rates{padding-bottom:8px}
+ .flow:not(.expanded) .timeline{margin-top:0}
+ .p0 .events .panelHead{display:none}
+ .p0 .events .rows{padding-block:4px}
+ .p0 .events .row:first-child{border:0}
+ .p0 .events .row:not(:first-child){display:none}
+ .p0 .events{display:flex;align-items:center;justify-content:space-between;gap:5px;padding-right:9px}
+ .p0 .events .rows{flex:1}
+}
+@media(min-width:1025px){.compactLog{display:none}}
+@media(max-width:1024px){
+ .compactLog{display:inline-flex}
+ .p0 .events .blank{padding:4px}
+ .p0 .events .row{grid-template-columns:68px 57px 1fr}
+}
+@media(max-width:860px){
+ button.signal{grid-template-columns:43% 57%;padding-inline:12px}
+ .signal>div{gap:6px}
+ .signal strong,.signal strong.number{font-size:15px}
+ .adapter span{display:none}
+}
+@media(max-height:660px) and (max-width:1024px){
+ .wrap.p0{gap:9px;padding-block:10px}
+ .p0 .heading{margin-bottom:0}
+ .p0 .signal{min-height:60px;padding-block:7px}
+ .middle{gap:9px}
+ .p0 .strip{display:none}
+ .p0 .routeList{padding-bottom:10px}
+ .p0 .route{padding-block:7px}
+ .p0 .panelHead{min-height:35px;padding-block:4px}
+ .flow:not(.expanded){grid-template-rows:36px 67px 20px}
+ .p0 .events .row{min-height:28px}
+ .p0 .events .rows{padding-block:0}
+ .wrap.p0{padding-bottom:1px}
+ .p0 .panelHead{padding-block:1px}
+ .p0 .flow:not(.expanded){grid-template-rows:34px 62px 18px}
+}
+@media(max-width:760px){
+ .nav{height:35px}
+ .heading h1{font-size:17px}
+ .routeTop .tag{font-size:10px}
+ .gateway{font-size:16px}
+ button.adapter{max-width:158px}
+ .nav .icon{width:17px}
+ .environment{font-size:11px;left:43%}
+ .flow:not(.expanded){grid-template-columns:42% 58%}
+ .signal>div{font-size:11px}
+}
+
+
+.scenario,.drillHead{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:10px}
+.drillBox{margin-block:9px;padding:10px 17px;background:var(--section);border:1px solid var(--line);border-radius:6px}
+.drillHead strong{color:var(--focus-ring);font-size:18px}
+#bar{width:100%;height:8px;accent-color:var(--accent-split)}
+#drillRows{min-height:127px;padding-top:5px}
+#drillRows p{color:var(--accent)}
+</style>
+</head>
+<body>
+<header id="titlebar">
+  <div class="brand"><span id="mark"><svg viewBox="0 0 32 32" fill="none">
+<rect width="32" height="32" rx="6" fill="#141517"/>
+<g stroke-width="2.6" stroke-linejoin="round"><path stroke="#1F9D8B" d="M14 24v-7L6 9M3 4h6v6H3z"/><path stroke="#E5922E" d="M18 24v-7l8-8M23 4h6v6h-6zM13 23h6v6h-6z"/></g></svg>
+</span>枢径 <b>RouteDeck</b></div>
+  <div class="environment" id="environment"></div>
+  <div id="win"></div>
+</header>
+<aside id="rail" aria-label="主导航"></aside>
+<main id="main" tabindex="-1"></main>
+<footer id="foot"></footer>
+<dialog id="modal" aria-labelledby="dtitle"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script>'use strict'
+window.sampleDeck=(()=>{
+ let plans=[{gateway:'192.0.2.1',dns:['192.0.2.1']},{gateway:'192.0.2.50',dns:['192.0.2.50','192.0.2.1']}]
+ const state={name:'以太网 2',index:8,guid:'8a4c2b10-9f11-4e2a-9b01-000000008f3a',ip:'192.0.2.57',prefix:24,manual:true,hardware:true,active:[{gateway:'192.0.2.50',metric:1}],dns:['192.0.2.50','192.0.2.1'],v6Gateway:['fe80::1'],v6Dns:['2001:db8::1']}
+ let revision=0,seed=22,buf=[],count=0,received=983014010,sent=224103763
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)
+ function measure(){
+  let i=count++,time=Date.now()-(59-i)*1000
+  const down=1048576*Math.max(.05,2.2+.9*Math.sin(i/4)+.7*Math.cos(i/1.8)+random()*1.5+Math.pow(Math.max(0,Math.sin((i-8)/3)),6)*5.4)
+  const up=1048576*(.65+.38*Math.sin(i/3.2)+random()*.65+Math.pow(Math.max(0,Math.sin(i/4)),9)*1.3)
+  received+=down;sent+=up;buf.push({time,down,up,received,sent});buf=buf.slice(-60)
+ }
+ function exercise(p,at,separate){
+  let steps=[],prior=state.active[0].gateway,changed=prior!==p.gateway
+  if(changed){
+   steps.push('添加路由　'+p.gateway)
+   if(separate)steps.push('激活路由　'+p.gateway)
+   steps.push('移除旧路由　'+prior)
+  }
+  const gate=steps.length
+  if(p.dns.join()!=state.dns.join())p.dns.forEach((d,i)=>steps.push((i?'追加':'设置')+' DNS　'+d))
+  let forward=steps.slice(0,at||steps.length),back=[]
+  if(changed){
+   if(forward.length>=gate){back.push('添加原路由　'+prior);if(separate)back.push('激活路由　'+prior)}
+   back.push('移除新路由　'+p.gateway)
+  }
+  if(forward.length>gate)state.dns.forEach((d,i)=>back.push((i?'追加':'恢复')+' DNS　'+d))
+  return {forward,back,count:steps.length}
+ }
+ const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
+ return {receive(cmd,emit){
+  let [op,...args]=cmd.split('|')
+  const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
+  if(op==='ready'){
+   config(false)
+   for(let i=0;i<60;i++)measure()
+   const meter=()=>emit({kind:'meter',samples:[...buf],revision})
+   meter();setInterval(()=>{measure();meter()},1000)
+  }else if(op==='refresh')setTimeout(()=>config(false),350)
+  else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
+  else if(op==='probeChat'||op==='probeApi')setTimeout(()=>emit({kind:'health',revision,result:'模拟可达',ok:true}),420)
+  else if(op==='evidence')emit({kind:'evidence',name:'以太网 2',gateway:'192.0.2.1',dns:['192.0.2.1']})
+  else if(op==='import')emit({kind:'imported',plans:['192.0.2.1','192.0.2.50'].map(gateway=>({gateway,dns:[gateway]}))})
+  else if(op==='trial')emit({kind:'trial',seq:+args[4],...exercise(plans[+args[1]],+args[2],args[3]==='1')})
+  else if(op==='save'){
+   let next=[1,3].map(i=>({gateway:args[i],dns:args[i+1].split(' ')}))
+   if(next.some(p=>!valid(p.gateway)||!p.dns.every(valid)||new Set(p.dns).size!==p.dns.length||p.dns.length>4)||JSON.stringify(next[0])===JSON.stringify(next[1]))
+    return emit({kind:'error',text:'请使用不同方案及有效示例网段地址'})
+   plans=next;config(true)
+  }
+ }}
+})()
+</script>
+<script>'use strict'
+const glyphs={
+  overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
+  topo:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4',
+  traffic:'M2 12h4l4-9 4 18 3-9h5',
+  log:'M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3',
+  linux:'M3 4h18v6H3zM3 14h18v6H3zM6 7h1m-1 10h1m8 0h3m-3-10h3',
+  shield:'M12 2 3.5 5v6c0 5.5 4 9 8.5 11 4.5-2 8.5-5.5 8.5-11V5zM8.5 12l2.5 2.5 5-5',
+  lock:'M6 10h12a1 1 0 0 1 1 1v9H5v-9a1 1 0 0 1 1-1zm2 0V7a4 4 0 1 1 8 0v3m-4 4v2',
+  settings:'M10 2h4l.6 2.6 2 .9 2.4-1.2 2 3.4-2 1.9.4 2.4-.4 2.4 2 1.9-2 3.4-2.4-1.2-2 .9L14 22h-4l-.6-2.6-2-.9L5 19.7l-2-3.4 2-1.9-.4-2.4.4-2.4-2-1.9 2-3.4 2.4 1.2 2-.9zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+  reload:'M4 10a8 8 0 0 1 14-3l2 2m0-5v5h-5m5 5A8 8 0 0 1 6 17l-2-2m0 5v-5h5',
+  radar:'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5L21 3m-3 0h3v3',
+  eye:'M2 12q10-15 20 0-10 15-20 0zm13 0a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+  hidden:'M3 3l18 18M4 9l-2 3q6 9 14 5m4-2 2-3q-6-9-14-5',
+  min:'M4 12h16',max:'M5 5h14v14H5z',close:'M5 5l14 14M5 19 19 5',
+  arrow:'M4 12h16m-6-6 6 6-6 6',right:'m9 6 6 6-6 6',down:'M12 4v16m-6-6 6 6 6-6',up:'M12 20V4m-6 6 6-6 6 6',
+  router:'M3 12h18v7H3zM5 12V5m14 7V5M6 16h1m3 0h1m4 0h3',
+  pc:'M3 4h18v13H3zM12 17v4m-5 0h10',
+  dns:'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  port:'M3 4h18v12h-4v4H7v-4H3zM7 8v3m3-3v3m4-3v3m3-3v3',
+  globe:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 3q-9 9 0 18 9-9 0-18M3 12h18',
+  info:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 11v5m0-9v.4',
+  check:'M5 12l5 5L20 7',edit:'m4 16 12-12 4 4L8 20H4zM14 6l4 4',
+  rescue:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0M6 6l3 3m6 6 3 3M6 18l3-3m6-6 3-3',
+  clock:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M12 7v5l4 2',
+  pause:'M8 5v14m8-14v14',play:'M7 4v16l12-8z',files:'M3 20V5h7l2 3h9v12H3z',
+  expand:'M14 4h6v6m0-6-8 8M10 20H4v-6m0 6 8-8',chart:'M4 3v17h17M8 16v-5m5 5V6m5 10V9',
+  back:'M20 12H4m6-6-6 6 6 6',history:'M4 11a8 8 0 1 1 2 6M4 6v5h5m3-4v5l3 2',
+  alert:'m12 3 10 17H2zM12 9v4m0 3v.1',save:'M4 4h13l3 3v13H4zM9 4v6h6V4M8 20v-6h8v6',
+  plus:'M4 12h16M12 4v16',search:'M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0m-2 5 6 6'
+}
+function icon(key,size=18){
+ return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="${glyphs[key]||glyphs.info}"/></svg>`
+}
+</script>
+<script>'use strict'
+// Educational timeline only. Has no transport, adapter, worker or saved profile access.
+let drillTimer=null,exerciseState=null
+const situations=['切换后连续失联','短暂超时后恢复','保留前复核失败','主窗口意外退出','入口稳定，等待确认']
+function drill(){
+ stopDrill()
+ dialog('drill','断网自救演练',`<p class="notice">${icon('shield')}仅模拟保护规则，不连接服务，不改网，不创建真实快照。</p>
+ <label class="scenario">失联场景 <select id="scenario">${situations.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select></label>
+ <div class="drillBox"><div class="drillHead"><b id="drillState" role="status">等待开始</b><strong id="seconds">20 秒</strong></div>
+ <progress id="bar" max="20000" value="20000" aria-label="确认时间剩余"></progress>
+ <div id="drillRows"><p>从切换后完成配置回读的时刻开始。连续两次成功可模拟保留，连续两次失败将提前模拟恢复。</p></div></div>`,
+ button('startDrill','开始演练','play','primary')+button('undoDrill','模拟撤销','history','',true)+button('keepDrill','模拟保留','check','',true))
+}
+function stopDrill(){
+ clearInterval(drillTimer);drillTimer=null;exerciseState=null
+}
+function control(key){return $('modal').querySelector('[data-act="'+key+'"]')}
+function beginDrill(){
+ if(modalKind!=='drill'||exerciseState)return
+ $('scenario').disabled=control('startDrill').disabled=true
+ control('undoDrill').disabled=false
+ $('drillState').textContent='等待入口复核';$('drillRows').innerHTML=''
+ exerciseState={mode:+$('scenario').value,t:performance.now(),round:0,ok:0,fail:0}
+ drillRow('模拟配置已回读，独立确认期开始。','teal')
+ drillTimer=setInterval(tickDrill,100)
+ tickDrill()
+}
+function drillRow(text,col){
+ const line=document.createElement('p');line.className=col
+ line.textContent='+'+((performance.now()-exerciseState.t)/1000).toFixed(1)+' 秒　'+text
+ $('drillRows').prepend(line)
+ while($('drillRows').childElementCount>4)$('drillRows').lastChild.remove()
+}
+function endDrill(reason,keep=false){
+ if(!exerciseState)return
+ let result=keep?'模拟保留完成':'已模拟恢复原配置'
+ drillRow(reason+'，'+result+'。',keep?'teal':'amber')
+ $('drillState').textContent=result
+ $('seconds').textContent='演练结束';$('bar').value=0
+ $('scenario').disabled=control('startDrill').disabled=false
+ control('undoDrill').disabled=control('keepDrill').disabled=true
+ note('断网演练 · '+reason+'，'+result,keep?'通过':'信息')
+ stopDrill()
+}
+function tickDrill(){
+ let s=exerciseState
+ if(!s)return
+ const ms=performance.now()-s.t
+ if(ms>=20000)return endDrill('确认超时')
+ $('seconds').textContent=Math.ceil((20000-ms)/1000)+' 秒';$('bar').value=20000-ms
+ if(s.mode===3&&ms>=2200)return endDrill('模拟主进程退出')
+ if(ms<500+s.round*1500)return
+ s.round++
+ if(s.mode===0||s.mode===1&&s.round===1){
+  s.ok=0;s.fail++
+  drillRow('入口未通过，第 '+s.fail+' 次失败。','amber')
+  if(s.fail===2)return endDrill('连续两次失联')
+  $('drillState').textContent='等待重试'
+ }else{
+  s.ok++;s.fail=0
+  drillRow('模拟入口可达，连续通过 '+s.ok+' 次。','teal')
+  if(s.ok>=2){$('drillState').textContent='可模拟保留';control('keepDrill').disabled=false}
+ }
+}
+function keepDrill(){
+ let s=exerciseState
+ if(!s||s.ok<2)return
+ if(performance.now()-s.t>=20000)return endDrill('确认超时')
+ if(s.mode===2)return endDrill('最后一次复核失败')
+ if(s.mode===3&&performance.now()-s.t>=2200)return endDrill('模拟主进程退出')
+ endDrill('最后一次复核通过',true)
+}
+</script>
+<script>'use strict'
+const $=id=>document.getElementById(id)
+const demo=typeof window.sampleDeck==='object'
+const bridge=demo?null:window.chrome?.webview
+const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
+const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置']
+const symbols=['overview','topo','traffic','log','linux','shield','settings']
+const names=['主路由直连','小主机分流']
+const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
+let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
+let snapshot='',service=null,health=null,stamp=0,samples=[],paused=false,period=60,log=[],filter='全部',tree=false,tipTimer
+let modalKind='',slot=0,oldFocus,hover=-1,readingError=false,revision=0,seq=0,probing=false
+const ip=s=>!s?'—':hide?'•••.•••.•••.•••':esc(s)
+const list=(arr,split=' → ')=>(arr||[]).map(ip).join(split)||'—'
+const match=p=>p&&state&&state.active.length===1&&state.active[0].gateway===p.gateway&&p.dns.join(' ')===state.dns.join(' ')
+const which=()=>plans.findIndex(match)
+const path=()=>which()<0?'当前网关':names[which()]
+const unit=(n,rate=true)=>{
+ if(!Number.isFinite(n))return ['—',rate?'B/s':'B']
+ let i=0;while(n>=1024&&i<4){n/=1024;i++}
+ return [n.toFixed(i===0?0:2),['B','KiB','MiB','GiB','TiB'][i]+(rate?'/s':'')]
+}
+const button=(cmd,text,key='',type='',disabled=false,hint='')=>`<button type="button" data-act="${cmd}" class="${type}" ${disabled?'disabled':''} ${hint?'title="'+esc(hint)+'" aria-label="'+esc(hint)+'"':''}>${key?icon(key,16):''}${text}</button>`
+const dot=col=>`<i class="dot ${col}"></i>`
+const tag=(text,col='')=>`<span class="tag ${col}">${text}</span>`
+const kv=(title,text)=>`<div class="kv"><span>${title}</span><b>${text}</b></div>`
+const switcher=(cmd,on)=>`<button type="button" class="switch" role="switch" data-act="${cmd}" aria-checked="${on}" aria-label="${cmd==='tray'?'关闭到托盘':'隐藏网络地址'}"></button>`
+function send(cmd){
+ if(demo)window.sampleDeck.receive(cmd,receive)
+ else if(bridge)bridge.postMessage(cmd)
+}
+function toast(text){
+ $('toast').hidden=false;$('toast').textContent=text
+ clearTimeout(tipTimer);tipTimer=setTimeout(()=>$('toast').hidden=true,3500)
+}
+function note(text,level='信息',tm=Date.now()){
+ log.unshift({level,text,tm});log=log.slice(0,150)
+}
+function header(){
+ $('environment').innerHTML=demo?dot('amber')+'示例演练 · RFC 5737':icon('lock',14)+'本机只读 · 开发保护'
+ $('environment').className='environment '+(demo?'sample':'')
+ $('win').innerHTML=button('hide','',hide?'hidden':'eye','iconOnly',false,hide?'显示网络地址':'隐藏网络地址')+
+ button('rescue','离线救援','rescue','plain')+(demo?'':`<span class="divider"></span>`+['min','max','close'].map((k,i)=>button(k,'',k,'winBtn',false,['最小化','最大化或还原','关闭'][i])).join(''))
+}
+function nav(){
+ const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):''}</button>`
+ $('rail').innerHTML=`<nav><label>网络</label>${[0,1,2,3].map(item).join('')}<hr><label>管理</label>${item(4)}${item(5)}</nav>
+ <div class="railEnd"><button class="safeCard" data-act="page5" title="查看断网保护">${icon('shield',23)}<span><strong>开发保护已锁定</strong><small>网关与 DNS 写入已禁用</small></span></button>${item(6)}</div>`
+}
+function footer(){
+ $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
+ <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.5.0</span>`
+}
+function heading(){
+ const right=page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
+ page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
+ return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
+}
+function seg(labels,cmd,active){
+ return `<div class="seg">${labels.map((x,i)=>`<button data-act="${cmd}${i}" aria-pressed="${active===i}">${x}</button>`).join('')}</div>`
+}
+function panelHead(title,right='',subtitle=''){
+ return `<div class="panelHead"><h2>${title}</h2>${subtitle?`<small>${subtitle}</small>`:''}<span class="flex"></span>${right}</div>`
+}
+function banner(){
+ if(snapshot==='pending')return `<div class="warning">${icon('alert')}存在待核对的恢复快照。请先核对原配置。${button('rescue','查看救援','right','plain')}</div>`
+ if(!loading&&!state)return `<div class="warning">${icon('alert')}未能读取默认接口。请核对网卡和默认路由后刷新。${button('refresh','重试','reload','plain')}</div>`
+ if(state&&problem)return `<div class="warning soft">${icon('info')}${esc(problem)}</div>`
+ return ''
+}
+function chain(){
+ let s=state,current=which(),tone=current===0?'teal':current===1?'amber':'neutral'
+ const gw=s?.active.map(x=>x.gateway)||[]
+ const endpoints=[
+  ['router','已配置路径',s?path():'等待网卡',gw.length?'网关　'+list(gw,' / '):'未读取默认网关',tone,'adapter'],
+  ['dns','IPv4 DNS',ip(s?.dns[0]),s?.dns.length>1?'备用　'+list(s.dns.slice(1),' / '):s?'无备用服务器':'等待配置','teal','adapter'],
+  ['topo','IPv6 路由',s?.v6Gateway.length?'已有默认路由':s?'无默认路由':'待读取','未托管 · 保持不变','muted','adapter'],
+  ['globe','服务入口',probing?'检测中':health?health.text:'尚未检测',health?date(health.time)+' · '+(api?'API':'ChatGPT'):(api?'api.openai.com':'chatgpt.com'),health?(health.ok?'teal':'red'):'muted','page5']
+ ]
+ return `<section class="panel signals">${endpoints.map(([symbol,title,value,sub,col,action],i)=>`<button type="button" data-act="${action}" class="signal ${col}" ${!state&&i<3?'disabled':''}>
+ <div><span class="signalIcon">${icon(symbol,18)}</span>${title}<em>0${i+1}</em></div>
+ <strong class="${i===1?'number':''}">${value}</strong><small>${sub}</small></button>`).join('')}</section>`
+}
+function routes(){
+ return `<section class="panel routes">${panelHead('本机路径',button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
+ <div class="routeList">${plans.map((p,i)=>{
+  const active=match(p),col=i?'amber':'teal',label=active?'当前配置':p?'预检演练':'配置方案'
+  return `<article class="route ${col} ${active?'active':''}"><div class="routeTop"><span class="routeIcon">${icon(i?'linux':'router',21)}</span><h3>${names[i]}</h3>${active?tag(icon('check',13)+'当前',col):''}</div>
+  <div class="gateway number">${p?ip(p.gateway):'<span>尚未设置</span>'}</div>
+  <div class="subDNS">${p?'DNS　'+list(p.dns):'添加网关及有序 DNS'}</div>
+  ${button(p?'preview'+i:'edit'+i,label,active?'check':p?'play':'plus','routeBtn',!state||active||loading||!!(p&&problem))}</article>`
+ }).join('')}</div>
+ <div class="strip">${icon('shield',16)}<span>${demo?'仅在内存中演练，不读取本机网络':'预检使用配置副本，不修改系统网络'}</span>${button('page5','保护详情 '+icon('right',13),'','textBtn')}</div></section>`
+}
+function traffic(full=false){
+ return `<section class="panel flow ${full?'expanded':''}">${panelHead('实时流量',full?seg(['15 秒','30 秒','60 秒'],'period',[15,30,60].indexOf(period)):button('page2','','expand','iconOnly',false,'展开实时流量'),paused?'已暂停':full?'当前网卡':'最近 60 秒')}
+ <div class="rates">${['下载','上传'].map((x,i)=>`<div class="${i?'amber':'teal'}"><span>${icon(i?'up':'down',15)}${x}</span><strong id="rate${i}" class="number">—</strong><small id="unit${i}">KiB/s</small></div>`).join('')}</div>
+ <div class="plot" id="plot" aria-label="上下行速率曲线，左右方向键查看采样" tabindex="0"><div id="chart"></div><div id="tip" hidden></div></div>
+ <div class="timeline"><span id="leftTick"></span><span id="midTick"></span><span id="rightTick"></span></div></section>`
+}
+function points(){
+ let view=samples.slice(-(page===2?period:60))
+ return view
+}
+function updateChart(){
+ if(!$('plot'))return
+ const data=points(),latest=data.at(-1),width=Math.max(150,Math.floor($('plot').clientWidth)),height=Math.max(60,$('plot').clientHeight),len=page===2?period:60
+ const peak=Math.max(1024,...data.flatMap(v=>[v.down,v.up]))
+ const step=width/(len-1),px=i=>width-step*(data.length-1-i),py=v=>height-3-(height-13)*v/(peak*1.08)
+ const num=n=>unit(n).join(' ')
+ let svg=`<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">`
+ for(let i=0;i<=4;i++)svg+=`<path d="M0 ${(height-2)*i/4+.5}h${width}" stroke="#343840" stroke-dasharray="${i===4?'none':'3 4'}"/>`
+ for(let i=1;i<8;i++)svg+=`<path d="M${i*width/8} 0v${height}" stroke="#2b2f36"/>`
+ ;['down','up'].forEach((key,k)=>{
+  let [value,u]=unit(latest?.[key])
+  $('rate'+k).textContent=value;$('unit'+k).textContent=u
+  if(!data.length)return
+  let shape=data.map((a,i)=>(i?'L':'M')+px(i).toFixed(1)+' '+py(a[key]).toFixed(1)).join('')
+  let color=k?'#EBA34B':'#32BDAC'
+  svg+=`<path d="${shape} L${width} ${height}H${px(0)}Z" fill="${color}" opacity=".075"/><path d="${shape}" stroke="${color}" stroke-width="1.8" fill="none" stroke-linejoin="round"/><circle cx="${width-2}" cy="${py(latest[key])}" r="2.4" fill="${color}"/>`
+ })
+ let t=$('tip')
+ if(hover>=0&&data.length){
+  const i=Math.min(data.length-1,hover),x=px(i),a=data[i]
+  svg+=`<path d="M${x} 0v${height}" stroke="#abb1bc" stroke-dasharray="3 3"/>`
+  t.innerHTML=date(a.time)+'<br>↓ '+num(a.down)+'<br>↑ '+num(a.up)
+  t.style.left=Math.max(0,Math.min(width-135,x+10))+'px';t.hidden=false
+ }else t.hidden=true
+ $('chart').innerHTML=svg+'</svg>'+(!latest?`<span class="empty">${readingError?'网卡已离线，请刷新':state?'等待流量采样…':'未取得网卡'}</span>`:'')
+ $('leftTick').textContent=(len)+' 秒前';$('midTick').textContent=(len/2)+' 秒前';$('rightTick').textContent=paused?'暂停':'现在'
+ if($('stats')){
+  $('stats').innerHTML=['down','up'].map((k,i)=>`<div>${kv((i?'上行':'下行')+'峰值',latest?num(Math.max(...data.map(x=>x[k]))):'—')}${kv('平均速率',latest?num(data.reduce((a,x)=>a+x[k],0)/data.length):'—')}${kv('接口累计',unit(latest?.[i?'sent':'received'],false).join(' '))}</div>`).join('')
+ }
+}
+
+function events(full=false){
+ const rows=log.filter(e=>!full||filter==='全部'||e.level===filter).slice(0,full?150:3)
+ return `<section class="panel events">${panelHead(full?'本次会话':'最近事件',full?seg(['全部','信息','通过','警告'],'filter',['全部','信息','通过','警告'].indexOf(filter)):button('page3','查看全部 '+icon('right',15),'','textBtn'),full?'仅保留最近 150 条':'')}
+ <div class="rows">${rows.map(e=>`<div class="row"><time>${date(e.tm)}</time><span class="${e.level==='通过'?'teal':e.level==='警告'?'amber':'muted'}">${dot('')}${e.level}</span><span>${esc(e.text)}</span></div>`).join('')||'<div class="blank">当前没有事件记录</div>'}</div>${full?'':button('page3','全部事件 '+icon('right',14),'','textBtn compactLog')}</section>`
+}
+function known(){
+ let all=[...state.active.map(x=>x.gateway),...state.dns,...plans.flatMap(x=>x?[x.gateway,...x.dns]:[])]
+ return [...new Set(all)].map(address=>{
+  let roles=[],live=state.active.some(r=>r.gateway===address),dns=state.dns.indexOf(address)
+  if(live)roles.push('默认网关')
+  if(dns>=0)roles.push('DNS '+(1+dns))
+  plans.forEach((p,i)=>{if(p?.gateway===address)roles.push(names[i]);else if(p?.dns.includes(address)&&dns===-1)roles.push((i?'分流':'直连')+' DNS')})
+  let slot=plans.findIndex(x=>x?.gateway===address)
+  return {address,live,roles,slot,dns,kind:slot===1?'linux':live||slot===0?'router':'dns'}
+ })
+}
+function topology(){
+ if(!state)return '<div class="panel blank">需要先读取网卡配置</div>'
+ let assets=known()
+ const host=`<button class="node root teal" data-act="adapter">${icon('pc',27)}<span><b>${esc(state.name)}</b><small>${ip(state.ip)}/${state.prefix}</small></span></button>`
+ const nodes=assets.map((a,i)=>{
+  let title=a.slot>=0?names[a.slot]:a.live?'默认网关':a.dns>=0?'DNS 服务器 '+(a.dns+1):'方案 DNS'
+  let col=a.live?(a.slot===0?'teal':'amber'):'neutral'
+  return `<button class="node leaf ${col}" data-act="node${i}" data-live="${a.live}" title="查看地址角色">${icon(a.kind,22)}<span><b>${title}</b><small>${ip(a.address)}</small></span>${a.live?dot(''):icon('right',14)}</button>`
+ })
+ return `<section class="panel map">${panelHead('本机与已知地址',tag('未扫描局域网'),'共 '+assets.length+' 个关联地址')}
+ <div id="diagram" class="diagram ${tree?'tree':'hub'}"><svg id="wires" aria-hidden="true"></svg>${host}${nodes.join('')}</div></section>
+ <section class="panel addresses">${panelHead('地址用途','','仅表示配置关系，不代表设备在线')}
+ ${assets.map((a,i)=>`<button class="address" data-act="node${i}">${icon(a.kind,16)}<b>${ip(a.address)}</b><span>${a.roles.map(role=>tag(role,role==='默认网关'?'amber':'')).join('')}</span>${icon('right',15)}</button>`).join('')||'<div class="blank">没有已知地址</div>'}</section>`
+}
+function connectors(){
+ let map=$('diagram')
+ if(!map)return
+ let nodes=[...map.querySelectorAll('.leaf')],host=map.querySelector('.root')
+ const w=map.clientWidth,card=Math.min(213,Math.floor(w/3)-41),step=108
+ const cols=Math.max(1,Math.min(4,Math.floor((w-32)/(card+24)),nodes.length))
+ const h=Math.max(322,tree?170+Math.ceil(nodes.length/cols)*step:84+Math.ceil(nodes.length/2)*step)
+ map.style.height=h+'px'
+ function place(n,x,y){n.style.cssText=`width:${card}px;left:${x-card/2}px;top:${y-36}px`}
+ const x=w/2,y=tree?61:h/2
+ place(host,x,y)
+ let wires=''
+ nodes.forEach((n,i)=>{
+  const side=i%2?1:-1,num=side>0?Math.floor(nodes.length/2):Math.ceil(nodes.length/2)
+  const row=Math.floor(i/cols)
+  const across=Math.min(cols,nodes.length-row*cols)
+  const X=tree?x+(i%cols-(across-1)/2)*(card+25):x+side*(w/2-card/2-30)
+  const Y=tree?207+step*row:y+(Math.floor(i/2)-(num-1)/2)*step
+  place(n,X,Y)
+  const color=n.classList.contains('amber')?'#e69b41':n.classList.contains('teal')?'#39b1a1':'#757e89'
+  let path,tx,ty
+  if(tree){
+   tx=X;ty=Y-36
+   const bus=x-(cols/2)*(card+25)
+   path=row===0?`M${x} ${y+36}V134H${X}V${ty}`:`M${x} ${y+36}V134H${bus}V${ty-17}H${X}V${ty}`
+  }else{
+   tx=X-side*card/2;ty=Y
+   const start=x+side*card/2,mid=(start+tx)/2
+   path=`M${start} ${y}H${mid}V${Y}H${tx}`
+  }
+  wires+=`<path d="${path}" fill="none" stroke="${color}" stroke-width="1.6" ${n.dataset.live==='true'?'':'stroke-dasharray="4 4"'}/><circle cx="${tx}" cy="${ty}" r="4" fill="${color}"/>`
+ })
+ $('wires').innerHTML=wires
+}
+function showNode(index){
+ const a=known()[index]
+ if(!a)return
+ dialog('node','地址用途',kv('IPv4 地址',ip(a.address))+kv('当前默认网关',a.live?'是':'否')+kv('本机 DNS',a.dns<0?'未配置':'第 '+(1+a.dns)+' 位')+
+ plans.map((p,i)=>kv(names[i],!p?'未配置':[p.gateway===a.address?'网关':'',p.dns.includes(a.address)?'DNS 第 '+(p.dns.indexOf(a.address)+1)+' 位':''].filter(Boolean).join(' · ')||'未使用')).join('')+
+ '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>',a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):'')
+}
+function linux(){
+ let states=service?.states||[]
+ return `<section class="panel content">${panelHead('Linux 小主机',button('ssh',demo?'查看示例状态':'连接与查询…','linux','primary',!state||loading),tag('SSH 只读','teal'))}
+ ${kv('分流网关',ip(plans[1]?.gateway))}${kv('最近查询',service?date(service.time):'尚未查询')}
+ ${kv('内核版本',esc(service?.kernel||'—'))}${kv('运行时间',service?Math.floor(service.seconds/3600)+' 小时':'—')}</section>
+ <section class="panel content">${panelHead('服务状态',tag('systemd'))}
+ ${['mihomo','sing-box','AdGuardHome','hostapd'].map((x,i)=>kv(x,tag(esc(states[i]||'未查询'),states[i]==='运行中'?'teal':states[i]==='失败'?'red':''))).join('')}</section>
+ <div class="hint">${icon('lock',16)}${demo?'使用内置样本，不发起 SSH 连接。':'在独立窗口核对地址，点击「查询一次」才会连接。无远程写入权限。'}</div>`
+}
+function safety(){
+ return `<section class="panel content">${panelHead('服务入口检查',button('probe',probing?'检测中':'检测入口','radar','primary',probing||!state||loading))}
+ ${kv('本次检测目标',seg(['ChatGPT','OpenAI API'],'api',api?1:0))}${kv('HTTPS 地址',api?'api.openai.com':'chatgpt.com')}
+ ${kv('检测结果',probing?'检测中':health?esc(health.text)+'　'+date(health.time):'尚未检测')}
+ <p>${demo?'当前仅模拟入口响应。':'手动检测前会请求确认。请求通过当前网卡的 IPv4 地址直连，不带账号、口令或令牌。'}入口可达不能证明模型可以回复。</p></section>
+ <section class="panel content">${panelHead('断网自救',button('drill','失联演练','play','')+button('rescue','离线救援','rescue',''),tag('开发保护已锁定','teal'))}
+ ${kv('本机写入','已从开发版移除') }${kv('配置快照',snapshot==='pending'?'待核对':snapshot==='last'?'已有历史快照':'尚无快照')}
+ ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
+}
+function settings(){
+ return `<section class="panel content">${panelHead('显示与窗口',tag('本次运行'))}${kv('隐藏网络地址',switcher('hide',hide))}
+ ${demo?'':kv('关闭至系统托盘',switcher('tray',tray))}
+ <p>地址遮罩仅作用于控制台。独立的本机窗口、网关编辑和系统对话框仍可能显示原始信息。</p></section>
+ <section class="panel content">${panelHead('本机配置',button('edit','管理方案','edit','',!state||loading))}
+ ${kv('旧版配置',button('import',demo?'加载旧版样本':'导入 app.cs…','files','textBtn',!state||loading||!!problem))}
+ ${kv('方案存储',demo?'演练内存 · 关闭即清除':'当前 Windows 用户加密')}${kv('运维日志','仅本次会话 · 不上传')}</section>
+ <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.5.0　/　'+(demo?'界面演练':'开发保护版'))}
+ ${kv('快捷键',button('keys','查看快捷键','right','textBtn'))}${kv('运行组件',demo?'原生 HTML · CSS · JavaScript':'Microsoft Edge WebView2 · .NET Framework 4.8')}
+ <p>${demo?'示例网段仅用于演练。':'WebView2 组件许可和声明见随附的 LICENSE.txt 与 NOTICE.txt。'} 此版本不会自动检查更新。</p></section>`
+}
+function draw(reset=false){
+ const saved=$('main').scrollTop
+ nav();footer()
+ const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
+ ()=>traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>',
+ ()=>events(true),linux,safety,settings]
+ $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
+ $('main').scrollTop=reset?0:saved
+ connectors()
+ if($('plot')){
+  $('plot').onpointermove=e=>{
+   let rect=$('plot').getBoundingClientRect()
+   hover=Math.max(0,points().length-1-Math.round((1-(e.clientX-rect.left)/rect.width)*((page===2?period:60)-1)))
+   updateChart()
+  }
+  $('plot').onpointerleave=$('plot').onblur=()=>{hover=-1;updateChart()}
+  $('plot').onkeydown=e=>{
+   if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+   e.preventDefault()
+   hover=Math.max(0,Math.min(points().length-1,(hover<0?points().length-1:hover)+(e.key==='ArrowLeft'?-1:1)));updateChart()
+  }
+  updateChart()
+ }
+}
+function dialog(kind,title,body,actions=''){
+ const m=$('modal')
+ if(!m.open)oldFocus=document.activeElement?.dataset?.act
+ modalKind=kind
+ m.innerHTML=`<div class="dialogTitle"><h2 id="dtitle">${esc(title)}</h2>${button('dismiss','','close','iconOnly',false,'关闭')}</div><div class="body">${body}</div>
+ <div class="dialogEnd"><span id="feedback" role="alert"></span>${button('dismiss',actions?'取消':'关闭')}${actions}</div>`
+ if(!m.open)m.showModal()
+ m.querySelector('input,select,.dialogEnd button')?.focus()
+}
+function close(){
+ if(modalKind==='drill'){
+  if(exerciseState)endDrill('主动退出演练')
+  stopDrill()
+ }
+ if($('modal').open)$('modal').close()
+ modalKind=''
+ if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
+}
+function adapter(){
+ if(!state)return
+ dialog('adapter','网卡详情',kv('接口名称',esc(state.name))+
+ kv('接口类型',state.hardware?'物理接口':'虚拟接口')+kv('IPv4 地址',ip(state.ip)+'/'+state.prefix)+kv('地址来源',state.manual?'静态配置':'自动 / 其他')+
+ kv('默认网关',list(state.active.map(r=>r.gateway)))+kv('DNS 顺序',list(state.dns))+kv('IPv6 网关',list(state.v6Gateway))+kv('IPv6 DNS',list(state.v6Dns))+
+ kv('接口标识',hide?'已隐藏':esc(state.guid))+'<p>状态来自最近一次系统读取。IPv6 仅展示。</p>')
+}
+function edit(p=plans,focus=0){
+ if(!state)return
+ if(hide){dialog('masked','地址已隐藏','<p>管理方案时需要核实完整地址。请先关闭地址遮罩。</p>',button('revealEdit','显示地址并编辑','eye','primary'));return}
+ let body=p.map((x,i)=>`<div class="editGroup"><h3>${icon(i?'linux':'router')}${names[i]}</h3><div class="fields"><label>IPv4 网关<input id="gw${i}" value="${esc(x?.gateway)}" maxlength="15" autocomplete="off"></label><label>有序 DNS · 空格分隔<input id="dns${i}" value="${esc(x?.dns?.join(' '))}" maxlength="75" autocomplete="off"></label></div></div>`).join('')
+ dialog('edit','管理本机方案',body+'<p>'+esc(problem||(demo?'修改只保留在演练内存中，不更改系统网络。':'方案仅加密保存在本机，保存不会应用到网卡。'))+'</p>',
+ button('import',demo?'加载旧版样本':'从旧版导入','files','',!!problem)+button('save',demo?'保留演练方案':'加密保存','save','primary',!!problem))
+ $('gw'+focus).focus()
+}
+function save(){
+ let a=[0,1].map(i=>[$('gw'+i).value.trim(),$('dns'+i).value.trim().replace(/[\s,，;；]+/g,' ')])
+ if(!a.every(([gw,dns])=>/^[0-9.]{7,15}$/.test(gw)&&/^[0-9. ]{7,63}$/.test(dns))){$('feedback').textContent='请填写两条方案的 IPv4 网关和 DNS';return}
+ send(['save',revision,...a.flat()].join('|'))
+}
+function rehearsal(i){
+ if(!state||!plans[i]||problem)return
+ slot=i
+ let p=plans[i]
+ const delta=(title,a,b)=>`<div class="diff"><span>${title}</span><b>${a}</b>${icon('arrow',15)}<b>${b}</b></div>`
+ dialog('trial','预检演练 · '+names[i],
+ `<p class="notice">${icon('shield',16)}使用配置副本演练，不修改网关、DNS 或 IPv6。</p>
+ ${delta('网关',list(state.active.map(x=>x.gateway)),ip(p.gateway))}${delta('DNS',list(state.dns),list(p.dns))}
+ <div class="fault"><label>模拟中断点 <select id="fault"><option value="0">完整切换后撤销</option></select></label><label><input type="checkbox" id="separate"> 路由表分步生效</label></div><div id="steps">正在演练…</div>`)
+ $('fault').onchange=runTrial;$('separate').onchange=()=>{$('fault').value='0';runTrial()}
+ runTrial()
+}
+function runTrial(){
+ send(['trial',revision,slot,$('fault').value,+$('separate').checked,++seq].join('|'))
+}
+function resultTrial(m){
+ if(modalKind!=='trial'||seq!==m.seq)return
+ let step=$('fault').value
+ $('fault').innerHTML=`<option value="0">完整切换后撤销</option>`+Array.from({length:m.count},(_,i)=>`<option value="${i+1}">第 ${i+1} 步后中断</option>`).join('')
+ $('fault').value=step
+ const col=(title,lines,c)=>`<div><h3 class="${c}">${title}</h3>${lines.map((x,i)=>`<p>${i+1}. ${esc(hide?x.replace(/\d+\.\d+\.\d+\.\d+/g,'••••'):x)}</p>`).join('')}</div>`
+ $('steps').innerHTML=`<div class="stepGrid">${col('模拟切换',m.forward,'amber')}${col('模拟恢复',m.back,'teal')}</div><p class="teal">${icon('check',16)} ${step==='0'?'演练完成':'已模拟中断'}，已核对原配置。</p>`
+}
+function rescue(){
+ dialog('rescue','离线救援',`<p class="notice">${icon('shield')}开发保护已锁定，此窗口不能执行真实恢复。</p>`+kv('本地快照',snapshot==='pending'?'待处理':snapshot==='last'?'有历史快照':'无可用快照')+
+ '<div id="evidence"></div><p>保护窗口仍在时，请先点「立即撤销并恢复」。若程序已退出，可使用单独的 RouteDeck.Rescue.exe。核对原网卡和目标后才可授权恢复。</p><p>没有可信快照时请勿猜测地址。按 Win+R 输入 ncpa.cpl 可检查对应网卡属性。</p>',
+ snapshot?button('evidence','查看原配置','history','primary'):'' )
+}
+function go(i){
+ if(page===2&&i!==2)paused=false
+ page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
+}
+function act(k){
+ if(k.startsWith('node'))return showNode(Number(k.slice(4)))
+ if(k.startsWith('page'))return go(+k.slice(4))
+ if(/^topo[01]$/.test(k)){tree=k==='topo1';draw();return}
+ if(/^period[012]$/.test(k)){period=[15,30,60][+k.slice(-1)];draw();return}
+ if(/^filter[0123]$/.test(k)){filter=['全部','信息','通过','警告'][+k.slice(-1)];draw();return}
+ if(/^api[01]$/.test(k)){if(!probing){api=k==='api1';health=null;draw()}return}
+ if(k.startsWith('edit'))return edit(plans,k==='edit1'?1:0)
+ if(k.startsWith('preview'))return rehearsal(+k.slice(-1))
+ switch(k){
+ case 'drill':drill();break
+ case 'startDrill':beginDrill();break
+ case 'keepDrill':keepDrill();break
+ case 'undoDrill':endDrill('主动撤销');break
+ case 'min':case 'max':case 'close':send(k);break
+ case 'refresh':if(!loading&&!probing){loading=true;health=null;draw();send('refresh')}break
+ case 'tray':send(tray?'tray0':'tray1');break
+ case 'hide':hide=!hide;header();draw();break
+ case 'revealEdit':hide=false;close();header();draw();edit();break
+ case 'adapter':adapter();break
+ case 'rescue':rescue();break
+ case 'evidence':send('evidence');break
+ case 'dismiss':close();break
+ case 'save':save();break
+ case 'import':if(hide){toast('请先关闭地址遮罩再导入');break}send('import');break
+ case 'ssh':send('linux');break
+ case 'probe':
+  if(!state||loading||probing)return
+  probing=true;draw();send(api?'probeApi':'probeChat');break
+ case 'pause':paused=!paused;hover=-1;draw();break
+ case 'clearLog':
+  dialog('clear','清空本次记录','<p>只能清空当前会话的运维日志，保留本机配置和救援快照。</p>',button('clear','清空记录','','primary'));break
+ case 'clear':log=[];close();draw();break
+ case 'keys':dialog('keys','快捷键',kv('刷新配置','Ctrl + R')+kv('检测入口','Ctrl + Shift + T')+kv('方案预检','Alt + 1 / 2')+kv('关闭弹窗','Esc')+kv('查看流量采样','← / →'));break
+ }
+}
+function receive(m){
+ switch(m.kind){
+ case 'config':{
+  const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
+  if(changed||!m.saved){samples=[];service=null;health=null;paused=false}
+  if(m.saved)service=null
+  if(m.revision!==revision&&modalKind)close()
+  state=m.state;revision=m.revision;problem=m.problem||'';plans=m.plans||[null,null];loading=false
+  stamp=state?Date.now():0;snapshot=m.snapshot||'';readingError=false
+  note(state?'网卡配置读取完成':'默认接口读取失败',state?'通过':'警告')
+  if(state)note(which()>=0?'当前网关与 DNS 匹配「'+path()+'」':'当前配置尚未匹配已保存方案')
+  if(m.info){note(m.info,'警告');toast(m.info)}
+  if(m.saved)toast('方案已保存，未改动网络')
+  draw();break
+ }
+ case 'meter':
+  if(m.revision!==revision)return
+  if(m.failed){if(!readingError){note('流量采样中断，请检查网卡','警告');readingError=true;samples=[];draw()}break}
+  if(readingError){readingError=false;footer()}
+  if(!paused){samples=m.samples;updateChart()}break
+ case 'imported':edit(m.plans);$('feedback').textContent='已导入，请核对后保存';break
+ case 'trial':resultTrial(m);break
+ case 'evidence':if(modalKind==='rescue')$('evidence').innerHTML=kv('原网关',ip(m.gateway))+kv('原 DNS',list(m.dns))+kv('原接口',hide?'已隐藏':esc(m.name));break
+ case 'health':
+  probing=false
+  if(m.result&&m.revision===revision){health={text:m.result,time:Date.now(),ok:m.ok};note('服务入口检测 · '+m.result,m.ok?'通过':'警告');toast(m.result)}
+  draw();break
+ case 'linux':service=m.value;if(service){service.time=service.time||Date.now();note('已读取小主机状态','通过')}draw();break
+ case 'tray':tray=m.enabled;draw();break
+ case 'error':probing=false;loading=false
+  if(modalKind)$('feedback').textContent=m.text
+  else{toast(m.text);draw()}break
+ }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b&&!b.disabled)act(b.dataset.act)})
+document.addEventListener('keydown',e=>{
+ if($('modal').open)return
+ if(e.ctrlKey&&e.key.toLowerCase()==='r'){e.preventDefault();act('refresh')}
+ if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();act('probe')}
+ if(e.altKey&&['1','2'].includes(e.key)){
+  e.preventDefault()
+  let i=Number(e.key)-1
+  if(state&&!loading){if(match(plans[i]))toast('此方案已与当前配置一致');else if(problem)toast(problem);else act(plans[i]?'preview'+i:'edit'+i)}
+ }
+})
+$('modal').addEventListener('cancel',e=>{e.preventDefault();close()})
+$('titlebar').addEventListener('mousedown',e=>{if(!demo&&e.button===0&&!e.target.closest('button'))send('drag')})
+window.addEventListener('resize',updateChart)
+window.addEventListener('resize',connectors)
+if(bridge)bridge.addEventListener('message',e=>receive(e.data))
+header();note(demo?'演练工作区已就绪 · 使用示例数据':'开发保护已锁定 · 系统写入已禁用');draw()
+if(demo||bridge)send('ready')
+else{loading=false;draw();toast('请通过桌面应用打开')}
+</script>
+</body>
+</html>

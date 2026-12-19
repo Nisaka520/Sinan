@@ -1,9 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心，包含独立构建的实机版和离线演练版。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.5.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
+| Console 0.5.0 Windows | RouteDeck.Console.exe | 新版 WebView2 控制台，集成网卡、拓扑、实时流量、方案管理、中断演练、小主机只读查询和断网保护。禁止改网。 |
+| Console 0.5.0 HTML | RouteDeck-Console.html | 浏览器直接预览七个页面和五种失联演练。只使用示例数据。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -14,6 +16,7 @@
 
 ## 使用说明
 
+- [新版控制台指南](console/使用说明.md) 包含启动、方案导入、拓扑、断网演练和网络访问边界。
 - [断网自救](断网自救.md) 说明何时回退、保护范围、服务入口检测及离线恢复操作。
 - [Linux 离线保护](linux/离线保护.md) 说明小主机保护程序的部署条件、流程和限制。
 - [项目进度](项目进度.md) 对照最初的五组产品需求，区分已交付、只做演练和待联调的部分。
@@ -23,15 +26,16 @@
 
 ## 构建
 
-Windows x64，.NET Framework 4.8 和系统 C# 编译器。桌面演练版需要 Microsoft Edge WebView2 Runtime。Windows 交付包未代码签名。各命令从仓库根目录执行。
+Windows x64，.NET Framework 4.8 和系统 C# 编译器。新版控制台和桌面演练版需要 Microsoft Edge WebView2 Runtime。Windows 交付包未代码签名。各命令从仓库根目录执行。
 
 ~~~powershell
 .\scripts\bundle.ps1
 .\scripts\desktop.ps1
 .\scripts\live.ps1
+.\scripts\console.ps1
 ~~~
 
-默认构建开发保护版和单独的救援程序。仅在准备隔离实机测试时，才需显式运行 scripts/live.ps1 -EnableWrites 编译 dist/Guarded/RouteDeck.Guarded.exe。此文件不进入开发包，编译不会自动运行。独立救援工具只读取既有快照，不能切换到自定义目标。
+第四条可单独执行，构建 dist/Console/RouteDeck.Console.exe、随附组件、单文件界面样本和隐藏窗口测试程序。控制台不会编译 Windows 网络写入适配器。第三条默认构建上一版开发保护窗口和单独的救援程序。仅在准备隔离实机测试时，才需显式运行 scripts/live.ps1 -EnableWrites 编译 dist/Guarded/RouteDeck.Guarded.exe。此文件不进入开发包，编译不会自动运行。独立救援工具只读取既有快照，不能切换到自定义目标。
 
 第一条把演练版内联为单文件。第二条额外编译 WebView2 宿主。第三条分别编译开发版、独立救援和模拟测试。Windows 运行不依赖 Node、Python 或 npm。演练与离线救援无需外网，服务入口检测需要访问所选站点。Linux 组件另需 Python 3 和 systemd。vendor/webview2 中的 SDK 组件来自 Microsoft.Web.WebView2 1.0.2903.40，附原始 LICENSE 与 NOTICE。图标已预生成，修改 assets/mark.svg 后可在装有 Python、Playwright 和 Edge 时运行 scripts/icon.py。
 
@@ -48,12 +52,13 @@ python scripts/package.py
 - -FullTime 会按真实时间等待确认期。浏览器剪贴板测试使用替身。窗口测试用内存网卡，断开的是测试用父进程。模拟测试不会执行生产写入适配器。
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
-- 打包按白名单取文件。dist/release/0.4.0 中生成开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.5.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 
 | 目录 | 内容 |
 | --- | --- |
+| console | 新版控制台前端、WebView2 宿主、只读消息处理程序及浏览器样本 |
 | live | Windows 只读查询、实机切换事务、内存演练、Linux 单机状态、加密存储、流量计数、管理员确认与回退 |
 | desktop | WebView2 宿主、窗口和托盘、演练用独立倒计时 |
 | src | 原生 HTML、CSS 与 JavaScript 模型、设备图、分流规则和离线方案 |

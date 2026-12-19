@@ -9,14 +9,21 @@ using System.Runtime.InteropServices;
 using System.Linq;
 using System.ComponentModel;
 using System.Reflection;
-#if RESCUE
+#if DECK
+[assembly: AssemblyTitle("枢径 RouteDeck 控制台")]
+[assembly: AssemblyProduct("RouteDeck Console")]
+#elif RESCUE
 [assembly: AssemblyTitle("枢径 RouteDeck 离线救援")]
 [assembly: AssemblyProduct("RouteDeck Rescue")]
 #else
 [assembly: AssemblyTitle("枢径 RouteDeck Live")]
 [assembly: AssemblyProduct("RouteDeck Live")]
 #endif
+#if DECK
+[assembly: AssemblyVersion("0.5.0.0")]
+#else
 [assembly: AssemblyVersion("0.4.0.0")]
+#endif
 
 namespace RouteDeckLive {
 internal sealed class DesktopButton:Button {
@@ -69,7 +76,7 @@ internal class ScreenBase : Form {
         Place(c,x,y,w,30);return c;
     }
 }
-#if !RESCUE
+#if !RESCUE && !DECK
 internal sealed class Dashboard : ScreenBase {
     bool api;
     State state;

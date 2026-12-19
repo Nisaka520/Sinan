@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 
 namespace RouteDeckLive {
 internal sealed class LinuxStatus:ScreenBase {
+    internal LinuxSnapshot LastResult {get;private set;}
+    internal DateTime CheckedAt {get;private set;}
     readonly TextBox address,port,user,identity;
     readonly Button query,save,forget,browse;
     readonly Label notice,kernel,uptime,when;
@@ -128,10 +130,12 @@ internal sealed class LinuxStatus:ScreenBase {
     }
     void Report(string text,Color color){notice.Text=text;notice.ForeColor=color;}
     void ResetResults(){
+        LastResult=null;
         when.Text="尚无本次查询结果";kernel.Text="Linux 内核    —";uptime.Text="运行时间    —";
         foreach(var value in values){value.Text="—";value.ForeColor=Dim;}
     }
     internal void Display(LinuxSnapshot result){
+        LastResult=result;CheckedAt=DateTime.UtcNow;
         Report(fixture?"离线样本，未发送任何 SSH 请求。":"已收到 Linux 状态。再次查询可刷新下方快照。",fixture?Amber:Green);
         when.Text=fixture?"示例快照":"快照时间    "+DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss")+"   ·   本机时间";
         kernel.Text="Linux   "+result.kernel;
