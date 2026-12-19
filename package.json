@@ -1,0 +1,6 @@
+{
+ "name":"routedeck",
+ "private":true,
+ "version":"0.1.0",
+ "scripts":{"test":"node --test tests/model.test.js","build":"powershell.exe -NoProfile -File scripts/bundle.ps1"}
+}
