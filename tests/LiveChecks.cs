@@ -80,6 +80,11 @@ class Checks{
             var f=new Fake{inject=at};
             Reject(new SwitchTransaction(job,f).Apply);
             Check(Recovery.Allowed(job,f.value,false)==(at==4),"historical rescue requires exact target "+at);
+            if(at==3){
+                Check(!Recovery.Allowed(job,f.value)&&!Recovery.Repair(job,f)&&f.writes==at,
+                    "offline rescue retains partial DNS with no write evidence");
+                continue;
+            }
             Check(Recovery.Allowed(job,f.value)&&Recovery.Repair(job,f)&&job.before.Same(f.value),"offline rescue at mutation "+at);
             int writes=f.writes;
             Check(Recovery.Repair(job,f)&&writes==f.writes,"idempotent rescue "+at);
@@ -94,10 +99,12 @@ class Checks{
             int writes=f.writes;
             Check(!Recovery.Repair(job,f)&&f.writes==writes,"do not override unrelated adapter changes");
         }
-        var retry=new Fake();
-        new SwitchTransaction(job,retry).Apply();
-        retry.inject=retry.writes+1;
-        Check(Recovery.Repair(job,retry)&&job.before.Same(retry.value),"rescue retries partial recovery");
+        foreach(int failedWrite in new[]{1,3}){
+            var retry=new Fake();
+            new SwitchTransaction(job,retry).Apply();
+            retry.inject=retry.writes+failedWrite;
+            Check(Recovery.Repair(job,retry)&&job.before.Same(retry.value),"rescue retries its own partial recovery "+failedWrite);
+        }
     }
     static void TestHost(){
         var s=Fake.Fixture();
@@ -276,7 +283,7 @@ class Checks{
             var f=new Fake{inject=i};
             tx=new SwitchTransaction(req,f);
             Check(Reject(tx.Apply)&&tx.Started,"partial failure "+i);
-            Check(SwitchTransaction.CanRepair(req,f.value),"recognize known in-flight state "+i);
+            Check(SwitchTransaction.CanRepair(req,f.value)==(i!=3),"cold recovery requires complete DNS "+i);
             tx.Revert();
             Check(f.value.Same(baseline),"compensation "+i);
         }
@@ -303,6 +310,29 @@ class Checks{
         Check(Reject(tx.Revert)&&writes==fake.writes,"preserve concurrent admin edits");
         Check(!SwitchTransaction.CanRepair(req,fake.value),"block emergency overwrite on foreign DNS");
         Check(!SwitchTransaction.CanRepair(req,baseline),"unchanged state does not need repair");
+        foreach(var prefix in new[]{baseline.dns.Take(1).ToArray(),plan.dns.Take(1).ToArray()}){
+            var foreign=new Fake();
+            tx=new SwitchTransaction(req,foreign);
+            tx.Apply();
+            foreign.value.dns=prefix;
+            int applied=foreign.writes;
+            Check(!SwitchTransaction.CanRepair(req,foreign.value),"cold recovery rejects unattributed DNS prefix");
+            Check(Reject(tx.Revert)&&foreign.writes==applied,"completed worker rejects external DNS prefix before writing");
+        }
+        var partialDns=new Fake{inject=3};
+        tx=new SwitchTransaction(req,partialDns);
+        Check(Reject(tx.Apply),"interruption after DNS replacement");
+        var coldDns=new SwitchTransaction(Data.Decode<Change>(Data.Encode(req)),partialDns);
+        Check(Reject(coldDns.Revert)&&partialDns.writes==3,"cold recovery refuses partial DNS with no write evidence");
+        tx.Revert();
+        Check(partialDns.value.Same(baseline),"active worker restores its own partial DNS write");
+        var retryDns=new Fake();
+        tx=new SwitchTransaction(req,retryDns);
+        tx.Apply();
+        retryDns.inject=retryDns.writes+3;
+        Check(Reject(tx.Revert),"interruption during DNS rollback");
+        tx.Revert();
+        Check(retryDns.value.Same(baseline),"active worker can retry interrupted DNS rollback");
         var orphan=new Fake{inject=2};
         var interrupted=new SwitchTransaction(req,orphan);
         Reject(interrupted.Apply);
@@ -317,10 +347,23 @@ class Checks{
         tx=new SwitchTransaction(req,stale);
         tx.Apply();stale.value.index++;
         Check(Reject(tx.Revert)&&stale.writes==4,"block rollback to a recycled interface");
-        var fragile=new Fake();
-        tx=new SwitchTransaction(req,fragile);
-        tx.Apply();fragile.value.v6Gateway=new string[0];
-        Check(Reject(()=>tx.Verify(plan,false)),"changed IPv6 does not pass final verification");
+        foreach(var drift in new Action<State>[]{s=>s.v6Gateway=new string[0],s=>s.v6Dns=new string[0],
+                s=>s.otherRoutes=1,s=>s.splitDefault=true,s=>s.unmanagedLifetime=true,
+                s=>s.active=new[]{s.active[0],s.active[0]},s=>s.saved=new[]{s.saved[0],s.saved[0]}}){
+            var fragile=new Fake();
+            tx=new SwitchTransaction(req,fragile);
+            tx.Apply();drift(fragile.value);
+            int applied=fragile.writes;
+            Check(Reject(()=>tx.Verify(plan)),"unrelated route drift fails final verification");
+            Check(!SwitchTransaction.CanRepair(req,fragile.value),"manual recovery rejects unrelated route drift");
+            Check(Reject(tx.Revert)&&fragile.writes==applied,"automatic recovery rejects unrelated route drift before writing");
+        }
+        var lateDrift=new Fake();
+        tx=new SwitchTransaction(req,lateDrift);
+        tx.Apply();
+        writes=lateDrift.writes;
+        lateDrift.afterWrite=_=>lateDrift.value.v6Dns=new string[0];
+        Check(Reject(tx.Revert)&&lateDrift.writes==writes+1,"rollback stops after detecting drift between writes");
         var legacy=Vault.Import(baseline,"const string STATIC_IP = \"192.0.2.57\";\nconst string GW_DIRECT = \"192.0.2.1\";\nconst string GW_PROXY = \"192.0.2.50\";");
         Check(legacy.split.dns.Length==1&&legacy.direct.gateway=="192.0.2.1","legacy source imports fixed keys only");
         var onlyDns=new Change{before=baseline,target=Plan.Parse("192.0.2.1","192.0.2.2")};

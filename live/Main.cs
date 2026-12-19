@@ -20,9 +20,9 @@ using System.Reflection;
 [assembly: AssemblyProduct("RouteDeck Live")]
 #endif
 #if DECK
-[assembly: AssemblyVersion("0.27.0.0")]
+[assembly: AssemblyVersion("0.28.0.0")]
 #else
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 #endif
 
 namespace RouteDeckLive {
@@ -310,6 +310,10 @@ internal sealed class Dashboard : ScreenBase {
         if(job.before.Same(a)){
             if(BuildPolicy.CanChange)Vault.Clear("pending");
             Message("已核对原配置，与上次待处理的快照一致。");return;
+        }
+        if(job.before.Bound(a)&&!SwitchTransaction.HasCompleteDns(job,a)){
+            Message("待处理快照的 DNS 与当前列表不一致，已锁定新切换。请打开离线救援并手动核对。",true);
+            return;
         }
         Message("检测到未完成的变更，已锁定新切换。请先核对快照并恢复，或手动恢复后刷新。",true);
     }

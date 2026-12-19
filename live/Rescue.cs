@@ -25,16 +25,19 @@ internal static class Recovery {
         job.Validate();return job;
     }
     internal static bool Allowed(Change job,State current,bool pending=true){
-        if(!SwitchTransaction.CanRepair(job,current)||current.active.Length>2||current.saved.Length>2)return false;
+        if(!SwitchTransaction.CanRepair(job,current))return false;
         return pending||(current.Problem()==null&&job.target.Same(current.Current()));
     }
     internal static bool Repair(Change job,IAdapter link){
+        SwitchTransaction tx=null;
         for(int n=0;n<2;n++){
             try{
                 State state=link.Read(job.before.index);
                 if(job.before.Same(state))return true;
-                if(!Allowed(job,state))return false;
-                var tx=new SwitchTransaction(job,link);
+                if(tx==null){
+                    if(!Allowed(job,state))return false;
+                    tx=new SwitchTransaction(job,link);
+                }
                 tx.Revert();
                 if(job.before.Same(link.Read(job.before.index)))return true;
             }catch{if(n==1)return false;}
@@ -111,6 +114,8 @@ internal sealed class RescueWindow:ScreenBase {
         apply.Enabled=safe&&!sample&&BuildPolicy.CanRescue;
         message.ForeColor=matched?Green:Amber;
         message.Text=matched?"与原配置一致，无需恢复。":safe?"接口与快照一致。仅恢复原网关和 DNS，确认后将实际修改网络。":
+          current!=null&&s.Bound(current)&&!SwitchTransaction.HasCompleteDns(saved,current)?
+          "当前 DNS 与快照中的完整列表均不匹配。已保留快照，请在同一网卡上手动核对。":
           "无法核对接口或检测到其他变更，已阻止自动覆盖。";
     }
     async Task RefreshSnapshot(string prefix){

@@ -112,6 +112,9 @@ public sealed class SwitchTransaction {
     readonly State baseline;
     readonly Plan target,source;
     readonly int index,metric;
+    // These values belong to this worker only. A cold recovery has no proof
+    // that any truncated DNS list was written by the interrupted worker.
+    string[] dnsBeforeAttempt,dnsAfterAttempt;
     public bool Started { get; private set; }
     public Func<bool> OwnerPresent=()=>true;
     public SwitchTransaction(Change data,IAdapter link){
@@ -119,29 +122,54 @@ public sealed class SwitchTransaction {
         request=data; io=link; baseline=data.before; target=data.target;source=baseline.Current();
         index=baseline.index;metric=baseline.active[0].metric;
     }
-    static void ValidateKnown(State baseline,Plan target,State s,bool recovery){
+    static void ValidateRouteScope(State baseline,Plan target,State s){
         var metric=baseline.active[0].metric;
         var source=baseline.Current();
         if(!baseline.Bound(s))throw new InvalidOperationException("接口标识、地址、来源或注册方式已改变，停止写入");
-        if(!recovery&&(s.otherRoutes>0||s.splitDefault||s.unmanagedLifetime||!baseline.V6Same(s)))throw new InvalidOperationException("其他路由或 IPv6 状态已改变");
+        if(s.otherRoutes>0||s.splitDefault||s.unmanagedLifetime||!baseline.V6Same(s))throw new InvalidOperationException("其他路由或 IPv6 状态已改变");
+        if(s.active.Select(r=>r.gateway).Distinct().Count()!=s.active.Length||
+           s.saved.Select(r=>r.gateway).Distinct().Count()!=s.saved.Length)
+            throw new InvalidOperationException("检测到重复默认路由，停止写入");
         foreach(var r in s.active.Concat(s.saved)){
             if(r.published||r.metric!=metric||(r.gateway!=source.gateway&&r.gateway!=target.gateway))
                 throw new InvalidOperationException("检测到未预期的第三方路由，不覆盖外部修改");
         }
-        bool known=new[]{source,target}.Any(p=>s.dns.Length>0&&s.dns.SequenceEqual(p.dns.Take(s.dns.Length)));
-        if(!known||!s.staticDns)throw new InvalidOperationException("DNS 已被外部更改，停止覆盖");
+    }
+    static bool MatchesDns(State s,string[] values){
+        return s.staticDns&&values!=null&&s.dns.SequenceEqual(values);
+    }
+    internal static bool HasCompleteDns(Change request,State current){
+        return MatchesDns(current,request.before.dns)||MatchesDns(current,request.target.dns);
     }
     public static bool CanRepair(Change request,State current){
         try{
             request.Validate();
-            ValidateKnown(request.before,request.target,current,true);
-            return current.otherRoutes==0&&!current.splitDefault&&!current.unmanagedLifetime&&request.before.V6Same(current)&&!request.before.Same(current);
+            ValidateRouteScope(request.before,request.target,current);
+            return HasCompleteDns(request,current)&&
+                !request.before.Same(current);
         }catch{return false;}
     }
-    State Inspect(bool recovery){
+    State Inspect(){
         var s=io.Read(index);
-        ValidateKnown(baseline,target,s,recovery);
+        ValidateRouteScope(baseline,target,s);
+        bool known=dnsAfterAttempt==null
+            ?MatchesDns(s,source.dns)||MatchesDns(s,target.dns)
+            :MatchesDns(s,dnsBeforeAttempt)||MatchesDns(s,dnsAfterAttempt);
+        if(!known)throw new InvalidOperationException("DNS 与可核实的写入状态不一致，已停止覆盖");
         return s;
+    }
+    void WriteDns(Plan to,int count,bool recovery,State observed){
+        var current=Inspect();
+        if(!current.dns.SequenceEqual(observed.dns))
+            throw new InvalidOperationException("DNS 在写入前已改变，已停止覆盖");
+        BeforeWrite(recovery);
+        dnsBeforeAttempt=current.dns.ToArray();
+        dnsAfterAttempt=to.dns.Take(count).ToArray();
+        if(count==1)io.SetDns(index,to.dns[0],baseline.registration);
+        else io.AppendDns(index,to.dns[count-1],count);
+        if(!MatchesDns(Inspect(),dnsAfterAttempt))
+            throw new InvalidOperationException("DNS 列表与本次写入顺序不符");
+        dnsBeforeAttempt=null;
     }
     static bool Has(Route[] list,string gw){return list.Any(r=>r.gateway==gw);}
     static bool HasBoth(State s,string gw){return Has(s.active,gw)&&Has(s.saved,gw);}
@@ -153,36 +181,31 @@ public sealed class SwitchTransaction {
         if(!Has(s.saved,to.gateway)){
             BeforeWrite(recovery);
             io.Add(index,to.gateway,metric,false);
-            s=Inspect(recovery);
+            s=Inspect();
         }
         if(Has(s.saved,to.gateway)&&!Has(s.active,to.gateway)){
             BeforeWrite(recovery);
             io.Add(index,to.gateway,metric,true);
-            s=Inspect(recovery);
+            s=Inspect();
         }
         if(!HasBoth(s,to.gateway))throw new InvalidOperationException("新路由尚未在两个路由表生效");
         if(from.gateway!=to.gateway&&(Has(s.active,from.gateway)||Has(s.saved,from.gateway))){
             BeforeWrite(recovery);
             io.Remove(index,from.gateway);
-            s=Inspect(recovery);
+            s=Inspect();
         }
         if(!HasBoth(s,to.gateway)||s.saved.Length!=1||s.active.Length!=1)throw new InvalidOperationException("路由切换后回读失败");
         if(!s.dns.SequenceEqual(to.dns)){
-            BeforeWrite(recovery);
-            io.SetDns(index,to.dns[0],baseline.registration);
-            for(int i=1;i<to.dns.Length;i++){
-                if(!Inspect(recovery).dns.SequenceEqual(to.dns.Take(i)))throw new InvalidOperationException("DNS 列表与本次写入顺序不符");
-                BeforeWrite(recovery);
-                io.AppendDns(index,to.dns[i],i+1);
-            }
+            WriteDns(to,1,recovery,s);
+            for(int count=2;count<=to.dns.Length;count++)
+                WriteDns(to,count,recovery,Inspect());
         }
-        Verify(to,recovery);
+        Verify(to);
     }
-    public void Verify(Plan desired,bool recovery){
-        var actual=Inspect(recovery);
+    public void Verify(Plan desired){
+        var actual=Inspect();
         if(!HasBoth(actual,desired.gateway)||actual.saved.Length!=1||actual.active.Length!=1||
            !actual.dns.SequenceEqual(desired.dns))throw new InvalidOperationException("网关或 DNS 顺序回读不一致");
-        if(!baseline.V6Same(actual))throw new InvalidOperationException("IPv6 状态有变化，请另外核验");
     }
     public void Apply(){
         request.Validate();
@@ -191,7 +214,7 @@ public sealed class SwitchTransaction {
         Move(source,target,false,actual);
     }
     public void Revert(){
-        Move(target,source,true,Inspect(true));
+        Move(target,source,true,Inspect());
     }
 }
 static class Data {

@@ -194,7 +194,7 @@ internal sealed class GuardScreen : ScreenBase {
                 waiting=false;
                 if(retain&&decision.IsSet&&eligible&&!expired()){
                     Note("正在复核保留的配置…");
-                    tx.Verify(job.target,false);
+                    tx.Verify(job.target);
                     if(!expired()&&Health.Bounded(test,expired,Health.Limit)==Signal.Reachable&&!expired())return ElevatedWorker.Kept;
                 }
             }catch{
