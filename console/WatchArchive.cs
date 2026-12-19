@@ -81,7 +81,7 @@ internal sealed partial class ConsoleHost {
         try{
 #if !DECKTEST
             if(!Ask(keep?"从现在起在本机加密保存最近 300 条监测变化？包含时间、来源、状态编号和会话标记。":
-                "关闭保存并删除本机监测历史？本次会话的时间线仍保留。","枢径  /  监测历史"))return;
+                "关闭保存并删除本机监测历史？本次会话的时间线仍保留。","司南  /  监测历史"))return;
 #endif
             CommitArchive(keep);
         }catch{archiveLocked=true;}

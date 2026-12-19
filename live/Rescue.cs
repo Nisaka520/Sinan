@@ -85,7 +85,7 @@ internal sealed class RescueWindow:ScreenBase {
     bool displayedPending;
     readonly bool sample;
     bool busy;
-    internal RescueWindow(bool fixture=false):base("枢径   /   离线救援",756,538){
+    internal RescueWindow(bool fixture=false):base("司南   /   离线救援",756,538){
         sample=fixture;
         LabelAt("离线救援",26,13,297,41,17,White,true);
         intro=LabelAt(sample?"离线样本  /  禁止提交":"仅恢复已有快照  /  无需联网",405,15,324,38,10,Amber,true);

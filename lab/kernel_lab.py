@@ -113,7 +113,7 @@ def _check_config(payload, engine, image, *, runner=subprocess.run, executable=N
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="枢径离线样本检查。默认只生成合成配置，不运行代理内核。")
+    parser = argparse.ArgumentParser(description="司南离线样本检查。默认只生成合成配置，不运行代理内核。")
     parser.add_argument("sample", type=Path, help="本地 CoreCase JSON")
     parser.add_argument("--show", action="store_true", help="显示生成的两份配置")
     parser.add_argument("--engine", choices=ENGINES, help="显式启用本地容器语法检查")

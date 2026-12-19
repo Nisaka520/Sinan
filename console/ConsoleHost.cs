@@ -31,7 +31,7 @@ internal sealed partial class ConsoleHost:Form {
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr p,int m,IntPtr w,IntPtr l);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     ConsoleHost(){
-        Text="枢径 RouteDeck · 开发保护";
+        Text="司南 Sinan · 开发保护";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(20,21,23);
         StartPosition=FormStartPosition.CenterScreen;
@@ -231,7 +231,7 @@ internal sealed partial class ConsoleHost:Form {
         var next=new Profiles{adapter=state.guid,direct=direct,split=split};
 #if !DECKTEST
         if(!Ask("为 "+state.name+" 加密保存两条本地方案？这会覆盖之前保存的方案，不会应用到网卡。\n\n直连    "+direct.Describe()+
-              "\n分流    "+split.Describe(),"枢径  /  核对本地方案"))return;
+              "\n分流    "+split.Describe(),"司南  /  核对本地方案"))return;
         Vault.Save("profiles",next);
 #endif
         StopAllWatches();
@@ -346,7 +346,7 @@ internal sealed partial class ConsoleHost:Form {
                 if(PathReference.Inspect(ReferenceFile,state,plans)[0]!="unset"){
                     Error("已设置保护路径，控制台不执行直连入口检测。");return;
                 }
-                if(!Ask("通过已选 IPv4 地址直接检查 "+Health.Host(command=="probeApi")+" 的 HTTPS 入口？\n\n仅发送未认证 HEAD 请求，不使用模型凭据。","枢径  /  手动检测")){
+                if(!Ask("通过已选 IPv4 地址直接检查 "+Health.Host(command=="probeApi")+" 的 HTTPS 入口？\n\n仅发送未认证 HEAD 请求，不使用模型凭据。","司南  /  手动检测")){
                     Emit(new{kind="health",revision});return;
                 }
                 startProbe=true;
@@ -372,7 +372,7 @@ internal sealed partial class ConsoleHost:Form {
 #else
         bool created;
         using(var m=new System.Threading.Mutex(true,@"Local\RouteDeck.Console.v05",out created)){
-            if(!created){MessageBox.Show("控制台已运行，请查看已有窗口或系统托盘。","枢径");return 1;}
+            if(!created){MessageBox.Show("控制台已运行，请查看已有窗口或系统托盘。","司南");return 1;}
             Application.Run(new ConsoleHost());
         }
 #endif

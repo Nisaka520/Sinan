@@ -97,7 +97,7 @@ function opsAction(k){
   if(demo){
    const a=document.createElement('a')
    a.href=URL.createObjectURL(new Blob([JSON.stringify(reportCopy,null,2)],{type:'application/json'}))
-   a.download='RouteDeck-Harness-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
+   a.download='Sinan-Harness-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
   }else send('report|'+(reportCopy.counts?Object.values(reportCopy.counts).join(','):'-')+'|'+reportCopy.checks.map(c=>c.status).join(','))
   break
  }

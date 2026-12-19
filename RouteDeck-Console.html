@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
-<title>枢径 RouteDeck</title>
+<title>司南 Sinan</title>
 <style>:root {
  color-scheme:dark;
  --bg-frame:#141517;--bg-canvas:#1B1D20;--bg-panel:#22252A;--bg-panel-hover:#282C33;--bg-active-warm:#27221C;--bg-caution-zone:#1F191A;
@@ -1256,10 +1256,16 @@ textarea#trialExtra{height:clamp(95px,20vh,220px)}
 </head>
 <body>
 <header id="titlebar">
-  <div class="brand"><span id="mark"><svg viewBox="0 0 32 32" fill="none">
-<rect width="32" height="32" rx="6" fill="#141517"/>
-<g stroke-width="2.6" stroke-linejoin="round"><path stroke="#1F9D8B" d="M14 24v-7L6 9M3 4h6v6H3z"/><path stroke="#E5922E" d="M18 24v-7l8-8M23 4h6v6h-6zM13 23h6v6h-6z"/></g></svg>
-</span>枢径 <b>RouteDeck</b></div>
+  <div class="brand"><span id="mark"><svg viewBox="0 0 64 64" fill="none">
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#191D23" stroke="#49505B" stroke-width="2"/>
+  <path d="M11 39a22 22 0 1 1 14 14" stroke="#70808B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M32 10v4M54 32h-4M32 54v-4M10 32h4" stroke="#ACBAC2" stroke-width="3" stroke-linecap="round"/>
+  <path fill="#FFB343" d="M19 39c5-2 8-6 8-11 0-8 7-13 14-11 7 2 10 11 6 17-3 5-8 6-13 5-5-1-8 3-11 6-3 3-8-3-4-6Z"/>
+  <path fill="#744119" d="M32 30c-1-5 3-9 8-8 4 1 6 5 4 9-2 4-10 5-12-1Z"/>
+  <path d="M34 31q5 2 9-4" stroke="#FFCE70" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="13" cy="51" r="5" fill="#41D9BD"/>
+</svg>
+</span>司南 <b>Sinan</b></div>
   <div class="environment" id="environment"></div>
   <div id="win"></div>
 </header>
@@ -2254,7 +2260,7 @@ function opsAction(k){
   if(demo){
    const a=document.createElement('a')
    a.href=URL.createObjectURL(new Blob([JSON.stringify(reportCopy,null,2)],{type:'application/json'}))
-   a.download='RouteDeck-Harness-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
+   a.download='Sinan-Harness-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
   }else send('report|'+(reportCopy.counts?Object.values(reportCopy.counts).join(','):'-')+'|'+reportCopy.checks.map(c=>c.status).join(','))
   break
  }
@@ -2767,7 +2773,7 @@ function trialExport(rows,named,format){
 function downloadLocal(name,text,format){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([format==='csv'?'\uFEFF':'',text],{type:format==='json'?'application/json':'text/csv;charset=utf-8'}))
- a.download='RouteDeck-'+name+'-Demo.'+format
+ a.download='Sinan-'+name+'-Demo.'+format
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
 }
 function exportBatch(){
@@ -2864,11 +2870,11 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.34.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.34.1</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>离线核对 SHA-256，无法确认发布者身份。安装、升级或回退请用可信包内的 Setup.ps1，详见控制台说明。</p></section>
- <section class="panel content">${title('关于枢径','info',button('pref:about','关于与许可','right','textBtn'))}
+ <section class="panel content">${title('关于司南','info',button('pref:about','关于与许可','right','textBtn'))}
  ${kv('运行组件',demo?'HTML · CSS · JavaScript':'WebView2 · .NET Framework 4.8')}
  ${kv('GitHub 项目','暂未公开')}
  ${kv('键盘操作',button('keys','快捷键','right','textBtn'))}
@@ -2912,21 +2918,21 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.34.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>司南 Sinan</b><small>0.34.1　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
   if(!demo)send('notices')
   break
  case 'check':
-  dialog('prefCheck',demo?'本地校验演示':'校验本地更新包',`<p>${demo?'仅演示校验结果，不会读取文件。':'选择原名为 RouteDeck-Console-版本号-x64.zip 的本机文件。请将 SHA256SUMS.txt 放在同一目录。'}</p>
+  dialog('prefCheck',demo?'本地校验演示':'校验本地更新包',`<p>${demo?'仅演示校验结果，不会读取文件。':'选择 Sinan-Console-版本号-x64.zip，也支持旧版 RouteDeck 包。请将 SHA256SUMS.txt 放在同一目录。'}</p>
   <div id="releaseSummary" aria-live="polite"></div>
   <p>校验用于发现文件损坏。版本号取自文件名，清单应从可信渠道取得。即使两者一致，仍无法验证发布者身份。不会解压或安装。</p>`,
   demo?button('pref:bad','模拟不匹配','alert')+button('pref:good','模拟匹配','check','primary'):button('pref:pick','选择 ZIP','files','primary'))
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.34.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.34.1',order:0});break
  }
 }
 
@@ -4925,7 +4931,7 @@ function insightAction(k){
   if(!demo){send('insight|'+diagnosticWire(report));return}
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
-  a.download='RouteDeck-Insight-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
+  a.download='Sinan-Insight-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
   break
  }
  }
@@ -5158,7 +5164,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.34.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.34.1</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):

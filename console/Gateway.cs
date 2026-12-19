@@ -203,7 +203,7 @@ internal sealed class GatewayWindow:ScreenBase {
     readonly State selected;
     readonly string reference;
     bool busy;
-    internal GatewayWindow(State s,string file):base("枢径 RouteDeck    /    网关联查",658,395){
+    internal GatewayWindow(State s,string file):base("司南 Sinan    /    网关联查",658,395){
         StartPosition=FormStartPosition.CenterParent;
         selected=s;reference=file;
         LabelAt("核对保护网关    "+s.active[0].gateway,24,17,610,38,16,White,true);

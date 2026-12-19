@@ -68,7 +68,7 @@ internal sealed partial class ConsoleHost {
 #if !DECKTEST
             Catalog.Check(!Vault.Exists("pending"),"请先核对待处理的恢复快照。");
             if(!Ask("将以下网卡、IPv4 网关和 DNS 顺序记为本机保护基准？\n\n"+state.name+"\n"+state.Current().Describe()+
-                "\n\n保存后控制台不再发起直连入口测试。只用于比对，不会设置系统路由。","枢径  /  记录保护路径"))return;
+                "\n\n保存后控制台不再发起直连入口测试。只用于比对，不会设置系统路由。","司南  /  记录保护路径"))return;
             var now=await Task.Run(()=>ReadOnlyProbe.Read(0));
             Catalog.Check(state.Same(now),"网卡配置已变化，请刷新后重新核对。");
 #else

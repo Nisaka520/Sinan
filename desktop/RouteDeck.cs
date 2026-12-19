@@ -7,8 +7,8 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly: AssemblyTitle("枢径 RouteDeck · 离线演练")]
-[assembly: AssemblyProduct("RouteDeck Offline")]
+[assembly: AssemblyTitle("司南 Sinan · 离线演练")]
+[assembly: AssemblyProduct("Sinan Offline")]
 [assembly: AssemblyVersion("0.3.0.0")]
 
 class RouteDeck : Form {
@@ -23,7 +23,7 @@ class RouteDeck : Form {
 
     RouteDeck(bool selfTest) {
         test = selfTest;
-        Text = "枢径 RouteDeck · 离线演练";
+        Text = "司南 Sinan · 离线演练";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.None;
@@ -39,7 +39,7 @@ class RouteDeck : Form {
         tray.Text=Text;
         tray.DoubleClick+=delegate{ OpenWindow(); };
         var menu=new ContextMenuStrip();
-        menu.Items.Add("打开枢径",null,delegate{ OpenWindow(); });
+        menu.Items.Add("打开司南",null,delegate{ OpenWindow(); });
         menu.Items.Add("完全退出",null,delegate{ exiting=true; Close(); });
         tray.ContextMenuStrip=menu;
         FormClosing+=delegate(object o, FormClosingEventArgs e){

@@ -61,7 +61,7 @@ static class ElevatedWorker {
 #endif
 }
 internal sealed class Confirmation : ScreenBase {
-    internal Confirmation(Change job,State repair=null):base("枢径  /  确认实机变更",704,484){
+    internal Confirmation(Change job,State repair=null):base("司南  /  确认实机变更",704,484){
         var from=repair==null?job.before.Current():new Plan{gateway=String.Join("、",Array.ConvertAll(repair.active,r=>r.gateway)),dns=repair.dns};
         var dest=repair==null?job.target:job.before.Current();
         LabelAt("管理员确认    /    实机网络",26,18,640,30,13,Amber,true);
@@ -98,7 +98,7 @@ internal sealed class GuardScreen : ScreenBase {
     readonly Func<Signal> test;
     readonly int pause;
     internal int Result=ElevatedWorker.Rescue;
-    internal GuardScreen(Func<Signal> probe,int interval=1500):base("枢径  /  实机保护",630,340){
+    internal GuardScreen(Func<Signal> probe,int interval=1500):base("司南  /  实机保护",630,340){
         if(probe==null)throw new ArgumentNullException("probe");
         test=probe;pause=interval;
         TopMost=true;

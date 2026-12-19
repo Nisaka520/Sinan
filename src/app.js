@@ -33,7 +33,15 @@ const paths={
  pc:'M3 4h18v13H3zM8 21h8m-4-4v4',more:'M5 12h1m5 0h1m5 0h1'
 }
 const icon=(k,size=16)=>`<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
-const brand=(n=26,light=false)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true"><path stroke="${light?'#10695d':'var(--accent-direct)'}" d="M10.5 18v-5L4 7M2 2h5v5H2z"/><path stroke="${light?'#985606':'var(--accent-split)'}" d="M13.5 18v-5L20 7M17 2h5v5h-5zM9.5 17.5h5v5h-5z"/></svg>`
+const brand=(n=26)=>`<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 64 64" fill="none">
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#191D23" stroke="#49505B" stroke-width="2"/>
+  <path d="M11 39a22 22 0 1 1 14 14" stroke="#70808B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M32 10v4M54 32h-4M32 54v-4M10 32h4" stroke="#ACBAC2" stroke-width="3" stroke-linecap="round"/>
+  <path fill="#FFB343" d="M19 39c5-2 8-6 8-11 0-8 7-13 14-11 7 2 10 11 6 17-3 5-8 6-13 5-5-1-8 3-11 6-3 3-8-3-4-6Z"/>
+  <path fill="#744119" d="M32 30c-1-5 3-9 8-8 4 1 6 5 4 9-2 4-10 5-12-1Z"/>
+  <path d="M34 31q5 2 9-4" stroke="#FFCE70" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="13" cy="51" r="5" fill="#41D9BD"/>
+</svg>`
 const button=(id,html,cl='',disabled=false,props='')=>`<button data-do="${id}" class="${cl}" ${disabled?'disabled':''} ${props}>${html}</button>`
 const tool=(k,label)=>button(k,icon(k,15),'window',false,`title="${label}" aria-label="${label}"`)
 const dot=cls=>`<i class="dot ${cls}"></i>`
@@ -55,7 +63,7 @@ function toast(text){
  toastId=setTimeout(()=>$('output').hidden=true,2800)
 }
 function header(){
- $('#titlebar').innerHTML=`<div class="brand">${brand()}枢径 <b>RouteDeck</b></div>
+ $('#titlebar').innerHTML=`<div class="brand">${brand()}司南 <b>Sinan</b></div>
  ${button('env',dot('')+(d.readonly?'本机只读探测':'示例演练环境 · RFC 5737')+icon('down',13),'capsule '+(d.readonly?'direct':'split'),d.locked)}
  <div class="controls">${button('manual',icon('roll')+'恢复上次配置','manual',!d.backup||!!d.reason)}
  ${tool('tray','托盘预览')}<span></span>${tool('min','最小化')+tool('max','最大化或还原')+tool('close','关闭')}</div>`
@@ -132,7 +140,7 @@ function eventsView(){
  ${button('evidence',icon('rescue')+'离线救援与快照证据','evidence')}</div>${collapsed?'':rows(3)}`
 }
 function trayInfo(){
- return `<div class="trays">${[false,true].map(light=>`<div class="${light?'light':''}">${[16,24,32].map(n=>`<span>${brand(n,light)}${n}px</span>`).join('')}</div>`).join('')}</div>
+ return `<div class="trays">${[false,true].map(light=>`<div class="${light?'light':''}">${[16,24,32].map(n=>`<span>${brand(n)}${n}px</span>`).join('')}</div>`).join('')}</div>
  <p>默认关闭退出，可选最小化到托盘。托盘不承担回滚职责。退出桌面版会清空演练记录。</p>
  <label class="toggle"><input type="checkbox" class="trayOption" ${tray?'checked':''}>关闭时最小化到托盘 · 本次有效</label>
  <p>${host?'双击托盘图标恢复窗口，右键菜单可完全退出。':'浏览器只模拟窗口与托盘行为。'}</p>`

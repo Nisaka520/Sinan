@@ -218,7 +218,7 @@ def report(trial, *, show=False, engine=None, image=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="枢径匿名策略离线回放。")
+    parser = argparse.ArgumentParser(description="司南匿名策略离线回放。")
     parser.add_argument("sample", type=Path, help="本机 PolicyTrial JSON")
     parser.add_argument("--allow-demo", action="store_true", help="接受内置演示来源")
     parser.add_argument("--show", action="store_true", help="显示前后两组匿名合成配置")

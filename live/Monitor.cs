@@ -49,7 +49,7 @@ internal sealed class Traffic : ScreenBase {
     readonly Rates stats=new Rates();
     readonly State state;
     readonly bool sample;
-    internal Traffic(State source,bool simulation):base("枢径  /  本机流量 · 只读",710,436){
+    internal Traffic(State source,bool simulation):base("司南  /  本机流量 · 只读",710,436){
         state=source;sample=simulation;
         LabelAt("网卡流量    /    "+state.name,24,13,655,36,14,White,true);
         down=LabelAt("↓ 下载     等待采样",24,57,326,38,14,Amber,true);

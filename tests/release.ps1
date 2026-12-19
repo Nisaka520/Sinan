@@ -6,7 +6,7 @@ $program=Join-Path $root 'dist\Console\RouteDeck.Console.exe'
 $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($program))
 $version=$assembly.GetName().Version.ToString(3)
 if(!$Folder){$Folder=Join-Path $root "dist\release\$version"}
-$archive=(Get-Item -LiteralPath (Join-Path $Folder "RouteDeck-Console-$version-x64.zip")).FullName
+$archive=(Get-Item -LiteralPath (Join-Path $Folder "Sinan-Console-$version-x64.zip")).FullName
 $check=$assembly.GetType('RouteDeckLive.ConsoleArchive',$true).GetMethod('Verify',[Reflection.BindingFlags]'NonPublic,Static')
 $result=$check.Invoke($null,@($archive))
 if($result.ToString() -ne $version){throw 'Assembly and package versions differ'}

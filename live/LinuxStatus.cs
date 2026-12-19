@@ -18,7 +18,7 @@ internal sealed class LinuxStatus:ScreenBase {
     readonly bool fromAsset;
     bool pending;
 
-    internal LinuxStatus(State s,string suggested,bool sample,LinuxProfile asset=null):base("枢径 RouteDeck Live    /    小主机状态",738,574){
+    internal LinuxStatus(State s,string suggested,bool sample,LinuxProfile asset=null):base("司南 Sinan Live    /    小主机状态",738,574){
         StartPosition=FormStartPosition.CenterParent;
         link=s;fixture=sample;fromAsset=asset!=null;
         key="linux-"+new Guid(s.guid).ToString("N");

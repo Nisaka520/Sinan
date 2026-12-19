@@ -31,7 +31,7 @@ function exportBlob(){
  const objectURL=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}))
  const a=document.createElement('a')
  a.href=objectURL
- a.download='RouteDeck-Workspace.json'
+ a.download='Sinan-Workspace.json'
  document.body.appendChild(a)
  a.click();a.remove()
  setTimeout(()=>URL.revokeObjectURL(objectURL),30000)

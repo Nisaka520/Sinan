@@ -1,5 +1,5 @@
 [Unit]
-Description=RouteDeck local rollback deadline check
+Description=Sinan local rollback deadline check
 After=local-fs.target
 
 [Service]

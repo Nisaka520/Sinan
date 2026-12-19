@@ -10,17 +10,17 @@ using System.Linq;
 using System.ComponentModel;
 using System.Reflection;
 #if DECK
-[assembly: AssemblyTitle("枢径 RouteDeck 控制台")]
-[assembly: AssemblyProduct("RouteDeck Console")]
+[assembly: AssemblyTitle("司南 Sinan 控制台")]
+[assembly: AssemblyProduct("Sinan Console")]
 #elif RESCUE
-[assembly: AssemblyTitle("枢径 RouteDeck 离线救援")]
-[assembly: AssemblyProduct("RouteDeck Rescue")]
+[assembly: AssemblyTitle("司南 Sinan 离线救援")]
+[assembly: AssemblyProduct("Sinan Rescue")]
 #else
-[assembly: AssemblyTitle("枢径 RouteDeck Live")]
-[assembly: AssemblyProduct("RouteDeck Live")]
+[assembly: AssemblyTitle("司南 Sinan Live")]
+[assembly: AssemblyProduct("Sinan Live")]
 #endif
 #if DECK
-[assembly: AssemblyVersion("0.34.0.0")]
+[assembly: AssemblyVersion("0.34.1.0")]
 #else
 [assembly: AssemblyVersion("0.6.0.0")]
 #endif
@@ -90,9 +90,9 @@ internal sealed class Dashboard : ScreenBase {
     readonly bool fixture;
     bool busy;
     string loaded;
-    public Dashboard(bool demo=false):base("枢径 RouteDeck Live    /    Windows 实机版",886,625){
+    public Dashboard(bool demo=false):base("司南 Sinan Live    /    Windows 实机版",886,625){
         fixture=demo;
-        LabelAt("枢径   RouteDeck Live",26,16,395,38,17,White,true);
+        LabelAt("司南   Sinan Live",26,16,395,38,17,White,true);
         LabelAt(demo?"离线样本  /  禁止提交":BuildPolicy.CanChange?"实机环境  /  需管理员确认":"开发保护已锁定  /  禁止改网",373,20,246,32,10,Amber,true);
         var safety=ActionAt("断网保护",625,19,111,34,PanelColor);
         safety.Click+=delegate{
@@ -148,7 +148,7 @@ internal sealed class Dashboard : ScreenBase {
         Place(background,649,577,212,34);
         if(fixture){background.Visible=false;LabelAt("托盘选项仅在实机版可用",649,577,212,34,9,Dim);}
         tray.Icon=Icon;
-        tray.Text="RouteDeck Live · 实机";
+        tray.Text="Sinan Live · 实机";
         tray.DoubleClick+=delegate{OpenFromTray();};
         var menu=new ContextMenuStrip();
         menu.Items.Add("打开实机版",null,delegate{OpenFromTray();});
@@ -422,7 +422,7 @@ internal static class Program {
         if(args.Length>0)return 1;
         bool first;
         using(var gate=new Mutex(true,@"Local\RouteDeck.Live.Dashboard.v1",out first)){
-            if(!first){MessageBox.Show("实机版已运行，请切换到已有窗口。","枢径");return 1;}
+            if(!first){MessageBox.Show("实机版已运行，请切换到已有窗口。","司南");return 1;}
             Application.Run(new Dashboard());
         }
         return 0;

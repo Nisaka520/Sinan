@@ -24,11 +24,11 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.34.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.34.1</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>离线核对 SHA-256，无法确认发布者身份。安装、升级或回退请用可信包内的 Setup.ps1，详见控制台说明。</p></section>
- <section class="panel content">${title('关于枢径','info',button('pref:about','关于与许可','right','textBtn'))}
+ <section class="panel content">${title('关于司南','info',button('pref:about','关于与许可','right','textBtn'))}
  ${kv('运行组件',demo?'HTML · CSS · JavaScript':'WebView2 · .NET Framework 4.8')}
  ${kv('GitHub 项目','暂未公开')}
  ${kv('键盘操作',button('keys','快捷键','right','textBtn'))}
@@ -72,20 +72,20 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.34.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>司南 Sinan</b><small>0.34.1　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
   if(!demo)send('notices')
   break
  case 'check':
-  dialog('prefCheck',demo?'本地校验演示':'校验本地更新包',`<p>${demo?'仅演示校验结果，不会读取文件。':'选择原名为 RouteDeck-Console-版本号-x64.zip 的本机文件。请将 SHA256SUMS.txt 放在同一目录。'}</p>
+  dialog('prefCheck',demo?'本地校验演示':'校验本地更新包',`<p>${demo?'仅演示校验结果，不会读取文件。':'选择 Sinan-Console-版本号-x64.zip，也支持旧版 RouteDeck 包。请将 SHA256SUMS.txt 放在同一目录。'}</p>
   <div id="releaseSummary" aria-live="polite"></div>
   <p>校验用于发现文件损坏。版本号取自文件名，清单应从可信渠道取得。即使两者一致，仍无法验证发布者身份。不会解压或安装。</p>`,
   demo?button('pref:bad','模拟不匹配','alert')+button('pref:good','模拟匹配','check','primary'):button('pref:pick','选择 ZIP','files','primary'))
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.34.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.34.1',order:0});break
  }
 }

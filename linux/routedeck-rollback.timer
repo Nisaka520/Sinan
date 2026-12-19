@@ -1,5 +1,5 @@
 [Unit]
-Description=RouteDeck local offline recovery timer
+Description=Sinan local offline recovery timer
 
 [Timer]
 OnBootSec=10s

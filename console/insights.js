@@ -181,7 +181,7 @@ function insightAction(k){
   if(!demo){send('insight|'+diagnosticWire(report));return}
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
-  a.download='RouteDeck-Insight-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
+  a.download='Sinan-Insight-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
   break
  }
  }

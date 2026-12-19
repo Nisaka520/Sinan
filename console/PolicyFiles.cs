@@ -63,8 +63,8 @@ internal sealed partial class ConsoleHost {
             bool named=false;
             string extension="json";
             var content=lab?CaseFile(command.Substring(5)):TrialFile(command.Substring(6),out extension,out named);
-            if(named&&!Ask("此报告包含有效的进程文件名，保存为明文。确定继续？","枢径  /  导出试算报告"))return;
-            if(SaveLocal(lab?"RouteDeck-CoreCase":"RouteDeck-Batch",extension,lab?"导出匿名校验样本":"导出批量试算报告",content))
+            if(named&&!Ask("此报告包含有效的进程文件名，保存为明文。确定继续？","司南  /  导出试算报告"))return;
+            if(SaveLocal(lab?"Sinan-CoreCase":"Sinan-Batch",extension,lab?"导出匿名校验样本":"导出批量试算报告",content))
                 Emit(new{kind="fileSaved",text=lab?"已保存匿名校验样本":"已保存试算报告"});
         }catch(InventoryIssue e){Emit(new{kind="policyFileError",text=e.Message});}
          catch{Emit(new{kind="policyFileError",text="未保存，请检查文件名与目录权限。"});}

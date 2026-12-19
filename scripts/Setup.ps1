@@ -7,9 +7,10 @@ $menu=[Environment]::GetFolderPath('Programs')
 $root=Join-Path $base 'Programs\RouteDeck.Console'
 $current=Join-Path $root 'Current'
 $previous=Join-Path $root 'Previous'
-$shortcut=Join-Path $menu 'RouteDeck Console.lnk'
+$shortcut=Join-Path $menu 'Sinan Console.lnk'
+$legacyShortcut=Join-Path $menu 'RouteDeck Console.lnk'
 $entry=Join-Path $current 'RouteDeck.Console.exe'
-$release='0.34.0'
+$release='0.34.1'
 $files=@('RouteDeck.Console.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt')
 $hashes=@() # PACKAGE_HASHES
 if($hashes.Count -ne $files.Count){throw 'Use Setup.ps1 from the console ZIP.'}
@@ -69,16 +70,23 @@ try{
         Write-Output "Current: $installed   Previous: $backup   Program: $entry"
         return
     }
-    if(Get-Process -Name 'RouteDeck.Console' -ErrorAction SilentlyContinue){throw 'Exit RouteDeck Console from the tray first.'}
+    if(Get-Process -Name 'RouteDeck.Console' -ErrorAction SilentlyContinue){throw 'Exit Sinan Console from the tray first.'}
     Assert-DeckPath $shortcut
     $shell=New-Object -ComObject WScript.Shell
     $link=$shell.CreateShortcut($shortcut)
     $exists=Test-Path -LiteralPath $shortcut
     if($exists -and ($link.TargetPath -ne $entry -or $link.Arguments)){throw 'Start menu shortcut already belongs to another program.'}
+    $legacyOwned=$false
+    if($installed -and $legacyShortcut -ne $shortcut -and (Test-Path -LiteralPath $legacyShortcut)){
+        Assert-DeckPath $legacyShortcut
+        $oldLink=$shell.CreateShortcut($legacyShortcut)
+        $legacyOwned=($oldLink.TargetPath -eq $entry -and !$oldLink.Arguments)
+    }
     if($Action -eq 'Uninstall'){
         Remove-DeckInstall $previous
         Remove-DeckInstall $current
         if($exists){[IO.File]::Delete($shortcut)}
+        if($legacyOwned){[IO.File]::Delete($legacyShortcut)}
         if((Test-Path -LiteralPath $root) -and !(Get-ChildItem -LiteralPath $root -Force)){[IO.Directory]::Delete($root,$false)}
         Write-Output 'Program files removed. Existing settings and data retained.'
         return
@@ -120,12 +128,14 @@ try{
             }
         }
     }
-    if(!$exists){
+    if(!$exists -and $legacyOwned){
+        [IO.File]::Move($legacyShortcut,$shortcut)
+    }elseif(!$exists){
         $link.TargetPath=$entry
         $link.WorkingDirectory=$current
         $link.Save()
     }
-    Write-Output "Installed $release. Start menu: RouteDeck Console"
+    Write-Output "Installed $release. Start menu: Sinan Console"
 }finally{
     if($held){$mutex.ReleaseMutex()}
     $mutex.Dispose()

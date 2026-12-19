@@ -138,7 +138,7 @@ internal sealed partial class ConsoleHost {
         inDialog=true;
         try{
             var body=Encoding.UTF8.GetBytes(Harness(input));
-            if(SaveLocal("RouteDeck-Harness","json","保存脱敏诊断报告",body))
+            if(SaveLocal("Sinan-Harness","json","保存脱敏诊断报告",body))
                 Emit(new{kind="fileSaved",text="已保存脱敏报告"});
         }catch(InventoryIssue e){Emit(new{kind="inventoryError",initial=false,text=e.Message});}
          catch{Emit(new{kind="inventoryError",initial=false,text="报告保存失败，请检查目录权限。"});}
@@ -146,11 +146,11 @@ internal sealed partial class ConsoleHost {
     }
     void Transfer(Catalog c,int version,bool backup){
         if(backup){
-            if(SaveLocal("RouteDeck-Assets","rdassets","保存当前用户加密备份",c.Backup(version)))
+            if(SaveLocal("Sinan-Assets","rdassets","保存当前用户加密备份",c.Backup(version)))
                 Emit(new{kind="fileSaved",text="设备备份已加密保存，未包含 SSH 身份"});
             return;
         }
-        using(var dlg=new OpenFileDialog{Title="打开本机加密设备备份",Filter="RouteDeck 设备备份|*.rdassets",RestoreDirectory=true}){
+        using(var dlg=new OpenFileDialog{Title="打开本机加密设备备份",Filter="司南设备备份|*.rdassets",RestoreDirectory=true}){
             if(dlg.ShowDialog(this)!=DialogResult.OK)return;
             LocalName(dlg.FileName,"rdassets");
             var p=c.Preview(version,Catalog.ReadBackup(dlg.FileName));
@@ -159,7 +159,7 @@ internal sealed partial class ConsoleHost {
                 p.skipped+" 台，忽略与跳过设备关联的 "+p.detached+" 条连接。\n\n"+
                 String.Join("\n",p.add.Take(6).Select(x=>"•  "+x.name+"   /   "+x.group))+
                 (p.add.Length>6?"\n…":"")+"\n\n仅新增资料，不覆盖现有记录，不恢复 SSH 身份。确认导入？";
-            if(!Ask(notice,"枢径  /  确认合并备份"))return;
+            if(!Ask(notice,"司南  /  确认合并备份"))return;
             c.Merge(p);
             EmitInventory(c.Read(),"已导入 "+p.add.Length+" 台，跳过 "+p.skipped+" 台",p.add[0].id);
         }

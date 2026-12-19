@@ -14,7 +14,7 @@ if($source.Contains('GetFolderPath') -or !$source.Contains('$base=$PSScriptRoot'
 $setup=Join-Path $lab 'Setup.ps1'
 $old=Join-Path $lab 'Previous.ps1'
 [IO.File]::WriteAllText($setup,$source)
-[IO.File]::WriteAllText($old,$source.Replace("release='0.34.0'","release='0.33.0'"))
+[IO.File]::WriteAllText($old,$source.Replace("release='0.34.1'","release='0.34.0'").Replace("Sinan Console.lnk","RouteDeck Console.lnk"))
 $names='RouteDeck.Console.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt'
 foreach($name in $names){Copy-Item -LiteralPath (Join-Path 'dist/Console' $name) -Destination $lab}
 function Expect-SetupFailure([scriptblock]$Test){
@@ -25,26 +25,28 @@ function Assert-SetupVersion([string]$expected){
     if((& $setup Status) -notlike "Current: $expected *"){throw "Expected $expected"}
 }
 & $old Install
-Assert-SetupVersion '0.33.0'
+Assert-SetupVersion '0.34.0'
+if(!(Test-Path -LiteralPath (Join-Path $lab 'RouteDeck Console.lnk'))){throw 'Missing old shortcut'}
 $license=Join-Path $lab 'LICENSE.txt'
 [IO.File]::AppendAllText($license,'modified')
 Expect-SetupFailure {& $setup Install}
-Assert-SetupVersion '0.33.0'
+Assert-SetupVersion '0.34.0'
 Copy-Item -LiteralPath 'dist/Console/LICENSE.txt' -Destination $license -Force
 & $setup Install
+if((Test-Path -LiteralPath (Join-Path $lab 'RouteDeck Console.lnk')) -or !(Test-Path -LiteralPath (Join-Path $lab 'Sinan Console.lnk'))){throw 'Shortcut migration failed'}
 & $setup Install
-Assert-SetupVersion '0.34.0'
+Assert-SetupVersion '0.34.1'
 Expect-SetupFailure {& $old Install}
 & $setup Rollback
-Assert-SetupVersion '0.33.0'
-& $setup Rollback
 Assert-SetupVersion '0.34.0'
+& $setup Rollback
+Assert-SetupVersion '0.34.1'
 $extra=Join-Path $program 'Current\other.txt'
 [IO.File]::WriteAllText($extra,'preserve')
 Expect-SetupFailure {& $setup Uninstall}
 if(!(Test-Path -LiteralPath $extra) -or !(Test-Path -LiteralPath $target)){throw 'Unexpected removal'}
 [IO.File]::Delete($extra)
 & $setup Uninstall
-if((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath (Join-Path $lab 'RouteDeck Console.lnk'))){throw 'Uninstall incomplete'}
+if((Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath (Join-Path $lab 'RouteDeck Console.lnk')) -or (Test-Path -LiteralPath (Join-Path $lab 'Sinan Console.lnk'))){throw 'Uninstall incomplete'}
 if([IO.File]::ReadAllText((Join-Path $local 'preferences.v1')) -ne '1|1|30'){throw 'Settings changed'}
 Write-Output 'PASS isolated user install, simulated upgrade, validation, rollback, uninstall and preserved preferences'

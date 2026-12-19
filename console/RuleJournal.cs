@@ -147,7 +147,7 @@ internal sealed partial class ConsoleHost {
 #if !DECKTEST
             string prompt=compact?"清除全部历史版本，仅保留最近保存的版本？\n\n此操作无法撤销。当前编辑内容和旧版独立文件不变。":
                 "在本机加密保存全部 "+count+" 套分流方案和 "+Members(value).Length+" 条设备关联？\n\n包含当前选择、停用项和删除操作。保留最近 10 个版本。不会应用网络配置或下发规则。";
-            if(!Ask(prompt,"枢径  /  分流方案"))return;
+            if(!Ask(prompt,"司南  /  分流方案"))return;
 #endif
             if(!compact)CheckNewMembers(value);
             history=RuleJournal.Update(JournalFile,history,value,compact,priorJournal?OldJournalFile:null);

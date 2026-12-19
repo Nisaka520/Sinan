@@ -190,7 +190,7 @@ internal sealed class GatewayWatchWindow:ScreenBase {
     readonly int revision,interval;
     GatewayWatchSession session;
 
-    internal GatewayWatchWindow(State selected,int generation,int seconds):base("枢径 RouteDeck    /    授权定时网关联查",658,453){
+    internal GatewayWatchWindow(State selected,int generation,int seconds):base("司南 Sinan    /    授权定时网关联查",658,453){
         route=selected;revision=generation;interval=seconds;
         StartPosition=FormStartPosition.CenterParent;
         LabelAt("授权保护网关    "+route.active[0].gateway,24,17,610,38,16,White,true);

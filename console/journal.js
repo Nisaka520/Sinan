@@ -77,7 +77,7 @@ function trialExport(rows,named,format){
 function downloadLocal(name,text,format){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([format==='csv'?'\uFEFF':'',text],{type:format==='json'?'application/json':'text/csv;charset=utf-8'}))
- a.download='RouteDeck-'+name+'-Demo.'+format
+ a.download='Sinan-'+name+'-Demo.'+format
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
 }
 function exportBatch(){

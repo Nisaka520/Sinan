@@ -110,7 +110,7 @@ internal sealed partial class ConsoleHost {
         var primary=findings.FirstOrDefault(x=>x.level=="bad")??findings.FirstOrDefault(x=>x.level=="warn")
             ??findings.FirstOrDefault(x=>x.level=="idle")??findings.FirstOrDefault();
         watchStop.Enabled=active||primary!=null;
-        tray.Text=primary==null?(active?"枢径 · 正在采样":Text):"枢径 · "+primary.title;
+        tray.Text=primary==null?(active?"司南 · 正在采样":Text):"司南 · "+primary.title;
         try{tray.Icon=active||primary!=null?WatchIcon(primary==null?"idle":primary.level):Icon;}
         catch{tray.Icon=Icon;}
         tray.Visible=minimize||active||primary!=null;
@@ -142,7 +142,7 @@ internal sealed partial class ConsoleHost {
         if(ShouldNotify(source,previous,finding,clock.ElapsedMilliseconds)){
 #if !DECKTEST
             try{
-                tray.ShowBalloonTip(6000,local?"枢径 · 连接路径":"枢径 · 小主机",finding.title.TrimEnd('。')+"。请打开健康中心核对。",
+                tray.ShowBalloonTip(6000,local?"司南 · 连接路径":"司南 · 小主机",finding.title.TrimEnd('。')+"。请打开健康中心核对。",
                     finding.level=="bad"?ToolTipIcon.Error:ToolTipIcon.Warning);
             }catch{ /* The in-app event stays visible if the OS blocks notifications. */ }
 #endif

@@ -119,7 +119,7 @@ internal sealed class SafetyInfo:ScreenBase {
     readonly ComboBox target;
     readonly Label result;
     readonly Button probe;
-    internal SafetyInfo(State link,bool api,bool sample):base("枢径    /    断网保护",710,514){
+    internal SafetyInfo(State link,bool api,bool sample):base("司南    /    断网保护",710,514){
         StartPosition=FormStartPosition.CenterParent;
         LabelAt("断网保护",25,17,336,36,16,White,true);
         LabelAt(BuildPolicy.CanChange?"受保护的实机切换":"开发保护已锁定  /  禁止网络写入",362,19,321,32,10,Amber,true);

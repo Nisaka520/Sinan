@@ -141,6 +141,7 @@ internal sealed partial class ConsoleHost {
         TestLocalPackage(PreferenceFile+".test");
         RequireTest(DeckPreferences.Read(PreferenceFile)==null,"preferences not written until confirmed");
         await core.ExecuteScriptAsync("act('page6');act('pref:about')");
+        await Expect("document.title==='司南 Sinan' && document.querySelector('.brand').innerText.includes('Sinan') && document.querySelector('.prefBrand').innerText.includes('司南 Sinan')");
         await Expect("$('license').textContent.includes('Copyright') && $('notice').textContent.includes('NOTICES AND INFORMATION')");
         await core.ExecuteScriptAsync("act('dismiss');act('hide');act('period1');act('tray')");
         await Expect("prefsWire()==='1|1|30' && tray");

@@ -38,7 +38,7 @@ internal sealed partial class ConsoleHost {
     void SaveExercise(string wire){
         inDialog=true;
         try{
-            if(SaveLocal("RouteDeck-Drill","json","导出自救演练报告",ExerciseFile(wire)))
+            if(SaveLocal("Sinan-Drill","json","导出自救演练报告",ExerciseFile(wire)))
                 Emit(new{kind="fileSaved",text="已保存模拟演练报告"});
         }catch(InventoryIssue e){Emit(new{kind="policyFileError",text=e.Message});}
          catch{Emit(new{kind="policyFileError",text="报告未保存，请核对文件名和本机目录。"});}

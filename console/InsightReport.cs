@@ -44,7 +44,7 @@ internal sealed partial class ConsoleHost {
     void ExportInsightReport(string states){
         inDialog=true;
         try{
-            if(SaveLocal("RouteDeck-Insight","json","导出智能运维报告",InsightFile(states)))
+            if(SaveLocal("Sinan-Insight","json","导出智能运维报告",InsightFile(states)))
                 Emit(new{kind="fileSaved",text="已保存智能运维报告"});
         }catch(InventoryIssue e){Emit(new{kind="policyFileError",text=e.Message});}
          catch{Emit(new{kind="policyFileError",text="报告未保存，请核对文件名和本机目录。"});}

@@ -55,7 +55,7 @@ internal sealed partial class ConsoleHost {
     void ExportPolicyTrial(string wire){
         inDialog=true;
         try{
-            if(SaveLocal("RouteDeck-PolicyTrial","json","导出匿名策略验证样本",PolicyTrialFile(wire)))
+            if(SaveLocal("Sinan-PolicyTrial","json","导出匿名策略验证样本",PolicyTrialFile(wire)))
                 Emit(new{kind="fileSaved",text="已保存匿名策略验证样本"});
         }catch(InventoryIssue e){Emit(new{kind="policyFileError",text=e.Message});}
          catch{Emit(new{kind="policyFileError",text="样本未保存，请核对文件名和本机目录。"});}

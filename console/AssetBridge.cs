@@ -9,7 +9,7 @@ using System.Web.Script.Serialization;
 namespace RouteDeckLive {
 internal sealed class IdentityEditor:ScreenBase {
     internal LinuxProfile Result;
-    internal IdentityEditor(Asset device,LinuxProfile current):base("枢径    /    SSH 凭据",608,415){
+    internal IdentityEditor(Asset device,LinuxProfile current):base("司南    /    SSH 凭据",608,415){
         StartPosition=FormStartPosition.CenterParent;
         LabelAt("SSH 登录身份",24,14,314,39,16,White,true);
         LabelAt("仅限本机  /  当前用户加密",352,17,235,35,10,Green,true);
@@ -36,7 +36,7 @@ internal sealed class IdentityEditor:ScreenBase {
         var remove=ActionAt("解除绑定",24,344,124,40,PanelColor);
         remove.Visible=current!=null;remove.ForeColor=Red;
         remove.Click+=delegate{
-            if(MessageBox.Show(this,"从本机移除该设备的连接记录？原密钥文件将保留。","枢径",MessageBoxButtons.YesNo,
+            if(MessageBox.Show(this,"从本机移除该设备的连接记录？原密钥文件将保留。","司南",MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes){Result=null;DialogResult=DialogResult.OK;}
         };
         var cancel=ActionAt("取消",300,344,118,40,PanelColor);
@@ -115,7 +115,7 @@ internal sealed partial class ConsoleHost {
                             break;
                         case "purge":
 #if !DECKTEST
-                            if(!a.archived||!Ask("永久删除已归档的「"+a.name+"」？此操作无法撤销。","枢径  /  本机设备库"))return;
+                            if(!a.archived||!Ask("永久删除已归档的「"+a.name+"」？此操作无法撤销。","司南  /  本机设备库"))return;
                             catalog.Remove(version,id);message="已永久删除设备";id="";break;
 #else
                             return;

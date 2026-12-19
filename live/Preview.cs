@@ -76,7 +76,7 @@ internal sealed class Preview:ScreenBase {
     readonly Label[] sections=new Label[2],details=new Label[2];
     bool rendering;
     int selected;
-    internal Preview(State source,Plan direct,Plan proxy):base("枢径 RouteDeck Live    /    只读预检与切换演练",806,620){
+    internal Preview(State source,Plan direct,Plan proxy):base("司南 Sinan Live    /    只读预检与切换演练",806,620){
         original=source;options=new[]{direct,proxy};
         StartPosition=FormStartPosition.CenterParent;
         LabelAt("只读预检与切换演练",25,15,370,35,16,White,true);

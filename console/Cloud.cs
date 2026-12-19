@@ -121,7 +121,7 @@ internal sealed class CloudWindow:ScreenBase {
     internal CloudStatus Result {get;private set;}
     bool busy;
 
-    internal CloudWindow(Asset asset,int port,Func<CloudStatus> read):base("枢径 RouteDeck    /    云主机状态",660,357){
+    internal CloudWindow(Asset asset,int port,Func<CloudStatus> read):base("司南 Sinan    /    云主机状态",660,357){
         StartPosition=FormStartPosition.CenterParent;
         LabelAt("确认自有云 Linux 主机",24,16,610,35,16,White,true);
         LabelAt(asset.name+"    /    "+asset.host+":"+port.ToString(CultureInfo.InvariantCulture),24,61,610,27,12,White);

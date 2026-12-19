@@ -45,8 +45,8 @@ internal static class ConsoleArchive {
     internal static Version Verify(string file){
         string name=Path.GetFileName(file);
         const string component=@"(?:0|[1-9][0-9]{0,3})";
-        var match=Regex.Match(name,@"\ARouteDeck-Console-("+component+@"\."+component+@"\."+component+@")-x64\.zip\z");
-        Catalog.Check(match.Success,"请选择原名为 RouteDeck-Console-版本号-x64.zip 的控制台压缩包。");
+        var match=Regex.Match(name,@"\A(?:Sinan|RouteDeck)-Console-("+component+@"\."+component+@"\."+component+@")-x64\.zip\z");
+        Catalog.Check(match.Success,"请选择原名为 Sinan-Console-版本号-x64.zip 的控制台包，也支持旧版 RouteDeck 包。");
         string list=Path.Combine(Path.GetDirectoryName(file),"SHA256SUMS.txt");
         Catalog.Check(File.Exists(list),"同目录缺少 SHA256SUMS.txt。");
         foreach(var item in new[]{file,list}){
@@ -107,7 +107,7 @@ internal sealed partial class ConsoleHost {
             Catalog.Check((value[2]=='1')==minimize,"托盘状态已改变，请重新核对。");
 #if !DECKTEST
             if(!Ask("下次启动时使用以下设置？\n\n地址遮罩    "+(value[0]=='1'?"开启":"关闭")+
-                "\n关闭到托盘    "+(minimize?"开启":"关闭")+"\n流量图范围    "+value.Substring(4)+" 秒","枢径  /  启动偏好"))return;
+                "\n关闭到托盘    "+(minimize?"开启":"关闭")+"\n流量图范围    "+value.Substring(4)+" 秒","司南  /  启动偏好"))return;
 #endif
             DeckPreferences.Write(PreferenceFile,remembered,value);
             remembered=value;Emit(new{kind="preferences",value,locked=false,initial=false});
@@ -126,7 +126,7 @@ internal sealed partial class ConsoleHost {
         inDialog=true;
         try{
             using(var dlg=new OpenFileDialog{Title="选择控制台 ZIP，与 SHA256SUMS.txt 放在同一目录",CheckFileExists=true,
-                Filter="枢径控制台|RouteDeck-Console-*-x64.zip",RestoreDirectory=true,DereferenceLinks=false}){
+                Filter="司南控制台|Sinan-Console-*-x64.zip;RouteDeck-Console-*-x64.zip",RestoreDirectory=true,DereferenceLinks=false}){
                 if(dlg.ShowDialog(this)!=DialogResult.OK)return;
                 string file=dlg.FileName;
                 LocalName(file,"zip");
