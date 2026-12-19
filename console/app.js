@@ -50,7 +50,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.18.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.19.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -246,16 +246,17 @@ function draw(reset=false){
   updateChart()
  }
 }
-function dialog(kind,title,body,actions=''){
+function dialog(kind,title,body,actions='',dismiss=button('dismiss',actions?'取消':'关闭')){
  const m=$('modal')
  if(!m.open)oldFocus=document.activeElement?.dataset?.act
  modalKind=kind
  m.innerHTML=`<div class="dialogTitle"><h2 id="dtitle">${esc(title)}</h2>${button('dismiss','','close','iconOnly',false,'关闭')}</div><div class="body">${body}</div>
- <div class="dialogEnd"><span id="feedback" role="alert"></span>${button('dismiss',actions?'取消':'关闭')}${actions}</div>`
+ <div class="dialogEnd"><span id="feedback" role="alert"></span>${dismiss}${actions}</div>`
  if(!m.open)m.showModal()
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='lineReview')disposeLineReview()
  if(modalKind==='ruleTrialSample'||modalKind==='ruleProtect')policyPanel.pending=null
  if(modalKind==='insightReport')insightUI.report=null
  if(modalKind==='ruleLink')pendingLink=null
@@ -386,6 +387,7 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'windowHidden':invalidateLineReview('closed');break
  case 'watch':case 'watchNotify':case 'watchOpen':watchMessage(m);break
  case 'presence':receivePresence(m);break
  case 'cloudStatus':cloudMessage(m);break
@@ -406,13 +408,13 @@ function receive(m){
   observing=false
   observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
   if(observation)coverageRecord(0,observation,observation.at||Date.now())
-  if(modalKind==='lineReview'){close();toast('本机路径已更新，请重新预检。')}
+  invalidateLineReview('path')
   if(page===5||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
- case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
+ case 'ruleDraft':case 'ruleNotice':receiveRules(m);invalidateLineReview('draft');break
  case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','ruleTrialSample','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{

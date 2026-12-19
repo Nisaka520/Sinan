@@ -4,6 +4,7 @@ const fs=require('node:fs')
 const test=require('node:test')
 const vm=require('node:vm')
 const {inspectLine}=require('../console/line-review.js')
+const {lineCoreAssessment,lineDrillPlan,lineDrillStep}=require('../console/line-drill.js')
 
 const context={match:true,pending:false,stale:false,age:15,ready:true,counts:[4,0,0,0,0,3,1,2,3,0]}
 const group=(id,now,members,type='selector',total=members.length)=>({id,type,now,members,total})
@@ -141,11 +142,85 @@ test('forwarding, service, direct, reject and incomplete application evidence',(
  expect(review(fixture(),{udpDirect:1}),'review','udpDirect')
  expect(review(fixture(),{counts:[3,0,0,0,1,3,1,2,3,0]}),'review','incomplete')
 })
-test('the modal renders aliases and only offers local navigation',()=>{
+const targets=['PROXY','PROXY','PROXY']
+const sample=()=>({status:'ok',skipped:0,apps:targets.map((_,app)=>({app,proxy:1,direct:0,reject:0,unknown:0,missing:0}))})
+const core=(s=sample(),t=targets)=>lineCoreAssessment(t,s,true,false)
+const begin=plan=>lineDrillStep(plan,'start',100000,400)
+test('draft and observed egress can each block a simulation independently',()=>{
+ for(let i=0;i<3;i++){
+  for(const route of ['DIRECT','REJECT',null]){
+   const expected=targets.slice();expected[i]=route
+   const plan=lineDrillPlan(review(),core(sample(),expected))
+   assert.equal(begin(plan).phase,'preview')
+  }
+  for(const key of ['direct','reject']){
+   const s=sample();s.apps[i][key]=1
+   const audit=core(s)
+   assert.equal(audit.rows[i].divergence,true)
+   assert.equal(begin(lineDrillPlan(review(),audit)).phase,'preview')
+  }
+ }
+})
+test('unknown, missed, absent, expired and unlinked evidence retain uncertainty',()=>{
+ const s=sample()
+ assert.equal(core(s).uncertain,false)
+ assert.equal(lineCoreAssessment(targets,s,false,false).uncertain,true)
+ const stale=lineCoreAssessment(targets,s,true,true)
+ assert.ok(stale.rows.every(x=>x.gap&&!x.counts))
+ for(const changed of [{skipped:1},{status:'partial'},{apps:[]},{apps:null}]){
+  assert.ok(core({...s,...changed}).rows.every(x=>x.gap))
+ }
+ s.apps[0].missing=2;s.apps[1].unknown=1;s.apps[2].proxy=0
+ assert.deepEqual(core(s).rows.map(x=>x.gap),['未定 2','未定 1','无样本'])
+ assert.equal(lineDrillPlan(review(),core(s)).review,true)
+})
+test('blocked candidates cannot be promoted by start or confirm',()=>{
+ const bad=fixture();bad.nodes[1].type='direct'
+ const cycle=fixture();cycle.groups[0].members.push('g1');cycle.groups[0].total++
+ for(const preflight of [review(bad),review(cycle,{},'g1'),review(null),
+  ...[{pending:true},{age:301},{match:false},{ready:false}].map(extra=>review(fixture(),extra))]){
+  const plan=lineDrillPlan(preflight,core())
+  assert.equal(lineDrillStep(begin(plan),'confirm',100001,401).phase,'preview')
+ }
+})
+test('simulation changes only an isolated value and cannot be confirmed twice',()=>{
+ const proxy=fixture(),plan=lineDrillPlan(review(proxy),core())
+ const run=begin(Object.freeze(plan))
+ assert.equal(run.selected,'n2')
+ assert.equal(plan.selected,'n1')
+ assert.deepEqual(proxy,fixture())
+ const result=lineDrillStep(run,'confirm',119999,20399)
+ assert.equal(result.phase,'confirmed')
+ assert.equal(result.selected,'n2')
+ assert.equal(lineDrillStep(result,'cancel',120000,20400),result)
+})
+test('deadline is enforced on action even without timer ticks, on both clocks',()=>{
+ const run=begin(lineDrillPlan(review(),core()))
+ assert.equal(lineDrillStep(run,'tick',110000,10400).remaining,10000)
+ for(const [now,tick,reason] of [[120000,400,'timeout'],[100000,20400,'timeout'],[99999,500,'clock'],[101000,399,'clock']]){
+  const result=lineDrillStep(run,'confirm',now,tick)
+  assert.equal(result.reason,reason)
+  assert.equal(result.selected,'n1')
+  assert.equal(result.phase,'reverted')
+ }
+})
+test('cancel, invalidation and close restore the original choice exactly once',()=>{
+ const run=begin(lineDrillPlan(review(),core()))
+ for(const reason of ['cancel','refresh','failed','expired','path','draft','closed','simulate']){
+  const result=lineDrillStep(run,reason,100001,401)
+  assert.equal(result.reason,reason)
+  assert.equal(result.selected,'n1')
+  assert.equal(lineDrillStep(result,'confirm',100002,402),result)
+ }
+})
+test('the modal renders aliases and blocks rehearsal when no draft is readable',()=>{
  const calls=[]
  const browser={
   proxyView:{current:{at:Date.now(),proxy:fixture(),counts:context.counts}},
   state:{},reference:['match'],snapshot:'',loading:false,problem:'',hide:true,modalKind:'',
+  trialCore:['ChatGPT.exe','Codex.exe','codex-app-server.exe'],proxyApps:['ChatGPT','Codex','codex-app-server'],
+  proxyDraftContext:()=>({draft:null,linked:false}),routesByName:{},setInterval:()=>1,
+  lineCoreAssessment,lineDrillPlan,lineDrillStep,
   proxyAlias:id=>({'g1':'策略组 01','n1':'节点 01','n2':'节点 02'}[id]||'未读取'),
   esc:String,tag:title=>title,button:(key,label)=>`${key} ${label}`,
   dialog:(kind,title,body,actions)=>{browser.modalKind=kind;calls.push({kind,title,body,actions})},
@@ -158,7 +233,8 @@ test('the modal renders aliases and only offers local navigation',()=>{
  assert.equal(kind,'lineReview')
  assert.equal(title,'线路切换风险预检')
  for(const value of ['策略组 01','节点 01','节点 02','21 ms','内存快照'])assert.ok(body.includes(value))
- assert.equal(actions,'lineReview:health 前往健康中心')
+ assert.ok(actions.includes('lineReview:health 前往健康中心')&&actions.includes('演练已阻止'))
+ vm.runInContext("lineReviewAction('lineReview:start')",browser)
  vm.runInContext("lineReviewAction('lineReview:health')",browser)
  assert.deepEqual(calls.slice(1),['close',11])
 })

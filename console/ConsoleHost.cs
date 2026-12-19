@@ -53,7 +53,11 @@ internal sealed partial class ConsoleHost:Form {
         SetUpWatchTray(menu);
         menu.Items.Add("完全退出",null,delegate{if(!inDialog){exiting=true;Close();}});
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
-            if(!exiting&&minimize&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
+            if(!exiting&&minimize&&e.CloseReason==CloseReason.UserClosing){
+                e.Cancel=true;
+                Emit(new{kind="windowHidden"});
+                Hide();
+            }
         };
         FormClosed+=delegate{timer.Dispose();DisposeWatch();tray.Visible=false;tray.Dispose();menu.Dispose();};
         timer.Tick+=async delegate{await WatchTick();};

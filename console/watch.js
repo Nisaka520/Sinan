@@ -64,7 +64,7 @@ function watchMessage(m){
  if(localChange&&['read','drift'].includes(channel.finding?.code)){
   gatewaySample=null;proxyUpdate(null)
  }else if(localChange&&modalKind==='lineReview'){
-  close();toast('本机路径监测结果已变化，请重新预检。')
+  invalidateLineReview('path')
  }
  if(page===9){insightChanged();return}
  const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)

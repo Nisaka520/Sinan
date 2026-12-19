@@ -36,6 +36,9 @@ Invoke-CheckedCommand 'python.exe' @('tests/gateway.py')
 Invoke-CheckedCommand 'python.exe' @('tests/gateway_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/app_routes.py')
 Invoke-CheckedCommand 'python.exe' @('tests/proxy_ui.py')
+$lineArgs=@('tests/line_drill_ui.py')
+if($FullTime){$lineArgs+='--real'}
+Invoke-CheckedCommand 'python.exe' $lineArgs
 Invoke-CheckedCommand 'python.exe' @('tests/coverage_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/watch_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/presence_ui.py')

@@ -988,6 +988,10 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
  nav hr{margin-block:6px}
 }
 
+dialog:has(.lineReview){width:min(740px,94vw)}
+dialog[open]:has(.lineReview){display:flex;flex-direction:column;overflow:hidden}
+dialog:has(.lineReview) .body{overflow:auto}
+dialog:has(.lineReview) .dialogEnd{flex-wrap:wrap;gap:6px}
 .lineReview{display:grid;gap:14px;min-width:0}
 .lineReviewHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
 .lineReviewHead strong{display:block;font-size:16px}
@@ -1001,6 +1005,22 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 .lineReview ul{margin:5px 0 0;padding-left:19px}
 .lineReview section p,.lineReview p.lineReviewNote{margin:4px 0 0;overflow-wrap:anywhere}
 .lineReviewNote{padding-top:9px;border-top:1px solid var(--line)}
+.lineCore table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;margin-top:8px}
+.lineCore th,.lineCore td{border-bottom:1px solid var(--line);padding:7px 9px}
+.lineCore thead{background:var(--section);color:var(--text-secondary)}
+.lineCore th{font-weight:500}
+.lineReview :is(td.red,strong.amber){color:var(--accent)}
+.lineSimulation .kv:first-child{border-top:0}
+.lineSimulation{border:1px solid var(--line);background:var(--section);border-radius:6px;padding:4px 16px}
+.lineSimulation .kv:last-child b,.lineClock b{color:var(--focus-ring)}
+.lineClock{display:flex;align-items:center;gap:12px}
+.lineClock b{font:600 34px var(--font-mono);min-width:2ch;text-align:center}
+@media(max-height:740px){
+ dialog:has(.lineReview) :is(.dialogTitle,.dialogEnd,.body){padding-block:10px}
+ .lineReview{gap:9px}
+ .lineReviewCard{gap:1px;padding-block:8px}
+ .lineCore th,.lineCore td{padding-block:5px}
+}
 @media(max-width:480px){.lineReviewCompare{grid-template-columns:minmax(0,1fr)}}
 
 .covToolbar,.covStamp,.covFoot,.covLegend,.covLabels,.covTop small{display:flex;align-items:center;gap:9px}
@@ -2737,7 +2757,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.18.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.19.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2785,7 +2805,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.18.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.19.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2799,7 +2819,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.18.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.19.0',order:0});break
  }
 }
 
@@ -3150,7 +3170,7 @@ function watchMessage(m){
  if(localChange&&['read','drift'].includes(channel.finding?.code)){
   gatewaySample=null;proxyUpdate(null)
  }else if(localChange&&modalKind==='lineReview'){
-  close();toast('本机路径监测结果已变化，请重新预检。')
+  invalidateLineReview('path')
  }
  if(page===9){insightChanged();return}
  const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
@@ -3341,7 +3361,7 @@ function proxyAlias(id){
 }
 function proxyUpdate(sample,reset=false){
  clearTimeout(proxyView.timer)
- if(modalKind==='lineReview'){close();toast('联查数据已更新，请重新选择候选。')}
+ invalidateLineReview(sample||reset?'refresh':'failed')
  if(reset)Object.assign(proxyView,{history:[],tab:0,app:0,previous:false,draft:null})
  const v=proxyView
  v.current=sample||null
@@ -3361,7 +3381,7 @@ function proxyUpdate(sample,reset=false){
   if(!Number.isFinite(next))return
   v.timer=setTimeout(()=>{
    if(v.current!==sample)return
-   if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired())){close();toast('快照或候选延迟已过期，请重新核对。')}
+   if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired()))invalidateLineReview('expired')
    if(page===12){
     if(modalKind)watch.dirty=true
     else if(!document.hidden)proxyRedraw()
@@ -3449,21 +3469,23 @@ function proxyChain(data,group){
  }
  return items.map((k,i)=>`${i?icon('right',13):''}<span>${k==='循环'||k==='待核实'?k:proxyAlias(k)}</span>`).join('')
 }
-function proxyMember(data,g,id){
+function proxyMember(data,g,id,inputs){
  const group=data.groups.find(x=>x.id===id),n=group||data.nodes.find(x=>x.id===id)
  if(!n)return ''
  const live=id===g.now
- const decision=live?null:inspectLine(data,g.id,id,lineReviewContext(proxyView.current))
+ const plan=live?null:lineEvidence(g.id,id,inputs).plan
+ const level=live?'current':plan.blocked?'blocked':plan.review?'review':'ok'
  const status=group?button('proxy:group:'+id,'展开组','right','textBtn'):proxyFlag(n)
  const text=live?tag('当前选择','teal'):button('lineReview:'+g.id+':'+id,'预检','shield','textBtn',false,'预检 '+proxyAlias(id))
- return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${decision?.level||'current'}">
+ return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${level}">
   <span class="proxyIdentity">${icon(group?'branch':'port',17)}<span><b>${proxyAlias(id)}</b><small>${proxyType(n.type)}</small></span></span>
   ${group?`<span class="proxyNoDelay">${n.total} 个候选</span>`:proxyLatency(n)}
-  <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[decision.level]):''}${text}</span>
+  <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[level]):''}${text}</span>
  </div>`
 }
 function proxyGroups(data){
  const g=data.groups.find(x=>x.id===proxyView.group)
+ const inputs=lineInputs()
  if(!g)return `<section class="panel blank">没有识别到策略组。${button('proxy:tab:1','查看节点','right','textBtn')}</section>`
  return `<div class="proxySplit">
   <section class="panel proxySidebar">${panelHead('策略组',tag(data.groups.length+' / '+data.totalGroups))}
@@ -3473,8 +3495,8 @@ function proxyGroups(data){
   <section class="panel proxyMembers">
    <div class="proxyFlow"><small>当前选择</small>${proxyChain(data,g)}</div>
    <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
-   <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
-   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}只读预检</div>
+   <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id,inputs)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
+   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}仅离线演练</div>
   </section>
  </div>`
 }
@@ -3509,12 +3531,17 @@ function proxyDraftMatch(app,expected,sample){
  if(app.unknown||app.missing||sample.skipped||sample.status!=='ok')return ['覆盖不完整','amber']
  return ['样本相符','teal']
 }
-function proxyCompare(){
- if(ruleUI.locked||!profiles.list.length)return '<section class="panel blank">本机草稿不可读取，无法核对。</section>'
- const sample=proxyView.current
- const devices=book.version<0?[]:book.devices.filter(d=>!d.archived&&d.host===state?.active[0]?.gateway)
+function proxyDraftContext(){
+ if(ruleUI.locked||!profiles.list.length)return {draft:null,linked:false}
+ const devices=book.version<0||state?.active?.length!==1?[]:book.devices.filter(d=>!d.archived&&d.host===state.active[0].gateway)
  const linked=devices.length===1?profiles.list.find(p=>p.members.includes(deviceToken(devices[0]))):null
  const draft=profiles.list.includes(proxyView.draft)?proxyView.draft:linked||currentProfile()
+ return {draft,linked:draft===linked}
+}
+function proxyCompare(){
+ const {draft,linked}=proxyDraftContext()
+ if(!draft)return '<section class="panel blank">本机草稿不可读取，无法核对。</section>'
+ const sample=proxyView.current
  const opts=profiles.list.map((p,i)=>[String(i),hide?'方案 '+(i+1):p.name])
  const choice=`<select id="proxyDraft" aria-label="用于核对的草稿">${assetOptions(opts,String(profiles.list.indexOf(draft)))}</select>`
  const fresh=sample&&!proxyStale()
@@ -3527,7 +3554,7 @@ function proxyCompare(){
    <b>${app}</b><span>${routesByName[expected.target]}<small>${expected.index<0?'默认路径':'规则 '+(expected.index+1)}</small></span>
    <span>${details}</span><span>${tag(label,tone)}</span></div>`
  }).join('')
- const scope=draft===linked?'已关联当前网关':'仅供对照，未核实网关关联'
+ const scope=linked?'已关联当前网关':'仅供对照，未核实网关关联'
  const changed=ruleWire(draft.base)!==ruleWire(draft.model)
  return `<section class="panel proxyCompare">
   ${panelHead('草稿与出口',choice,scope+(changed?' · 含未保存修改':''))}
@@ -3563,6 +3590,46 @@ function proxyAction(key){
  else return
  draw()
 }
+
+'use strict'
+// Compare both sources against the fixed proxy requirement, never against a predicted exit.
+function lineCoreAssessment(targets,sample,linked,stale){
+ const rows=targets.map((target,i)=>{
+  const app=sample?.apps?.find(a=>a.app===i)
+  const readable=app&&['proxy','direct','reject','unknown','missing'].every(k=>Number.isInteger(app[k])&&app[k]>=0)
+  const counts=readable&&!stale?app:null
+  const gap=stale?'快照已过期':!counts||!(counts.proxy+counts.direct+counts.reject+counts.unknown+counts.missing)?'无样本':
+   counts.unknown+counts.missing?'未定 '+(counts.unknown+counts.missing):sample.skipped?'有遗漏':sample.status!=='ok'?'覆盖不完整':''
+  const divergence=!!(counts?.direct||counts?.reject)
+  return {target,counts,gap,divergence}
+ })
+ const draftBlocked=rows.length!==3||rows.some(r=>r.target!=='PROXY')
+ const observedBlocked=rows.some(r=>r.divergence)
+ return {rows,linked,draftBlocked,observedBlocked,uncertain:!linked||rows.some(r=>r.gap)}
+}
+
+const lineDuration=20000
+function lineDrillPlan(preflight,core){
+ const {current,candidate,level}=preflight
+ const blocked=level==='blocked'||!current.id||!candidate.id||core.draftBlocked||core.observedBlocked
+ return {phase:'preview',original:current.id,selected:current.id,candidate:candidate.id,
+  blocked,review:level==='review'||core.uncertain,reason:''}
+}
+// Only this temporary value changes. No reference to a selector, host, or recovery snapshot.
+function lineDrillStep(plan,event,now,monotonic){
+ if(plan.phase==='preview'){
+  if(event!=='start'||plan.blocked||!Number.isFinite(now)||!Number.isFinite(monotonic))return plan
+  return {...plan,phase:'waiting',selected:plan.candidate,start:now,tick:monotonic,remaining:lineDuration}
+ }
+ if(plan.phase!=='waiting')return plan
+ const elapsed=Math.max(now-plan.start,monotonic-plan.tick)
+ const reason=!Number.isFinite(elapsed)||now<plan.start||monotonic<plan.tick?'clock':
+  elapsed>=lineDuration?'timeout':event
+ if(reason==='confirm')return {...plan,phase:'confirmed',reason}
+ if(reason==='tick')return {...plan,remaining:Math.min(plan.remaining,lineDuration-elapsed)}
+ return {...plan,phase:'reverted',selected:plan.original,reason}
+}
+if(typeof module==='object'&&module.exports)module.exports={lineCoreAssessment,lineDrillPlan,lineDrillStep}
 
 'use strict'
 const lineAgeLimit=300
@@ -3735,34 +3802,144 @@ function lineReviewCard(title,selection){
   ${selection.exitId&&selection.exitId!==selection.id?`<span>样本终点　${alias(selection.exitId)} · ${lineTypeLabel(selection.exitType)}</span>`:''}
   <div class="lineReviewReading"><b>${measured}</b><small>${elapsed}</small></div><small>${health}</small></section>`
 }
-let lineDelayExpiry=Infinity
-function lineReviewExpired(){return Date.now()>=lineDelayExpiry}
+let lineReview=null
+const lineReasons={
+ refresh:'联查快照已更新',failed:'联查失败或样本已失效',expired:'快照或候选延迟已过期',
+ path:'本机路径或保护条件已变化',draft:'草稿或网关关联已变化',closed:'窗口已关闭',
+ cancel:'已取消演练',timeout:'20 秒内未确认',clock:'计时异常',simulate:'模拟联查失败'
+}
+function lineReviewExpired(){return Date.now()>=lineReview.expiry}
+function advanceLine(event){
+ lineReview.plan=lineDrillStep(lineReview.plan,event,Date.now(),performance.now())
+}
+function disposeLineReview(reason='closed'){
+ if(!lineReview)return
+ clearInterval(lineReview.timer)
+ if(lineReview.plan.phase==='waiting'){
+  advanceLine(reason)
+  toast(lineReasons[lineReview.plan.reason]+'，已回退模拟选择。网络未改变。')
+ }else if(reason!=='closed')toast(lineReasons[reason]+'，请重新预检。')
+ lineReview=null
+}
+function invalidateLineReview(reason){
+ if(modalKind!=='lineReview')return
+ disposeLineReview(reason)
+ close()
+}
+function lineInputs(){
+ const sample=proxyView.current
+ const context=lineReviewContext(sample)
+ const {draft,linked}=proxyDraftContext()
+ const targets=trialCore.map(name=>draft?routeLookup(draft.model,name).target:null)
+ const core=lineCoreAssessment(targets,sample,linked,context.stale)
+ const wire=draft?ruleWire(draft.model):''
+ return {context,draft,wire,core}
+}
+function lineEvidence(groupId,candidateId,inputs=lineInputs()){
+ const preflight=inspectLine(proxyView.current.proxy,groupId,candidateId,inputs.context)
+ const plan=lineDrillPlan(preflight,inputs.core)
+ return {...inputs,preflight,plan}
+}
+function lineCoreTable({draft,core,wire}){
+ const name=draft?(hide?'方案 '+(profiles.list.indexOf(draft)+1):esc(draft.name)):'无法读取草稿'
+ const scope=core.linked?'已关联当前网关':'未核实网关关联'
+ const changed=draft&&wire!==ruleWire(draft.base)?' · 含未保存修改':''
+ const rows=core.rows.map(({target,counts,gap,divergence},i)=>{
+  const observed=counts?`代理 ${counts.proxy}　直连 ${counts.direct}　拒绝 ${counts.reject}`:'—'
+  const label=divergence?'存在偏差':gap||'均为代理'
+  return `<tr data-core="${i}"><th scope="row">${proxyApps[i]}</th>
+   <td class="${target==='PROXY'?'':'red'}">${routesByName[target]||'未知'}</td>
+   <td class="${divergence?'red':''}">${observed}</td>
+   <td>${tag(label,divergence?'red':gap?'amber':'teal')}${divergence&&gap?' '+gap:''}</td></tr>`
+ }).join('')
+ return `<section class="lineCore"><h3>核心应用 · 均需代理</h3><p>${name} · ${scope}${changed}</p>
+  <table><thead><tr><th>应用</th><th>草稿试算</th><th>联查出口 · TCP</th><th>样本核对</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <p>联查不提供应用与策略组的对应关系，无法预测切换后的出口。</p></section>`
+}
 function openLineReview(groupId,candidateId){
  const sample=proxyView.current
- if(!sample?.proxy)return
- const preflight=inspectLine(sample.proxy,groupId,candidateId,lineReviewContext(sample))
+ if(!sample?.proxy||lineReview)return
+ const evidence=lineEvidence(groupId,candidateId)
+ const {preflight,core,draft,plan}=evidence
  const age=preflight.candidate.age
  const node=sample.proxy.nodes.find(n=>n.id===preflight.candidate.exitId)
- lineDelayExpiry=age!=null&&age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
- const tone={blocked:'red',review:'amber',ok:'teal'}[preflight.level]
+ const expiry=age!=null&&age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
+ lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide}
+ const tone=plan.blocked?'red':plan.review?'amber':'teal'
  const groups=preflight.dependents.map(id=>esc(proxyAlias(id))).join('、')
  const guard=preflight.reasons.some(x=>['interface','path','pending'].includes(x.code))
- const list=items=>`<ul>${items.map(item=>`<li>${item}</li>`).join('')}</ul>`
- const reasons=preflight.reasons.slice().sort((a,b)=>Number(b.level==='blocked')-Number(a.level==='blocked'))
+ const list=items=>`<ul>${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`
+ const reasons=preflight.reasons.slice().sort((a,b)=>Number(b.level==='blocked')-Number(a.level==='blocked')).map(r=>r.text)
+ if(!plan.original)reasons.unshift('当前选择未知，无法模拟回退。')
+ if(core.observedBlocked)reasons.unshift('核心应用已观察到直连或拒绝。')
+ if(core.draftBlocked)reasons.unshift(draft?'草稿未保护全部核心应用，请先在策略验证中核对。':'草稿不可读，无法核实代理要求。')
+ const policy=draft&&!hide&&core.draftBlocked?button('lineReview:policy','策略验证','branch','textBtn'):''
  dialog('lineReview','线路切换风险预检',`<div class="lineReview">
   <div class="lineReviewHead"><div><strong>${esc(proxyAlias(groupId))}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
-   ${tag(preflight.title,tone)}</div>
+   ${tag(plan.blocked?'预检未通过':plan.review?'需人工复核':'快照内未发现阻断项',tone)}</div>
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
-  ${reasons.length?`<section><h3>预检依据</h3>${list(reasons.map(item=>esc(item.text)))}</section>`:''}
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
-  <section><h3>尚未核实</h3>${list(preflight.unverified.map(esc))}</section>
-  <p class="lineReviewNote">本次预检只读取内存快照。实际切换和出口均未经验证。</p></div>`,
-  button(guard?'lineReview:guard':'lineReview:health',guard?'查看断网保护':'前往健康中心',guard?'shield':'pulse','textBtn'))
+  ${lineCoreTable(evidence)}
+  ${reasons.length?`<section><h3>预检依据</h3>${list(reasons)}</section>`:''}
+  <p class="lineReviewNote">只读内存快照。演练仅模拟选择和 20 秒回退。${preflight.unverified.map(esc).join('')}</p></div>`,
+  button(guard?'lineReview:guard':'lineReview:health',guard?'查看断网保护':'前往健康中心',guard?'shield':'pulse','textBtn')+
+  policy+button('lineReview:start',plan.blocked?'演练已阻止':'开始离线演练','clock','primary',plan.blocked),button('dismiss','关闭'))
+ lineReview.timer=setInterval(checkLineReview,500)
+}
+function checkLineReview(){
+ const view=lineReview
+ if(!view)return false
+ if(proxyView.current!==view.sample){invalidateLineReview('refresh');return false}
+ const {preflight,draft,wire,core,context,plan}=lineEvidence(view.groupId,view.candidateId)
+ const prior=view.preflight
+ let reason=''
+ if(context.stale!==view.context.stale||lineReviewExpired())reason='expired'
+ else if(draft!==view.draft||wire!==view.wire||core.linked!==view.core.linked||hide!==view.masked)reason='draft'
+ else if(plan.blocked!==view.plan.blocked||preflight.current.id!==prior.current.id||preflight.candidate.exitId!==prior.candidate.exitId||
+  JSON.stringify(preflight.reasons)!==JSON.stringify(prior.reasons)||JSON.stringify(core)!==JSON.stringify(view.core))reason='path'
+ if(reason){invalidateLineReview(reason);return false}
+ if(view.plan.phase==='waiting'){
+  advanceLine('tick')
+  if(view.plan.phase!=='waiting'){renderLineDrill();return false}
+  $('lineCountdown').textContent=Math.ceil(view.plan.remaining/1000)
+ }
+ return true
+}
+function renderLineDrill(){
+ const {plan,groupId}=lineReview
+ const waiting=plan.phase==='waiting',confirmed=plan.phase==='confirmed'
+ const status=waiting?'等待确认':confirmed?'已确认模拟选择':'已回退模拟选择'
+ const detail=waiting?`<div class="lineClock"><b id="lineCountdown" role="timer">${Math.ceil(plan.remaining/1000)}</b> 秒后自动回退</div>
+  <p>取消、关闭窗口或联查失效时，模拟选择将恢复为${proxyAlias(plan.original)}。</p>`:
+  `<p role="status">${confirmed?'已在倒计时内确认。关闭后丢弃本次模拟结果。':lineReasons[plan.reason]+'，模拟选择已恢复。'}</p>`
+ const actions=waiting?button('lineReview:simulate','模拟联查失败','alert','textBtn')+button('lineReview:confirm','确认模拟选择','check','primary'):''
+ dialog('lineReview','线路切换 · 离线演练',`<div class="lineReview">
+  <div class="lineReviewHead"><strong>${proxyAlias(groupId)}</strong>${tag(status,confirmed&&!plan.review?'teal':'amber')}</div>
+  <div class="lineSimulation">${kv('演练前',proxyAlias(plan.original))}${kv('候选',proxyAlias(plan.candidate))}${kv('当前模拟值',proxyAlias(plan.selected))}</div>
+  ${detail}${plan.review?'<strong class="amber">仍有待核对项，演练不会消除证据缺口。</strong>':''}
+  <p class="lineReviewNote">网络和草稿均未改变。未连接网关或验证实际出口。</p></div>`,
+  actions,waiting?button('lineReview:cancel','取消并回退'):button('dismiss','关闭'))
 }
 function lineReviewAction(key){
- if(modalKind!=='lineReview')return
- if(key==='lineReview:guard'){close();go(5)}
- if(key==='lineReview:health'){close();go(11)}
+ if(modalKind!=='lineReview'||!checkLineReview())return
+ const {plan,draft}=lineReview
+ if(plan.phase==='preview'){
+  if(key==='lineReview:guard'){close();go(5);return}
+  if(key==='lineReview:health'){close();go(11);return}
+  if(key==='lineReview:policy'&&draft&&!hide){
+   close();profiles.view=4
+   if(currentProfile()!==draft)pickProfile(profiles.list.indexOf(draft))
+   go(10);return
+  }
+  if(key!=='lineReview:start'||plan.blocked)return
+ }else if(plan.phase!=='waiting'||!['lineReview:confirm','lineReview:cancel','lineReview:simulate'].includes(key))return
+ advanceLine(key.slice('lineReview:'.length))
+ renderLineDrill()
+}
+if(typeof window!=='undefined'){
+ window.addEventListener('pagehide',()=>invalidateLineReview('closed'))
+ window.addEventListener('pageshow',checkLineReview)
 }
 if(typeof module==='object'&&module.exports)module.exports={inspectLine}
 
@@ -4538,7 +4715,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.18.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.19.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -4734,16 +4911,17 @@ function draw(reset=false){
   updateChart()
  }
 }
-function dialog(kind,title,body,actions=''){
+function dialog(kind,title,body,actions='',dismiss=button('dismiss',actions?'取消':'关闭')){
  const m=$('modal')
  if(!m.open)oldFocus=document.activeElement?.dataset?.act
  modalKind=kind
  m.innerHTML=`<div class="dialogTitle"><h2 id="dtitle">${esc(title)}</h2>${button('dismiss','','close','iconOnly',false,'关闭')}</div><div class="body">${body}</div>
- <div class="dialogEnd"><span id="feedback" role="alert"></span>${button('dismiss',actions?'取消':'关闭')}${actions}</div>`
+ <div class="dialogEnd"><span id="feedback" role="alert"></span>${dismiss}${actions}</div>`
  if(!m.open)m.showModal()
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='lineReview')disposeLineReview()
  if(modalKind==='ruleTrialSample'||modalKind==='ruleProtect')policyPanel.pending=null
  if(modalKind==='insightReport')insightUI.report=null
  if(modalKind==='ruleLink')pendingLink=null
@@ -4874,6 +5052,7 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'windowHidden':invalidateLineReview('closed');break
  case 'watch':case 'watchNotify':case 'watchOpen':watchMessage(m);break
  case 'presence':receivePresence(m);break
  case 'cloudStatus':cloudMessage(m);break
@@ -4894,13 +5073,13 @@ function receive(m){
   observing=false
   observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
   if(observation)coverageRecord(0,observation,observation.at||Date.now())
-  if(modalKind==='lineReview'){close();toast('本机路径已更新，请重新预检。')}
+  invalidateLineReview('path')
   if(page===5||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
- case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
+ case 'ruleDraft':case 'ruleNotice':receiveRules(m);invalidateLineReview('draft');break
  case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','ruleTrialSample','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{

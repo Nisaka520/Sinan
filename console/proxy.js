@@ -14,7 +14,7 @@ function proxyAlias(id){
 }
 function proxyUpdate(sample,reset=false){
  clearTimeout(proxyView.timer)
- if(modalKind==='lineReview'){close();toast('联查数据已更新，请重新选择候选。')}
+ invalidateLineReview(sample||reset?'refresh':'failed')
  if(reset)Object.assign(proxyView,{history:[],tab:0,app:0,previous:false,draft:null})
  const v=proxyView
  v.current=sample||null
@@ -34,7 +34,7 @@ function proxyUpdate(sample,reset=false){
   if(!Number.isFinite(next))return
   v.timer=setTimeout(()=>{
    if(v.current!==sample)return
-   if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired())){close();toast('快照或候选延迟已过期，请重新核对。')}
+   if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired()))invalidateLineReview('expired')
    if(page===12){
     if(modalKind)watch.dirty=true
     else if(!document.hidden)proxyRedraw()
@@ -122,21 +122,23 @@ function proxyChain(data,group){
  }
  return items.map((k,i)=>`${i?icon('right',13):''}<span>${k==='循环'||k==='待核实'?k:proxyAlias(k)}</span>`).join('')
 }
-function proxyMember(data,g,id){
+function proxyMember(data,g,id,inputs){
  const group=data.groups.find(x=>x.id===id),n=group||data.nodes.find(x=>x.id===id)
  if(!n)return ''
  const live=id===g.now
- const decision=live?null:inspectLine(data,g.id,id,lineReviewContext(proxyView.current))
+ const plan=live?null:lineEvidence(g.id,id,inputs).plan
+ const level=live?'current':plan.blocked?'blocked':plan.review?'review':'ok'
  const status=group?button('proxy:group:'+id,'展开组','right','textBtn'):proxyFlag(n)
  const text=live?tag('当前选择','teal'):button('lineReview:'+g.id+':'+id,'预检','shield','textBtn',false,'预检 '+proxyAlias(id))
- return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${decision?.level||'current'}">
+ return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${level}">
   <span class="proxyIdentity">${icon(group?'branch':'port',17)}<span><b>${proxyAlias(id)}</b><small>${proxyType(n.type)}</small></span></span>
   ${group?`<span class="proxyNoDelay">${n.total} 个候选</span>`:proxyLatency(n)}
-  <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[decision.level]):''}${text}</span>
+  <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[level]):''}${text}</span>
  </div>`
 }
 function proxyGroups(data){
  const g=data.groups.find(x=>x.id===proxyView.group)
+ const inputs=lineInputs()
  if(!g)return `<section class="panel blank">没有识别到策略组。${button('proxy:tab:1','查看节点','right','textBtn')}</section>`
  return `<div class="proxySplit">
   <section class="panel proxySidebar">${panelHead('策略组',tag(data.groups.length+' / '+data.totalGroups))}
@@ -146,8 +148,8 @@ function proxyGroups(data){
   <section class="panel proxyMembers">
    <div class="proxyFlow"><small>当前选择</small>${proxyChain(data,g)}</div>
    <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
-   <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
-   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}只读预检</div>
+   <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id,inputs)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
+   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}仅离线演练</div>
   </section>
  </div>`
 }
@@ -182,12 +184,17 @@ function proxyDraftMatch(app,expected,sample){
  if(app.unknown||app.missing||sample.skipped||sample.status!=='ok')return ['覆盖不完整','amber']
  return ['样本相符','teal']
 }
-function proxyCompare(){
- if(ruleUI.locked||!profiles.list.length)return '<section class="panel blank">本机草稿不可读取，无法核对。</section>'
- const sample=proxyView.current
- const devices=book.version<0?[]:book.devices.filter(d=>!d.archived&&d.host===state?.active[0]?.gateway)
+function proxyDraftContext(){
+ if(ruleUI.locked||!profiles.list.length)return {draft:null,linked:false}
+ const devices=book.version<0||state?.active?.length!==1?[]:book.devices.filter(d=>!d.archived&&d.host===state.active[0].gateway)
  const linked=devices.length===1?profiles.list.find(p=>p.members.includes(deviceToken(devices[0]))):null
  const draft=profiles.list.includes(proxyView.draft)?proxyView.draft:linked||currentProfile()
+ return {draft,linked:draft===linked}
+}
+function proxyCompare(){
+ const {draft,linked}=proxyDraftContext()
+ if(!draft)return '<section class="panel blank">本机草稿不可读取，无法核对。</section>'
+ const sample=proxyView.current
  const opts=profiles.list.map((p,i)=>[String(i),hide?'方案 '+(i+1):p.name])
  const choice=`<select id="proxyDraft" aria-label="用于核对的草稿">${assetOptions(opts,String(profiles.list.indexOf(draft)))}</select>`
  const fresh=sample&&!proxyStale()
@@ -200,7 +207,7 @@ function proxyCompare(){
    <b>${app}</b><span>${routesByName[expected.target]}<small>${expected.index<0?'默认路径':'规则 '+(expected.index+1)}</small></span>
    <span>${details}</span><span>${tag(label,tone)}</span></div>`
  }).join('')
- const scope=draft===linked?'已关联当前网关':'仅供对照，未核实网关关联'
+ const scope=linked?'已关联当前网关':'仅供对照，未核实网关关联'
  const changed=ruleWire(draft.base)!==ruleWire(draft.model)
  return `<section class="panel proxyCompare">
   ${panelHead('草稿与出口',choice,scope+(changed?' · 含未保存修改':''))}

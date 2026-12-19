@@ -31,6 +31,13 @@ with sync_playwright() as pw:
         click('hide')
         click('gateway')
         assert t.locator('.proxyGroup').count()==4
+        assert t.locator('[data-member=n2]').get_attribute('data-level')=='blocked'
+        click('lineReview:g1:n2')
+        assert t.is_disabled('[data-act="lineReview:start"]')
+        click('lineReview:policy')
+        click('policy:plan')
+        click('policy:apply')
+        click('page12')
         assert t.locator('[data-member=n2]').get_attribute('data-level')=='review'
         assert t.locator('[data-member=n3]').get_attribute('data-level')=='review'
         assert t.locator('[data-member=n4]').get_attribute('data-level')=='blocked'
@@ -57,6 +64,8 @@ with sync_playwright() as pw:
         assert t.locator('[data-node]').first.get_attribute('data-node')=='n6'
         click('proxy:filter:3')
         assert t.locator('.proxyNodeList .proxyDelay').count()==0
+        click('page10')
+        click('rule:undo')
         click('page11')
         click('watch:gateway')
         click('watch:incident')
@@ -90,6 +99,18 @@ with sync_playwright() as pw:
         assert '相关域名样本直连' in t.inner_text('dialog')
         t.evaluate("act('watch:recover')")
         assert t.evaluate("!modalKind && proxyView.history.length===4 && !gatewaySample.counts[9]")
+        assert t.locator('[data-member=n2]').get_attribute('data-level')=='review'
+        click('lineReview:g1:n2')
+        assert '未核实网关关联' in t.inner_text('dialog')
+        t.keyboard.press('Escape')
+        click('proxy:tab:3')
+        t.select_option('#proxyDraft','0')
+        click('proxy:tab:0')
+        click('lineReview:g1:n2')
+        click('lineReview:policy')
+        click('policy:plan')
+        click('policy:apply')
+        click('page12')
         assert t.locator('[data-member=n2]').get_attribute('data-level')=='ok'
         if w==1280:
             t.evaluate("""()=>{

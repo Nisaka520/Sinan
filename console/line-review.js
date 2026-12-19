@@ -169,33 +169,143 @@ function lineReviewCard(title,selection){
   ${selection.exitId&&selection.exitId!==selection.id?`<span>样本终点　${alias(selection.exitId)} · ${lineTypeLabel(selection.exitType)}</span>`:''}
   <div class="lineReviewReading"><b>${measured}</b><small>${elapsed}</small></div><small>${health}</small></section>`
 }
-let lineDelayExpiry=Infinity
-function lineReviewExpired(){return Date.now()>=lineDelayExpiry}
+let lineReview=null
+const lineReasons={
+ refresh:'联查快照已更新',failed:'联查失败或样本已失效',expired:'快照或候选延迟已过期',
+ path:'本机路径或保护条件已变化',draft:'草稿或网关关联已变化',closed:'窗口已关闭',
+ cancel:'已取消演练',timeout:'20 秒内未确认',clock:'计时异常',simulate:'模拟联查失败'
+}
+function lineReviewExpired(){return Date.now()>=lineReview.expiry}
+function advanceLine(event){
+ lineReview.plan=lineDrillStep(lineReview.plan,event,Date.now(),performance.now())
+}
+function disposeLineReview(reason='closed'){
+ if(!lineReview)return
+ clearInterval(lineReview.timer)
+ if(lineReview.plan.phase==='waiting'){
+  advanceLine(reason)
+  toast(lineReasons[lineReview.plan.reason]+'，已回退模拟选择。网络未改变。')
+ }else if(reason!=='closed')toast(lineReasons[reason]+'，请重新预检。')
+ lineReview=null
+}
+function invalidateLineReview(reason){
+ if(modalKind!=='lineReview')return
+ disposeLineReview(reason)
+ close()
+}
+function lineInputs(){
+ const sample=proxyView.current
+ const context=lineReviewContext(sample)
+ const {draft,linked}=proxyDraftContext()
+ const targets=trialCore.map(name=>draft?routeLookup(draft.model,name).target:null)
+ const core=lineCoreAssessment(targets,sample,linked,context.stale)
+ const wire=draft?ruleWire(draft.model):''
+ return {context,draft,wire,core}
+}
+function lineEvidence(groupId,candidateId,inputs=lineInputs()){
+ const preflight=inspectLine(proxyView.current.proxy,groupId,candidateId,inputs.context)
+ const plan=lineDrillPlan(preflight,inputs.core)
+ return {...inputs,preflight,plan}
+}
+function lineCoreTable({draft,core,wire}){
+ const name=draft?(hide?'方案 '+(profiles.list.indexOf(draft)+1):esc(draft.name)):'无法读取草稿'
+ const scope=core.linked?'已关联当前网关':'未核实网关关联'
+ const changed=draft&&wire!==ruleWire(draft.base)?' · 含未保存修改':''
+ const rows=core.rows.map(({target,counts,gap,divergence},i)=>{
+  const observed=counts?`代理 ${counts.proxy}　直连 ${counts.direct}　拒绝 ${counts.reject}`:'—'
+  const label=divergence?'存在偏差':gap||'均为代理'
+  return `<tr data-core="${i}"><th scope="row">${proxyApps[i]}</th>
+   <td class="${target==='PROXY'?'':'red'}">${routesByName[target]||'未知'}</td>
+   <td class="${divergence?'red':''}">${observed}</td>
+   <td>${tag(label,divergence?'red':gap?'amber':'teal')}${divergence&&gap?' '+gap:''}</td></tr>`
+ }).join('')
+ return `<section class="lineCore"><h3>核心应用 · 均需代理</h3><p>${name} · ${scope}${changed}</p>
+  <table><thead><tr><th>应用</th><th>草稿试算</th><th>联查出口 · TCP</th><th>样本核对</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <p>联查不提供应用与策略组的对应关系，无法预测切换后的出口。</p></section>`
+}
 function openLineReview(groupId,candidateId){
  const sample=proxyView.current
- if(!sample?.proxy)return
- const preflight=inspectLine(sample.proxy,groupId,candidateId,lineReviewContext(sample))
+ if(!sample?.proxy||lineReview)return
+ const evidence=lineEvidence(groupId,candidateId)
+ const {preflight,core,draft,plan}=evidence
  const age=preflight.candidate.age
  const node=sample.proxy.nodes.find(n=>n.id===preflight.candidate.exitId)
- lineDelayExpiry=age!=null&&age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
- const tone={blocked:'red',review:'amber',ok:'teal'}[preflight.level]
+ const expiry=age!=null&&age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
+ lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide}
+ const tone=plan.blocked?'red':plan.review?'amber':'teal'
  const groups=preflight.dependents.map(id=>esc(proxyAlias(id))).join('、')
  const guard=preflight.reasons.some(x=>['interface','path','pending'].includes(x.code))
- const list=items=>`<ul>${items.map(item=>`<li>${item}</li>`).join('')}</ul>`
- const reasons=preflight.reasons.slice().sort((a,b)=>Number(b.level==='blocked')-Number(a.level==='blocked'))
+ const list=items=>`<ul>${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`
+ const reasons=preflight.reasons.slice().sort((a,b)=>Number(b.level==='blocked')-Number(a.level==='blocked')).map(r=>r.text)
+ if(!plan.original)reasons.unshift('当前选择未知，无法模拟回退。')
+ if(core.observedBlocked)reasons.unshift('核心应用已观察到直连或拒绝。')
+ if(core.draftBlocked)reasons.unshift(draft?'草稿未保护全部核心应用，请先在策略验证中核对。':'草稿不可读，无法核实代理要求。')
+ const policy=draft&&!hide&&core.draftBlocked?button('lineReview:policy','策略验证','branch','textBtn'):''
  dialog('lineReview','线路切换风险预检',`<div class="lineReview">
   <div class="lineReviewHead"><div><strong>${esc(proxyAlias(groupId))}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
-   ${tag(preflight.title,tone)}</div>
+   ${tag(plan.blocked?'预检未通过':plan.review?'需人工复核':'快照内未发现阻断项',tone)}</div>
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
-  ${reasons.length?`<section><h3>预检依据</h3>${list(reasons.map(item=>esc(item.text)))}</section>`:''}
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
-  <section><h3>尚未核实</h3>${list(preflight.unverified.map(esc))}</section>
-  <p class="lineReviewNote">本次预检只读取内存快照。实际切换和出口均未经验证。</p></div>`,
-  button(guard?'lineReview:guard':'lineReview:health',guard?'查看断网保护':'前往健康中心',guard?'shield':'pulse','textBtn'))
+  ${lineCoreTable(evidence)}
+  ${reasons.length?`<section><h3>预检依据</h3>${list(reasons)}</section>`:''}
+  <p class="lineReviewNote">只读内存快照。演练仅模拟选择和 20 秒回退。${preflight.unverified.map(esc).join('')}</p></div>`,
+  button(guard?'lineReview:guard':'lineReview:health',guard?'查看断网保护':'前往健康中心',guard?'shield':'pulse','textBtn')+
+  policy+button('lineReview:start',plan.blocked?'演练已阻止':'开始离线演练','clock','primary',plan.blocked),button('dismiss','关闭'))
+ lineReview.timer=setInterval(checkLineReview,500)
+}
+function checkLineReview(){
+ const view=lineReview
+ if(!view)return false
+ if(proxyView.current!==view.sample){invalidateLineReview('refresh');return false}
+ const {preflight,draft,wire,core,context,plan}=lineEvidence(view.groupId,view.candidateId)
+ const prior=view.preflight
+ let reason=''
+ if(context.stale!==view.context.stale||lineReviewExpired())reason='expired'
+ else if(draft!==view.draft||wire!==view.wire||core.linked!==view.core.linked||hide!==view.masked)reason='draft'
+ else if(plan.blocked!==view.plan.blocked||preflight.current.id!==prior.current.id||preflight.candidate.exitId!==prior.candidate.exitId||
+  JSON.stringify(preflight.reasons)!==JSON.stringify(prior.reasons)||JSON.stringify(core)!==JSON.stringify(view.core))reason='path'
+ if(reason){invalidateLineReview(reason);return false}
+ if(view.plan.phase==='waiting'){
+  advanceLine('tick')
+  if(view.plan.phase!=='waiting'){renderLineDrill();return false}
+  $('lineCountdown').textContent=Math.ceil(view.plan.remaining/1000)
+ }
+ return true
+}
+function renderLineDrill(){
+ const {plan,groupId}=lineReview
+ const waiting=plan.phase==='waiting',confirmed=plan.phase==='confirmed'
+ const status=waiting?'等待确认':confirmed?'已确认模拟选择':'已回退模拟选择'
+ const detail=waiting?`<div class="lineClock"><b id="lineCountdown" role="timer">${Math.ceil(plan.remaining/1000)}</b> 秒后自动回退</div>
+  <p>取消、关闭窗口或联查失效时，模拟选择将恢复为${proxyAlias(plan.original)}。</p>`:
+  `<p role="status">${confirmed?'已在倒计时内确认。关闭后丢弃本次模拟结果。':lineReasons[plan.reason]+'，模拟选择已恢复。'}</p>`
+ const actions=waiting?button('lineReview:simulate','模拟联查失败','alert','textBtn')+button('lineReview:confirm','确认模拟选择','check','primary'):''
+ dialog('lineReview','线路切换 · 离线演练',`<div class="lineReview">
+  <div class="lineReviewHead"><strong>${proxyAlias(groupId)}</strong>${tag(status,confirmed&&!plan.review?'teal':'amber')}</div>
+  <div class="lineSimulation">${kv('演练前',proxyAlias(plan.original))}${kv('候选',proxyAlias(plan.candidate))}${kv('当前模拟值',proxyAlias(plan.selected))}</div>
+  ${detail}${plan.review?'<strong class="amber">仍有待核对项，演练不会消除证据缺口。</strong>':''}
+  <p class="lineReviewNote">网络和草稿均未改变。未连接网关或验证实际出口。</p></div>`,
+  actions,waiting?button('lineReview:cancel','取消并回退'):button('dismiss','关闭'))
 }
 function lineReviewAction(key){
- if(modalKind!=='lineReview')return
- if(key==='lineReview:guard'){close();go(5)}
- if(key==='lineReview:health'){close();go(11)}
+ if(modalKind!=='lineReview'||!checkLineReview())return
+ const {plan,draft}=lineReview
+ if(plan.phase==='preview'){
+  if(key==='lineReview:guard'){close();go(5);return}
+  if(key==='lineReview:health'){close();go(11);return}
+  if(key==='lineReview:policy'&&draft&&!hide){
+   close();profiles.view=4
+   if(currentProfile()!==draft)pickProfile(profiles.list.indexOf(draft))
+   go(10);return
+  }
+  if(key!=='lineReview:start'||plan.blocked)return
+ }else if(plan.phase!=='waiting'||!['lineReview:confirm','lineReview:cancel','lineReview:simulate'].includes(key))return
+ advanceLine(key.slice('lineReview:'.length))
+ renderLineDrill()
+}
+if(typeof window!=='undefined'){
+ window.addEventListener('pagehide',()=>invalidateLineReview('closed'))
+ window.addEventListener('pageshow',checkLineReview)
 }
 if(typeof module==='object'&&module.exports)module.exports={inspectLine}

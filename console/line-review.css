@@ -1,3 +1,7 @@
+dialog:has(.lineReview){width:min(740px,94vw)}
+dialog[open]:has(.lineReview){display:flex;flex-direction:column;overflow:hidden}
+dialog:has(.lineReview) .body{overflow:auto}
+dialog:has(.lineReview) .dialogEnd{flex-wrap:wrap;gap:6px}
 .lineReview{display:grid;gap:14px;min-width:0}
 .lineReviewHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
 .lineReviewHead strong{display:block;font-size:16px}
@@ -11,4 +15,20 @@
 .lineReview ul{margin:5px 0 0;padding-left:19px}
 .lineReview section p,.lineReview p.lineReviewNote{margin:4px 0 0;overflow-wrap:anywhere}
 .lineReviewNote{padding-top:9px;border-top:1px solid var(--line)}
+.lineCore table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;margin-top:8px}
+.lineCore th,.lineCore td{border-bottom:1px solid var(--line);padding:7px 9px}
+.lineCore thead{background:var(--section);color:var(--text-secondary)}
+.lineCore th{font-weight:500}
+.lineReview :is(td.red,strong.amber){color:var(--accent)}
+.lineSimulation .kv:first-child{border-top:0}
+.lineSimulation{border:1px solid var(--line);background:var(--section);border-radius:6px;padding:4px 16px}
+.lineSimulation .kv:last-child b,.lineClock b{color:var(--focus-ring)}
+.lineClock{display:flex;align-items:center;gap:12px}
+.lineClock b{font:600 34px var(--font-mono);min-width:2ch;text-align:center}
+@media(max-height:740px){
+ dialog:has(.lineReview) :is(.dialogTitle,.dialogEnd,.body){padding-block:10px}
+ .lineReview{gap:9px}
+ .lineReviewCard{gap:1px;padding-block:8px}
+ .lineCore th,.lineCore td{padding-block:5px}
+}
 @media(max-width:480px){.lineReviewCompare{grid-template-columns:minmax(0,1fr)}}
