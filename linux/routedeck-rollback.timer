@@ -1,0 +1,11 @@
+[Unit]
+Description=RouteDeck local offline recovery timer
+
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec=5s
+AccuracySec=1s
+Unit=routedeck-rollback.service
+
+[Install]
+WantedBy=timers.target

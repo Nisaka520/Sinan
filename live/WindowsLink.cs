@@ -87,6 +87,7 @@ internal static class NetworkArgument {
 internal sealed class WindowsLink : IAdapter,IDisposable {
     ReadOnlyProbe session;
     public WindowsLink(){
+        if(!BuildPolicy.CanChange&&!BuildPolicy.CanRescue)throw new InvalidOperationException("开发保护禁止网络写入");
         if(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
             throw new InvalidOperationException("尚未获得本次操作所需的管理员权限");
     }
@@ -103,6 +104,7 @@ internal sealed class WindowsLink : IAdapter,IDisposable {
     }
     public void Dispose(){if(session!=null){session.Dispose();session=null;}}
     static void Execute(string operation){
+#if ALLOW_CHANGE || (RESCUE && ALLOW_RESCUE)
         var start=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"netsh.exe"),"interface ipv4 "+operation){
             UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Environment.SystemDirectory
         };
@@ -113,6 +115,9 @@ internal sealed class WindowsLink : IAdapter,IDisposable {
             }
             if(p.ExitCode!=0)throw new InvalidOperationException("系统拒绝 "+operation.Split(' ')[0]+" "+operation.Split(' ')[1]+"（代码 "+p.ExitCode+"）");
         }
+#else
+        throw new InvalidOperationException("开发构建不包含网络写入实现");
+#endif
     }
     public void Add(int index,string gw,int metric,bool activeOnly){Execute(NetworkArgument.Add(index,gw,metric,activeOnly));}
     public void Remove(int index,string gw){Execute(NetworkArgument.Remove(index,gw));}

@@ -85,6 +85,7 @@ static class Addr{
     }
 }
 public sealed class Change {
+    public bool api;
     public State before;
     public Plan target;
     public int owner;

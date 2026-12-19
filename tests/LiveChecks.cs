@@ -48,6 +48,57 @@ class Checks{
     static LinuxSnapshot SimulatedQuery(string mode,int ms){
         return HostProbe.Exchange(new ProcessStartInfo(Application.ExecutablePath,"--linux-fixture "+mode),ms);
     }
+    static void TestSafety(){
+        Check(!BuildPolicy.CanChange&&!BuildPolicy.CanRescue,"developer build denies writes");
+        Check(ElevatedWorker.Execute("invalid",false)==ElevatedWorker.Rejected&&
+              ElevatedWorker.Execute("invalid",true)==ElevatedWorker.Rejected,"worker lock before decoding");
+        Check(Recovery.RunAdmin("invalid")==ElevatedWorker.Rejected,"development rescue path denied");
+        Check(Health.Response("HTTP/1.1 200 OK",false)==Signal.Reachable,"fixed ChatGPT HTTPS response");
+        Check(Health.Response("HTTP/1.1 401 Unauthorized",true)==Signal.Reachable,"unauthenticated API edge only");
+        foreach(var line in new[]{null,"","HTTP/1.1 302 Found","HTTP/1.1 403 Forbidden","HTTP/1.1 429 Limited","HTTP/1.1 503 Busy","HTTP/1.1 2000","nonsense"})
+            Check(Health.Response(line,false)!=Signal.Reachable&&Health.Response(line,true)!=Signal.Reachable,"block ambiguous HTTP status");
+        Check(Health.Response("HTTP/1.1 200 OK",true)!=Signal.Reachable&&Health.Response("HTTP/1.1 401 Unauthorized",false)!=Signal.Reachable,"no cross-target acceptance");
+        foreach(bool api in new[]{true,false}){
+            string request=Health.Request(api);
+            Check(request.StartsWith("HEAD ")&&request.Contains("Host: "+Health.Host(api)+"\r\n")&&request.EndsWith("\r\n\r\n")
+                &&!request.Contains("Authorization")&&!request.Contains("Cookie")&&!request.Contains("?"),"no credentials or query string");
+        }
+        Check(Health.Bounded(()=>{throw new Exception();},()=>false,120)==Signal.Error,"fail closed on probe crash");
+        Check(Health.Bounded(()=>{System.Threading.Thread.Sleep(600);return Signal.Reachable;},()=>false,100)==Signal.Slow,"probe deadline wins against late positive");
+        var signals=new SignalHistory();
+        signals.Record(Signal.Reachable);Check(!signals.Eligible,"single success cannot keep");
+        signals.Record(Signal.Reachable);Check(signals.Eligible,"second success unlocks review");
+        signals.Record(Signal.TlsError);Check(!signals.Eligible&&!signals.Lost,"TLS error disables acceptance");
+        signals.Record(Signal.NoConnection);Check(signals.Lost,"two connection failures trigger rescue");
+        var job=new Change{before=Fake.Fixture(),target=Plan.Parse("192.0.2.50","192.0.2.50 192.0.2.1")};
+        var copy=Data.Decode<Change>(Data.Encode(job));
+        Check(Vault.Matches(job,copy)&&Recovery.Stamp(job)==Recovery.Stamp(copy),"recovery snapshot matches encrypted ticket");
+        copy.api=true;
+        Check(!Vault.Matches(job,copy)&&Recovery.Stamp(job)!=Recovery.Stamp(copy),"detection target and snapshot fingerprint bound");
+        Check(!Vault.Matches(job,null),"missing stored snapshot blocks change");
+        for(int at=1;at<=4;at++){
+            var f=new Fake{inject=at};
+            Reject(new SwitchTransaction(job,f).Apply);
+            Check(Recovery.Allowed(job,f.value,false)==(at==4),"historical rescue requires exact target "+at);
+            Check(Recovery.Allowed(job,f.value)&&Recovery.Repair(job,f)&&job.before.Same(f.value),"offline rescue at mutation "+at);
+            int writes=f.writes;
+            Check(Recovery.Repair(job,f)&&writes==f.writes,"idempotent rescue "+at);
+        }
+        foreach(var conflict in new Action<State>[]{
+            s=>s.guid=Guid.NewGuid().ToString(),s=>s.otherRoutes=1,s=>s.manual=false,
+            s=>s.dns=new[]{"192.0.2.35"},s=>s.active[0].gateway="192.0.2.87",
+            s=>s.v6Dns=new string[0],s=>s.splitDefault=true}){
+            var f=new Fake();
+            new SwitchTransaction(job,f).Apply();
+            conflict(f.value);
+            int writes=f.writes;
+            Check(!Recovery.Repair(job,f)&&f.writes==writes,"do not override unrelated adapter changes");
+        }
+        var retry=new Fake();
+        new SwitchTransaction(job,retry).Apply();
+        retry.inject=retry.writes+1;
+        Check(Recovery.Repair(job,retry)&&job.before.Same(retry.value),"rescue retries partial recovery");
+    }
     static void TestHost(){
         var s=Fake.Fixture();
         var p=new LinuxProfile{address="192.0.2.50",port=22,user="operator"};
@@ -145,6 +196,7 @@ class Checks{
             return;
         }
         TestHost();
+        TestSafety();
         const string target="192.0.2.50";
         Check(NetworkArgument.Add(8,target,7,false)=="add route prefix=0.0.0.0/0 interface=8 nexthop=192.0.2.50 metric=7 store=persistent","scope persistent route and metric");
         Check(NetworkArgument.Add(8,target,7,true).EndsWith(" metric=7 store=active"),"scope active route");

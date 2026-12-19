@@ -9,9 +9,14 @@ using System.Runtime.InteropServices;
 using System.Linq;
 using System.ComponentModel;
 using System.Reflection;
+#if RESCUE
+[assembly: AssemblyTitle("枢径 RouteDeck 离线救援")]
+[assembly: AssemblyProduct("RouteDeck Rescue")]
+#else
 [assembly: AssemblyTitle("枢径 RouteDeck Live")]
 [assembly: AssemblyProduct("RouteDeck Live")]
-[assembly: AssemblyVersion("0.3.0.0")]
+#endif
+[assembly: AssemblyVersion("0.4.0.0")]
 
 namespace RouteDeckLive {
 internal sealed class DesktopButton:Button {
@@ -64,7 +69,9 @@ internal class ScreenBase : Form {
         Place(c,x,y,w,30);return c;
     }
 }
+#if !RESCUE
 internal sealed class Dashboard : ScreenBase {
+    bool api;
     State state;
     readonly Label card,addr,net,server,v6,status,note;
     readonly TextBox[] gw=new TextBox[2],dns=new TextBox[2];
@@ -79,7 +86,14 @@ internal sealed class Dashboard : ScreenBase {
     public Dashboard(bool demo=false):base("枢径 RouteDeck Live    /    Windows 实机版",886,625){
         fixture=demo;
         LabelAt("枢径   RouteDeck Live",26,16,395,38,17,White,true);
-        LabelAt(demo?"离线样本  /  禁止提交":"实机环境  /  提交前需要管理员确认",428,20,320,32,10,Amber,true);
+        LabelAt(demo?"离线样本  /  禁止提交":BuildPolicy.CanChange?"实机环境  /  需管理员确认":"开发保护已锁定  /  禁止改网",373,20,246,32,10,Amber,true);
+        var safety=ActionAt("断网保护",625,19,111,34,PanelColor);
+        safety.Click+=delegate{
+            if(busy)return;
+            using(var screen=new SafetyInfo(state,api,fixture)){
+                if(screen.ShowDialog(this)==DialogResult.OK)api=screen.Api;
+            }
+        };
         reload=ActionAt("刷新配置",753,19,106,34,PanelColor);
         status=LabelAt("正在只读获取活动网卡…",26,67,833,38,10,Amber);
         status.BackColor=PanelColor;
@@ -186,8 +200,8 @@ internal sealed class Dashboard : ScreenBase {
                     }
                 }catch(InvalidOperationException){}
             }
-            choose[i].Text=same?"当前配置":"预览并切换…";
-            choose[i].Enabled=ready&&!same&&!busy&&valid&&!pending&&!fixture;
+            choose[i].Text=same?"当前配置":BuildPolicy.CanChange?"预览并切换…":"开发保护已锁定";
+            choose[i].Enabled=BuildPolicy.CanChange&&ready&&!same&&!busy&&valid&&!pending&&!fixture;
         }
     }
     void EnableUi(){
@@ -201,8 +215,8 @@ internal sealed class Dashboard : ScreenBase {
         MatchProfiles();
         foreach(var field in gw.Concat(dns))field.ReadOnly=!eligible;
         rescue.Enabled=!busy&&!fixture&&(pending||Vault.Exists("last"));
-        restore.Enabled=eligible&&rescue.Enabled;
-        if(known&&pending)Try(delegate{
+        restore.Enabled=BuildPolicy.CanChange&&eligible&&rescue.Enabled;
+        if(BuildPolicy.CanChange&&known&&pending)Try(delegate{
             restore.Enabled=!ElevatedWorker.Running()&&SwitchTransaction.CanRepair(Vault.Load<Change>("pending"),state);
         });
     }
@@ -287,7 +301,8 @@ internal sealed class Dashboard : ScreenBase {
             return;
         }
         if(job.before.Same(a)){
-            Vault.Clear("pending");Message("已核对原配置，与上次待处理的快照一致。");return;
+            if(BuildPolicy.CanChange)Vault.Clear("pending");
+            Message("已核对原配置，与上次待处理的快照一致。");return;
         }
         Message("检测到未完成的变更，已锁定新切换。请先核对快照并恢复，或手动恢复后刷新。",true);
     }
@@ -302,7 +317,7 @@ internal sealed class Dashboard : ScreenBase {
         MessageBox.Show(this,text,"离线救援 · 当前用户快照",MessageBoxButtons.OK,MessageBoxIcon.Information);
     }
     async Task Start(int slot){
-        if(busy||fixture||state==null)return;
+        if(!BuildPolicy.CanChange||busy||fixture||state==null)return;
         bool restoring=slot<0;
         bool pending=Vault.Exists("pending");
         bool repair=pending&&restoring;
@@ -325,7 +340,7 @@ internal sealed class Dashboard : ScreenBase {
                 dest=saved.before.Current();
             }else dest=GetPlan(slot);
             using(var parent=Process.GetCurrentProcess()){
-                var job=unresolved??new Change{before=state,target=dest};
+                var job=unresolved??new Change{before=state,target=dest,api=api};
                 job.owner=parent.Id;
                 job.ownerStarted=parent.StartTime.ToUniversalTime().Ticks;
                 job.Validate();
@@ -334,7 +349,7 @@ internal sealed class Dashboard : ScreenBase {
                     restoring?"核对实机恢复":"核对实机切换",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
                 busy=true;EnableUi();
                 Message("等待管理员确认及独立回退进程完成。请勿结束进程。");
-                if(!repair){Vault.Save("pending",job);tracked=true;}
+                if(!repair){Vault.Save("pending",job,true);tracked=true;}
                 var psi=new ProcessStartInfo(Application.ExecutablePath,(repair?"--repair ":"--commit ")+Data.Encode(job)){
                     UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory
                 };
@@ -351,7 +366,8 @@ internal sealed class Dashboard : ScreenBase {
                     if(restoring)Vault.Clear(pending?"pending":"last");
                     else Vault.Save("last",job);
                     Message(restoring?"已回读并恢复原配置。":"配置已保留，可用右下方按钮回退。");
-                }else if(code==ElevatedWorker.Restored)Message("未保留此次变更，已回读原网关与 DNS。");
+                }else if(code==ElevatedWorker.Offline)Message("切换前未通过 HTTPS 入口检测，未写入。",true);
+                else if(code==ElevatedWorker.Restored)Message("未保留此次变更，已回读原网关与 DNS。");
                 else if(code==ElevatedWorker.Cancelled)Message("已取消，未写入。");
                 else if(code==ElevatedWorker.Rejected)Message("预检未通过，未提交配置。请刷新后重新核对。",true);
                 else if(code==ElevatedWorker.Busy)Message("另一项变更尚未结束。",true);
@@ -372,7 +388,7 @@ internal static class Program {
         try{SetProcessDpiAwarenessContext((IntPtr)(-4));}catch(EntryPointNotFoundException){}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        if(args.Length==2&&(args[0]=="--commit"||args[0]=="--repair"))return ElevatedWorker.Execute(args[1],args[0]=="--repair");
+        if(BuildPolicy.CanChange&&args.Length==2&&(args[0]=="--commit"||args[0]=="--repair"))return ElevatedWorker.Execute(args[1],args[0]=="--repair");
         if(args.Length>0)return 1;
         bool first;
         using(var gate=new Mutex(true,@"Local\RouteDeck.Live.Dashboard.v1",out first)){
@@ -382,4 +398,5 @@ internal static class Program {
         return 0;
     }
 }
+#endif
 }

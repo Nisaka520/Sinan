@@ -13,6 +13,10 @@ node_modules/
 *.user
 *.dmp
 *.bak
+__pycache__/
+*.pyc
+*.next
+pending.json
 *.zip
 *.exe
 *.dll

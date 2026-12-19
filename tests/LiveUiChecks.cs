@@ -32,8 +32,16 @@ internal class UiChecks {
         var adapter=new Fake{value=Sample().before};
         var tx=new SwitchTransaction(job,adapter);
         var watch=Stopwatch.StartNew();
+        int probes=0;
+        Func<Signal> probe=delegate{
+            int n=Interlocked.Increment(ref probes);
+            if(decision=="blocked"||decision=="lost"&&n>1||decision=="recovered"&&n==2||
+                decision=="final-loss"&&n>=4)return Signal.NoConnection;
+            if(decision=="stuck"&&n>1)Thread.Sleep(8500);
+            return Signal.Reachable;
+        };
         using(var ghost=new Process())
-        using(var f=new GuardScreen())
+        using(var f=new GuardScreen(probe,decision=="final-loss"?450:70))
         using(var timer=new System.Windows.Forms.Timer()){
             if(decision=="disconnect"){
                 ghost.StartInfo=new ProcessStartInfo(Application.ExecutablePath,"--standin"){
@@ -57,20 +65,28 @@ internal class UiChecks {
                     });
                 };
             }
-            if(decision=="keep"||decision=="undo"){
+            if(decision=="keep"||decision=="undo"||decision=="final-loss"||decision=="recovered"){
                 timer.Interval=200;
                 timer.Tick+=delegate{
-                    var action=f.Controls.OfType<Button>().First(b=>b.Text==(decision=="keep"?"保留新配置":"立即撤销并恢复"));
+                    var action=f.Controls.OfType<Button>().First(b=>b.Text==(decision!="undo"?"保留新配置":"立即撤销并恢复"));
                     if(action.Enabled){timer.Stop();action.PerformClick();}
                 };
                 timer.Start();
             }
             f.Execute(job,tx);
+            if(decision=="blocked"){
+                if(tx.Started||adapter.writes!=0||f.Result!=ElevatedWorker.Offline)throw new Exception("offline baseline wrote");
+                Console.WriteLine("PASS offline baseline blocked before writes");return;
+            }
             if(!tx.Started)throw new Exception("No fake writes");
-            if(decision=="keep"){
+            if(decision=="keep"||decision=="recovered"){
+                if(probes<(decision=="recovered"?5:4))throw new Exception("missing postchecks");
                 if(f.Result!=ElevatedWorker.Kept||!adapter.value.Current().Same(job.target))throw new Exception(decision);
             }else if(f.Result!=ElevatedWorker.Restored||!job.before.Same(adapter.value))throw new Exception(decision);
             if(decision=="timeout"&&watch.ElapsedMilliseconds<19900)throw new Exception("early rollback");
+            if(decision=="lost"&&(watch.ElapsedMilliseconds>=4000||probes!=3))throw new Exception("not restored on loss");
+            if(decision=="final-loss"&&(probes!=4||watch.ElapsedMilliseconds>4000))throw new Exception("not restored on final check");
+            if(decision=="stuck"&&watch.ElapsedMilliseconds>12000)throw new Exception("blocked health stalled rollback");
             if(decision=="disconnect"&&watch.ElapsedMilliseconds>10000)throw new Exception("expected parent-loss recovery");
             if(decision=="close-early"&&(String.Join(",",adapter.log)!="add,remove"||watch.ElapsedMilliseconds>4000))
                 throw new Exception("close should stop before original route removal");
@@ -84,6 +100,14 @@ internal class UiChecks {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var req=Sample();
+        using(var safety=new SafetyInfo(req.before,false,true))Capture(safety,"live-safety");
+        using(var rescue=new RescueWindow(true)){
+            var adapter=new Fake{value=Sample().before};
+            new SwitchTransaction(req,adapter).Apply();
+            rescue.Display(req,adapter.value,true);
+            Capture(rescue,"live-rescue");
+            if(rescue.Controls.OfType<Button>().Any(b=>b.Enabled))throw new Exception("rescue sample actions");
+        }
         using(var dash=new Dashboard(true)){
             dash.Display(req.before);
             dash.Fill(new Profiles{adapter=req.before.guid,direct=req.before.Current(),split=req.target});
@@ -120,8 +144,8 @@ internal class UiChecks {
                 throw new Exception("stale Linux data after address change");
             Console.WriteLine("PASS isolated Linux snapshot and address reset");
         }
-        foreach(var name in new[]{"keep","undo","fail","disconnect","close-early","cancel-early"})RunTrial(name);
-        if(args.Contains("--real-time"))RunTrial("timeout");
+        foreach(var name in new[]{"keep","undo","fail","disconnect","close-early","cancel-early","blocked","lost","final-loss","recovered"})RunTrial(name);
+        if(args.Contains("--real-time")){RunTrial("stuck");RunTrial("timeout");}
         return 0;
     }
 }

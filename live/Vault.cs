@@ -17,7 +17,7 @@ internal static class Vault {
         if(!Exists(key))return null;
         return Data.Decode<T>(File.ReadAllText(FileName(key)));
     }
-    public static void Save(string key,object item){
+    public static void Save(string key,object item,bool createOnly=false){
         Directory.CreateDirectory(root);
         var path=FileName(key);
         var temp=Path.Combine(root,Guid.NewGuid().ToString("N")+".tmp");
@@ -26,11 +26,17 @@ internal static class Vault {
             using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                 f.Write(bytes,0,bytes.Length);f.Flush(true);
             }
-            if(File.Exists(path))File.Replace(temp,path,null);
+            if(!createOnly&&File.Exists(path))File.Replace(temp,path,null);
             else File.Move(temp,path);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
     public static void Clear(string key){File.Delete(FileName(key));}
+    internal static bool Matches(Change expected,Change stored){
+        try{
+            expected.Validate();stored.Validate();
+            return expected.before.Same(stored.before)&&expected.target.Same(stored.target)&&expected.api==stored.api;
+        }catch{return false;}
+    }
     static string Constant(string source,string name){
         var match=Regex.Match(source,"(?m)^\\s*const\\s+string\\s+"+name+"\\s*=\\s*\"([0-9.]+)\"\\s*;");
         if(!match.Success||!Addr.Valid(match.Groups[1].Value))throw new InvalidDataException("旧版常量缺失或格式不同");
