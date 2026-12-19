@@ -99,7 +99,12 @@ internal static class HostProbe {
         }
         return output.Length>8192?null:output.ToString();
     }
-    internal static LinuxSnapshot Exchange(ProcessStartInfo start,int timeout){
+    static async Task Send(Stream input,byte[] bytes){
+        try{
+            using(input)await input.WriteAsync(bytes,0,bytes.Length).ConfigureAwait(false);
+        }catch(IOException){} // An early authentication failure may already have closed stdin.
+    }
+    internal static string ExchangeText(ProcessStartInfo start,int timeout,byte[] bytes,Func<int,string,string> failure){
         start.CreateNoWindow=true;start.UseShellExecute=false;start.WorkingDirectory=Environment.SystemDirectory;
         start.RedirectStandardInput=start.RedirectStandardOutput=start.RedirectStandardError=true;
         start.StandardOutputEncoding=start.StandardErrorEncoding=Encoding.UTF8;
@@ -109,19 +114,19 @@ internal static class HostProbe {
             try{
                 var output=Drain(process.StandardOutput);
                 var error=Drain(process.StandardError);
-                var bytes=Encoding.ASCII.GetBytes(Script());
-                try{
-                    using(var input=process.StandardInput.BaseStream)input.Write(bytes,0,bytes.Length);
-                }catch(IOException){} // Early connection failures may already have closed stdin.
-                if(!process.WaitForExit(timeout)||!Task.WaitAll(new Task[]{output,error},1000))
+                var sent=Send(process.StandardInput.BaseStream,bytes);
+                if(!process.WaitForExit(timeout)||!Task.WaitAll(new Task[]{output,error,sent},1000))
                     throw new TimeoutException("查询超时，已结束本次连接。");
-                if(process.ExitCode!=0)throw new InvalidOperationException(Failure(process.ExitCode,error.Result));
+                if(process.ExitCode!=0)throw new InvalidOperationException(failure(process.ExitCode,error.Result));
                 if(output.Result==null||error.Result==null)throw new InvalidOperationException("返回内容过长，已丢弃。");
-                return LinuxSnapshot.Parse(output.Result);
+                return output.Result;
             }finally{
                 try{if(!process.HasExited){process.Kill();process.WaitForExit(1000);}}catch(InvalidOperationException){}
             }
         }
+    }
+    internal static LinuxSnapshot Exchange(ProcessStartInfo start,int timeout){
+        return LinuxSnapshot.Parse(ExchangeText(start,timeout,Encoding.ASCII.GetBytes(Script()),Failure));
     }
     internal static LinuxSnapshot Read(State selected,LinuxProfile profile){
         var client=Client();

@@ -1,0 +1,48 @@
+.gwSource,.gwEmpty,.gwOutcome,.gwDetail,.gwLegend,.gwLegend span,.gwBar{display:flex;align-items:center}
+.gwSource,.gwEmpty,.gwDetail,.gwOutcome{gap:12px;border-top:1px solid var(--line)}
+.gwSource,.gwEmpty,.gwDetail{color:var(--text-secondary);font-size:12px;padding:12px 0}
+.gwSource .number,.gwLegend b,.gwDetail b{color:var(--text-primary);font-family:var(--font-mono);font-size:14px}
+.gwEmpty{min-height:70px;padding:10px 16px;line-height:1.9;border:1px dashed var(--border-strong);border-radius:6px;background:var(--section)}
+.gwEmpty>button{margin-left:auto;flex-shrink:0}
+.gwEmpty>svg{color:var(--accent-split)}
+.gwOutcome{padding:16px 0;gap:32px}
+.gwRate{padding-left:4px;white-space:nowrap;font:16px var(--font-mono);color:var(--text-secondary)}
+.gwRate b{font-size:32px;color:var(--text-primary)}
+.gwRate small,.gwMetrics small{font:12px var(--font-sans);display:block;line-height:1.7;color:var(--text-secondary)}
+.gwPlot{flex:1;min-width:0}
+.gwBar{height:10px;background:var(--line);border-radius:3px;overflow:hidden;gap:2px}
+.gwBar i{background:var(--accent);height:100%}
+.gwUnknown{--accent:#939cb0}
+.gwAbsent{--accent:#5e6778}
+.gwLegend{margin-top:10px;gap:8px 18px;flex-wrap:wrap}
+.gwLegend span{gap:6px;font-size:12px;color:var(--text-secondary)}
+.gwDetail{gap:10px 30px;flex-wrap:wrap;padding-bottom:3px}
+.gwDetail b{margin-left:5px}
+.gwAudit .warning{margin-top:8px}
+.gwAudit .panelHead small{display:inline-flex}
+.gwAudit p{margin:6px 0 1px}
+.gwGrid{display:grid;grid-template-columns:1.15fr 1fr;gap:var(--gap)}
+.gwMetrics{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;background:var(--section);padding:17px 16px;border-radius:6px;margin-bottom:12px}
+.gwMetrics b{display:block;font:600 22px var(--font-mono);margin:4px 0 6px}
+.gwMetrics em{font:12px var(--font-sans);color:var(--text-secondary)}
+.gwMetrics .gwBar{height:4px}
+.gwServices .kv,.gwHealth .kv{min-height:36px;padding:7px 0}
+.p4{gap:12px}
+.p4 .content .panelHead{padding:9px 0}
+.p4 .gwSource{padding:9px 0}
+.p4 .gwOutcome{padding:12px 0}
+.p4 .gwBasic .panelHead{padding-bottom:0}
+#ipv6Evidence .obsCards b{color:var(--text-primary)}
+@media(max-width:1000px){
+ .gwMetrics{gap:9px;padding:14px 10px}
+ .gwMetrics b{font-size:18px}
+ .gwLegend{gap:6px 12px}
+ .gwOutcome{gap:18px}
+ .gwServices .kv{gap:8px}
+ .gwSource{gap:8px}
+}
+@media(max-width:850px){
+ .gwGrid{grid-template-columns:1fr}
+ .gwSource .tag{display:none}
+ #ipv6Evidence .obsCards small{font-size:10px}
+}

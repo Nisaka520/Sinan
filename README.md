@@ -1,11 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心。推荐从 0.11.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.12.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.11.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持分流方案历史与恢复、试算报告、接入检查、设备库、SSH 身份、网络诊断、流量和断网保护。禁止改网。 |
-| Console 0.11.0 HTML | RouteDeck-Console.html | 浏览器预览十一个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
+| Console 0.12.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持分流方案历史与恢复、试算报告、接入检查、设备库、SSH 身份、网关联查、IPv6 旁路核对、流量和断网保护。禁止改网。 |
+| Console 0.12.0 HTML | RouteDeck-Console.html | 浏览器预览十一个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -18,13 +18,15 @@
 
 从「总览与切换 → 风险评估」查看当前 IPv4 路径和候选方案。记录保护基准后，控制台在读取配置时核对网卡、网关与 DNS，停用自身的直连入口测试。进入「断网保护 → GPT 连接路径」可手动核对当前连接的下一跳。该检查不建立新连接，无法证明端到端代理覆盖。
 
+「小主机 → 网关联查」仅连接与当前基准一致的单台 IPv4 网关。普通账户手动查询后，可查看资源占用、内核转发状态、服务、Mihomo 出口类型和相关域名的分类计数。页面不提供代理控制或切换。详细依赖和匹配限制见[网关联查说明](console/使用说明.md#网关联查)。
+
 从「设备资产」详情进入「分流方案」，也可以从「代理分流 → 设备」维护关联。更改随分流草稿加密保存。演练报告在「断网保护」页面导出，所有结果均为模拟。
 
 在「系统设置」中选择启动遮罩、关闭到托盘和流量图范围，点击「记住当前设置」确认。Windows 版支持在应用内查看第三方许可、核对本地控制台 ZIP 的版本与 SHA-256。版本号取自文件名，校验只说明与清单一致，不核验发布者身份。尚未配置 GitHub 地址和在线更新源。
 
 首次体验可打开单文件 HTML，进入「代理分流 → 历史」。选择旧版本，预览后恢复到草稿，再点「撤销恢复」。在「批量试算」可下载默认隐藏应用名称的 CSV 或 JSON。演练数据在刷新后重置。
 
-Windows 0.11 使用独立的 linked-history.bin 保存最近 10 个加密版本，包含设备关联。首次加载依次尝试 0.9 至 0.10 的 rule-history.bin、0.8 的 rulesets.bin、0.7 的 rules.bin。确认保存或清理后才建立新文件，旧文件保留且不再同步。恢复只替换编辑内容，保存不会应用代理配置。
+Windows 从 0.11 起使用独立的 linked-history.bin 保存最近 10 个加密版本，包含设备关联。首次加载依次尝试 0.9 至 0.10 的 rule-history.bin、0.8 的 rulesets.bin、0.7 的 rules.bin。确认保存或清理后才建立新文件，旧文件保留且不再同步。恢复只替换编辑内容，保存不会应用代理配置。
 
 - [新版控制台指南](console/使用说明.md) 包含分类建议、加密备份、分流试算、SSH 身份绑定、断网演练和网络访问边界。
 - [Harness 报告说明](console/Harness.md) 说明脱敏字段、返回码和离线验证方法。源码包附 scripts/check_report.py。
@@ -49,7 +51,7 @@ Windows x64，.NET Framework 4.8 和系统 C# 编译器。新版控制台和桌�
 
 第四条可单独执行，构建 dist/Console/RouteDeck.Console.exe、随附组件、单文件界面样本和隐藏窗口测试程序。控制台不会编译 Windows 网络写入适配器。第三条默认构建上一版开发保护窗口和单独的救援程序。仅在准备隔离实机测试时，才需显式运行 scripts/live.ps1 -EnableWrites 编译 dist/Guarded/RouteDeck.Guarded.exe。此文件不进入开发包，编译不会自动运行。独立救援工具只读取既有快照，不能切换到自定义目标。
 
-第一条把演练版内联为单文件。第二条额外编译 WebView2 宿主。第三条分别编译开发版、独立救援和模拟测试。Windows 运行不依赖 Node、Python 或 npm。演练与离线救援无需外网，服务入口检测需要访问所选站点。Linux 组件另需 Python 3 和 systemd。vendor/webview2 中的 SDK 组件来自 Microsoft.Web.WebView2 1.0.2903.40，附原始 LICENSE 与 NOTICE。图标已预生成，修改 assets/mark.svg 后可在装有 Python、Playwright 和 Edge 时运行 scripts/icon.py。
+第一条把演练版内联为单文件。第二条额外编译 WebView2 宿主。第三条分别编译开发版、独立救援和模拟测试。Windows 基本功能不依赖 Node、Python 或 npm。网关联查的可选密码模式需要系统安装的 Python 和 Paramiko，公钥模式使用 OpenSSH。小主机上的扩展采样需要 Python 3。演练与离线救援无需外网，服务入口检测需要访问所选站点。Linux 组件另需 Python 3 和 systemd。vendor/webview2 中的 SDK 组件来自 Microsoft.Web.WebView2 1.0.2903.40，附原始 LICENSE 与 NOTICE。图标已预生成，修改 assets/mark.svg 后可在装有 Python、Playwright 和 Edge 时运行 scripts/icon.py。
 
 ## 验证与打包
 
@@ -68,10 +70,11 @@ python scripts/package.py
 - tests/profiles_ui.py 在离线浏览器中验证分流方案管理、独立撤销、批量试算与接入风险提示。原生测试用临时加密文件检查旧草稿迁移、冲突保护和满容量重载。
 - tests/journal_ui.py 覆盖历史预览、恢复、撤销、保留上限、清理与文件下载。tests/lab_checks.py 只使用模拟运行器核对内核参数、超时和清理限制，无需 Docker。
 - tests/settings_ui.py 核对六组尺寸的设置页操作。tests/release.ps1 在打包后调用本次编译的校验函数检查实际 ZIP，并比对程序集版本和嵌入的两份声明。测试不会加载候选压缩包里的程序。
-- tests/safety_ui.py 覆盖保护路径偏离、应用试算、关联转移与恢复、过期引用、演练报告下载和清理。原生测试在临时目录核对旧版本迁移与新文件保护，仅用替身测试连接统计。用户主动触发的连接核对只读取本机路由、接口、连接和邻居缓存。
+- tests/safety_ui.py 覆盖保护路径偏离、应用试算、关联转移与恢复、过期引用、演练报告下载和清理。原生测试在临时目录核对旧版本迁移与新文件保护，仅用替身测试连接统计。「GPT 连接路径」只读取本机路由、接口、连接和邻居缓存。
+- tests/gateway.py 用本地替身验证 SSH 会话、来源筛选、端口冲突、域名边界、接口错误和大小限制。tests/gateway_ui.py 验证六种尺寸、失效样本和地址遮罩。测试不会登录实际主机。
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
-- 打包按白名单取文件。dist/release/0.11.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.12.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 
@@ -87,4 +90,4 @@ python scripts/package.py
 
 ## 仍未接入
 
-Live 和控制台可以手动发起固定的 Linux 只读 SSH 查询，需要该客户端已信任的主机身份和可用的公钥登录。已独立通过 SSH 只读核对一台获授权的小主机。控制台自身的公钥登录尚未在该机联调。Mihomo 和 sing-box 的服务状态查询、控制台的进程规则草稿均未接入代理控制接口。没有安装本机代理内核，没有 TUN、系统代理改写或外部 AI 请求。分类建议和诊断使用本地规则。Harness 仅能手动导出只读 JSON。本项目暂未授予公开发行许可，第三方组件按随附文件处理。
+网关联查已通过一次性输入密码的方式在授权小主机进行只读验证。公钥模式只在本地替身和 OpenSSH 参数展开测试中验证。Mihomo 仅查询本机回环接口，sing-box 只读服务状态。两者均未接入配置下发或启停。控制台的分流草稿不会接管网络。没有安装本机代理内核，没有 TUN、系统代理改写或外部 AI 请求。分类建议和诊断使用本地规则。Harness 仅能手动导出只读 JSON。本项目暂未授予公开发行许可，第三方组件按随附文件处理。

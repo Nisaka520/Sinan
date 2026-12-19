@@ -87,8 +87,9 @@ function connectionPanel(){
   const attention=counts.slice(1).some(Boolean)||more>0
   body=`<div class="obsSummary">${tag(!total?'未发现目标':attention?'有其他路径或未核实项':'样本下一跳一致',!total?'muted':attention?'amber':'teal')}<small>${date(at)}　·　${total} 个目标${more?'，另有 '+more+' 个未核对':''}</small></div>
   <div class="obsCards">${['保护网关','其他 IPv4','IPv6','本地回环','未判断'].map((label,i)=>`<div><small>${label}</small><b>${counts[i]}</b></div>`).join('')}</div>
-  ${kv('IPv6 邻居缓存',tag(peerText[peer],peer==='different'?'amber':'muted'))}`
+  ${kv('IPv6 邻居缓存',tag(peerText[peer],peer==='different'?'amber':'muted'))}
+  ${ipv6Evidence(observation)}`
  }
  return `<section id="connectionSummary" class="panel content">${panelHead('GPT 连接路径',button('risk:observe',observing?'核对中…':demo?'查看示例':'检查现有连接','radar','',!ready||observing),subtitle)}
- ${body}<p>仅比对 ChatGPT、Codex 和 codex-app-server 现有 TCP 连接的目标地址，去重后最多核对 32 个。只读本机路由和邻居缓存，不发起探测。下一跳一致也不能证明代理规则命中。</p></section>`
+ ${body}<p>仅比对 ChatGPT、Codex 和 codex-app-server 现有 TCP 连接的目标地址，去重后最多核对 32 个。只读本机路由和邻居缓存，不发起探测。下一跳一致也不能证明代理规则命中。</p>${button('page4','到小主机核对分流','right','textBtn')}</section>`
 }

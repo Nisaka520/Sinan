@@ -27,6 +27,8 @@ Invoke-CheckedCommand 'python.exe' @('tests/journal_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/lab_checks.py')
 Invoke-CheckedCommand 'python.exe' @('tests/settings_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/safety_ui.py')
+Invoke-CheckedCommand 'python.exe' @('tests/gateway.py')
+Invoke-CheckedCommand 'python.exe' @('tests/gateway_ui.py')
 if ($ReadOnly) {Invoke-CheckedCommand 'python.exe' @('tests/console_host.py','--read-only')}
 if ($ReadOnly) {Invoke-CheckedCommand '.\work\LiveChecks.exe' @('--read-only')}
 $guardArgs=@('tests/guard.py')

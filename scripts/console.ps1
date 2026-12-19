@@ -11,6 +11,7 @@ $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe
     '/resource:work\console.html,console.html','/resource:live\Inspect.ps1,Inspect.ps1','/resource:live\Status.sh,Status.sh',
     '.\console\PathReference.cs','.\console\ExerciseReport.cs',
     '/resource:console\ConnectionSummary.ps1,ConnectionSummary.ps1','.\console\ConnectionSummary.cs',
+    '/resource:console\ProbeGateway.py,ProbeGateway.py','/resource:console\GatewaySession.py,GatewaySession.py','.\console\Gateway.cs',
     '/resource:vendor\webview2\LICENSE.txt,component-license.txt','/resource:vendor\webview2\NOTICE.txt,component-notice.txt','.\console\Preferences.cs',
     '/reference:System.Web.Extensions.dll','/reference:System.Security.dll','/reference:System.Core.dll',
     '/reference:vendor\webview2\Microsoft.Web.WebView2.Core.dll','/reference:vendor\webview2\Microsoft.Web.WebView2.WinForms.dll',

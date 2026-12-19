@@ -50,7 +50,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.11.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.12.0</span>`
 }
 function heading(){
  const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -207,15 +207,6 @@ function showNode(index){
  plans.map((p,i)=>kv(names[i],!p?'未配置':[p.gateway===a.address?'网关':'',p.dns.includes(a.address)?'DNS 第 '+(p.dns.indexOf(a.address)+1)+' 位':''].filter(Boolean).join(' · ')||'未使用')).join('')+
  '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>',button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
 }
-function linux(){
- let states=service?.states||[]
- return `<section class="panel content">${panelHead('Linux 小主机',button('ssh',demo?'查看示例状态':'连接与查询…','linux','primary',!state||loading),tag('SSH 只读','teal'))}
- ${kv('分流网关',ip(plans[1]?.gateway))}${kv('最近查询',service?date(service.time):'尚未查询')}
- ${kv('内核版本',esc(service?.kernel||'—'))}${kv('运行时间',service?Math.floor(service.seconds/3600)+' 小时':'—')}</section>
- <section class="panel content">${panelHead('服务状态',tag('systemd'))}
- ${['mihomo','sing-box','AdGuardHome','hostapd'].map((x,i)=>kv(x,tag(esc(states[i]||'未查询'),states[i]==='运行中'?'teal':states[i]==='失败'?'red':''))).join('')}</section>
- <div class="hint">${icon('lock',16)}${demo?'使用内置样本，不发起 SSH 连接。':'在独立窗口核对地址，点击「查询一次」才会连接。无远程写入权限。'}</div>`
-}
 function safety(){
  return protectionPanel()+connectionPanel()+`<section class="panel content">${panelHead('服务入口检查',button('probe',noDirect()?'直连检测已停用':probing?'检测中':'检测入口','radar','primary',noDirect()||probing||!state||loading))}
  ${kv('本次检测目标',seg(['ChatGPT','OpenAI API'],'api',api?1:0))}${kv('HTTPS 地址',api?'api.openai.com':'chatgpt.com')}
@@ -353,7 +344,7 @@ function act(k){
  case 'drillClear':if(!exerciseState&&drillHistory.length)dialog('drillClear','清空演练报告','<p>清空本次会话中保留的演练报告。已导出的文件和运维日志不受影响。</p>',button('drillPurge','确认清空','','dangerText'));break
  case 'drillPurge':if(modalKind==='drillClear'){drillHistory.length=0;close();draw()};break
  case 'min':case 'max':case 'close':send(k);break
- case 'refresh':if(!loading&&!probing&&!observing){loading=true;observation=null;health=null;draw();send('refresh')}break
+ case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
  case 'hide':hide=!hide;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
@@ -363,7 +354,8 @@ function act(k){
  case 'dismiss':close();break
  case 'save':save();break
  case 'import':if(hide){toast('请先关闭地址遮罩再导入');break}send('import');break
- case 'ssh':send('linux');break
+ case 'gateway':if(gatewayReady()){gatewayBusy=true;gatewaySample=null;draw();send('gateway')}break
+ case 'ssh':if(!hide)send('linux');break
  case 'probe':
   if(noDirect())return toast('已记录保护路径，不执行直连检测。')
   if(!state||loading||probing)return
@@ -378,6 +370,12 @@ function act(k){
 function receive(m){
  switch(m.kind){
  case 'pathSaved':reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break
+ case 'gateway':
+  gatewayBusy=false
+  gatewaySample=m.revision===revision&&m.result&&reference[0]==='match'?{...m.result,at:Date.now()}:null
+  if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
+  if(page===4)draw()
+  break
  case 'connections':
   observing=false
   observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
@@ -389,7 +387,7 @@ function receive(m){
  case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
-  observation=null
+  observation=null;gatewaySample=null;gatewayBusy=false
   reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}
@@ -416,7 +414,7 @@ function receive(m){
   probing=false
   if(m.result&&m.revision===revision){health={text:m.result,time:Date.now(),ok:m.ok};note('服务入口检测 · '+m.result,m.ok?'通过':'警告');toast(m.result)}
   draw();break
- case 'linux':service=m.value;if(service){service.time=service.time||Date.now();note('已读取小主机状态','通过')}draw();break
+ case 'linux':service=m.value;if(service){service.time=service.time||Date.now();note('已读取小主机状态','通过')}draw();if(service&&page===4)$('main').scrollTop=$('main').scrollHeight;break
  case 'tray':tray=m.enabled;draw();break
  case 'error':probing=false;loading=false
   if(modalKind)$('feedback').textContent=m.text

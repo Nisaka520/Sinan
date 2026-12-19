@@ -264,11 +264,37 @@ internal sealed partial class ConsoleHost {
         await Expect("reference[0]==='match' && reference[1]==='match' && reference[2]==='gateway' && noDirect() && !$('modal').open");
         await core.ExecuteScriptAsync("act('page5');act('risk:observe')");
         await Expect("!observing && observation && observation.counts.join(',')==='3,1,1,0,0' && $('connectionSummary').innerText.includes('不同')");
-        Reject(()=>ParseSummary("9|10|20|0|0|0|same"));
-        Reject(()=>ParseSummary("0|0|1|0|0|0|untrusted"));
-        Reject(()=>ParseSummary("10|1|0|0|0|5|same"));
-        Reject(()=>ParseSummary("10|1|0|0|0|0|same|other"));
-        Reject(()=>ParseSummary("10|1|0|0|0|-1|unknown"));
+        await Expect("observation.ipv6[4]===2 && !!$('ipv6Evidence')");
+        Reject(()=>ParseSummary("9|10|20|0|0|0|same|1|0|0|0|20"));
+        Reject(()=>ParseSummary("0|0|1|0|0|0|untrusted|1|0|0|0|1"));
+        Reject(()=>ParseSummary("10|1|0|0|0|5|same|1|0|0|0|0"));
+        Reject(()=>ParseSummary("10|1|0|0|0|0|same|1|0|0|0|0|other"));
+        Reject(()=>ParseSummary("10|1|0|0|0|-1|unknown|-|-|-|-|-"));
+        Reject(()=>ParseSummary("10|1|0|0|0|0|same|1|2|0|1|0"));
+        Reject(()=>ParseSummary("10|1|2|0|0|0|same|1|0|0|1|0"));
+        RequireTest(ParseSummary("0|0|0|0|0|0|unknown|-|-|-|-|-")!=null,"missing IPv6");
+        await core.ExecuteScriptAsync("if(hide)act('hide');act('page4');act('gateway')");
+        await Expect("!gatewayBusy && gatewaySample && gatewaySample.size===3 && gatewaySample.counts[0]===2 && $('gatewayAudit').innerText.includes('未匹配')");
+        await core.ExecuteScriptAsync("act('page5')");
+        int count;
+        var script=GatewayScript("123:443,22:80",out count);
+        RequireTest(count==2&&script.Contains("PAIRS = '123:443,22:80'")&&!script.Contains("__RD_PAIRS__")&&
+            !script.Contains("\r")&&script.Length<16384,"fixed gateway template");
+        foreach(var pair in new[]{"0:443","12:0","1:2:3","2:80,2:80","65536:80","2:4,","1:2\n","3:2'","03:1","1:2|3:4",
+            String.Join(",",Enumerable.Range(1,65).Select(x=>x+":443"))})Reject(()=>GatewayScript(pair,out count));
+        const string baseRow="kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=";
+        foreach(var invalid in new[]{"ok|3|0|0|0|1|1|2|2|1|0","ok|1|0|0|0|2|1|2|1|1|0","ok|1|0|0|0|2|2|1|1|1|0",
+            "partial|1|0|0|0|2|0|1|1|0|0","ok|2|0|0|0|1|1|2|2|1|0\nsecret=yes","untrusted","auth|0","empty",
+            "ok|2|0|0|0|1|1|2|2|0|1","ok|2|0|0|0|1|1|2|2|0|0","ok|2|0|0|0|1|1|2|2|2|0"})
+            Reject(()=>GatewayResult(baseRow+invalid,3,0));
+        Reject(()=>GatewayResult(baseRow.Replace("|32|","|101|")+"auth",1,0));
+        foreach(var status in new[]{"auth","missing","unavailable","invalid","empty","partial|0|0|0|2|1|2|0|2|0|0"})
+            RequireTest(GatewayResult(baseRow+status,status=="empty"?0:3,1)!=null,"gateway status "+status);
+        using(var window=new GatewayWindow(Fake.Fixture(),"")){
+            var boxes=window.Controls.OfType<TextBox>().ToDictionary(x=>x.AccessibleName);
+            RequireTest(boxes.Count==3&&boxes["仅本次登录密码"].UseSystemPasswordChar&&boxes["仅本次登录密码"].Text==""&&
+                boxes["普通账户"].Text==""&&boxes["SSH 端口"].Text=="22","blank native login, locked destination");
+        }
         RequireTest(!Encoding.UTF8.GetString(File.ReadAllBytes(ReferenceFile)).Contains("192.0.2."),"protected path encryption");
         var alt=Fake.Fixture();
         alt.dns=new[]{"192.0.2.50"};

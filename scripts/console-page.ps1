@@ -8,8 +8,8 @@ $mark=(Read-DeckText 'assets/mark.svg').Replace(' xmlns="http://www.w3.org/2000/
 $ui=(Read-DeckText 'console/index.html').Replace('<!-- LOGO -->',$mark).Replace('/* STYLES */',(Read-DeckText 'console/styles.css')).Replace('/* ICONS */',(Read-DeckText 'console/icons.js')).Replace('/* APP */',(Read-DeckText 'console/app.js'))
 $ui=$ui.Replace('/* DRILL */',(Read-DeckText 'console/drill.js'))
 $ui=$ui.Replace('/* ASSETS */',(Read-DeckText 'console/assets.js')).Replace('</style>',[Environment]::NewLine+(Read-DeckText 'console/assets.css')+'</style>')
-$ops=@('console/ops.js','console/rules.js','console/profiles.js','console/journal.js','console/preferences.js','console/links.js','console/risk.js') | ForEach-Object {Read-DeckText $_}
-$styles=@('console/ops.css','console/profiles.css','console/journal.css','console/preferences.css','console/review.css') | ForEach-Object {Read-DeckText $_}
+$ops=@('console/ops.js','console/rules.js','console/profiles.js','console/journal.js','console/preferences.js','console/links.js','console/risk.js','console/gateway.js') | ForEach-Object {Read-DeckText $_}
+$styles=@('console/ops.css','console/profiles.css','console/journal.css','console/preferences.css','console/review.css','console/gateway.css') | ForEach-Object {Read-DeckText $_}
 $ui=$ui.Replace('/* OPS */',($ops -join [Environment]::NewLine)).Replace('</style>',[Environment]::NewLine+($styles -join [Environment]::NewLine)+'</style>')
 $encoding=New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $PWD 'work/console.html'),$ui.Replace('/* FIXTURE */',''),$encoding)

@@ -238,6 +238,7 @@ internal sealed partial class ConsoleHost:Form {
         }
         if(!ready)return;
         if(command=="observe"){await Observe();return;}
+        if(command=="gateway"){OpenGateway();return;}
         if(command.StartsWith("pin|",StringComparison.Ordinal)){await PinCurrent(command.Substring(4));return;}
         if(command.StartsWith("exercise|",StringComparison.Ordinal)){
 #if !DECKTEST

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Import-Module NetTCPIP,NetAdapter,DnsClient -ErrorAction Stop
 $fields=[Console]::In.ReadLine().Split('|')
-if ($fields.Length -ne 4) {throw 'invalid expectation'}
+if ($fields.Length -ne 6 -or $fields[5] -notin 'summary','pairs') {throw 'invalid expectation'}
 $idx=[int]$fields[0]
 $expected=[guid]$fields[1]
 $gateway=[ipaddress]$fields[2]
@@ -12,18 +12,35 @@ function Assert-ReferencePath {
     $default=@($routes | Where-Object DestinationPrefix -eq '0.0.0.0/0')
     $split=@($routes | Where-Object {$_.DestinationPrefix -in '0.0.0.0/1','128.0.0.0/1'})
     $adapter=Get-NetAdapter -InterfaceIndex $idx
+    $sources=@(Get-NetIPAddress -InterfaceIndex $idx -AddressFamily IPv4 | Where-Object AddressState -eq Preferred)
     $servers=(Get-DnsClientServerAddress -AddressFamily IPv4 -InterfaceIndex $idx).ServerAddresses -join ','
     if ($split.Count -or $default.Count -ne 1 -or $default[0].InterfaceIndex -ne $idx -or
         $default[0].NextHop -ne $gateway.ToString() -or [guid]$adapter.InterfaceGuid -ne $expected -or
-        $servers -ne $fields[3]) {throw 'reference changed'}
+        $servers -ne $fields[3] -or $sources.Count -ne 1 -or $sources[0].IPAddress -ne $fields[4]) {throw 'reference changed'}
 }
 Assert-ReferencePath
 $apps=@(Get-Process -Name 'ChatGPT','Codex','codex-app-server' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
-$destinations=@()
+$open=@()
 if ($apps.Count) {
-    $destinations=@(Get-NetTCPConnection | Where-Object {$_.State -eq 'Established' -and $_.OwningProcess -in $apps} |
-        Select-Object -ExpandProperty RemoteAddress -Unique)
+    $open=@(Get-NetTCPConnection | Where-Object State -eq Established)
 }
+$selected=@($open | Where-Object {$_.OwningProcess -in $apps})
+if ($fields[5] -eq 'pairs') {
+    # Skip ambiguous local signatures even when another process owns the duplicate.
+    $seen=@{}
+    $pairs=@()
+    foreach ($row in $open) {
+        if ($row.LocalAddress -ne $fields[4]) {continue}
+        $key=[string]$row.LocalPort+':'+$row.RemotePort
+        $seen[$key]++
+        if ($row.OwningProcess -in $apps) {$pairs+=$key}
+    }
+    $unique=@($pairs | Where-Object {$seen[$_] -eq 1} | Select-Object -First 64)
+    Assert-ReferencePath
+    [Console]::Out.WriteLine([string]($selected.Count-$unique.Count)+'|'+($unique -join ','))
+    return
+}
+$destinations=@($selected | Select-Object -ExpandProperty RemoteAddress -Unique)
 $via=0
 $other=0
 $v6=0
@@ -41,8 +58,20 @@ foreach ($target in ($destinations | Select-Object -First 32)) {
     }catch{$unknown++}
 }
 $peer='unknown'
+$v6info='-|-|-|-|-'
 try {
-    $routes6=@(Get-NetRoute -AddressFamily IPv6 -PolicyStore ActiveStore | Where-Object DestinationPrefix -eq '::/0')
+    $all6=@(Get-NetRoute -AddressFamily IPv6 -PolicyStore ActiveStore)
+    $routes6=@($all6 | Where-Object DestinationPrefix -eq '::/0')
+    $others=@($routes6 | Where-Object InterfaceIndex -ne $idx)
+    $halves=@($all6 | Where-Object {$_.DestinationPrefix -in '::/1','8000::/1'})
+    $global6=@(Get-NetIPAddress -AddressFamily IPv6 | Where-Object {
+        $_.IPAddress -match '^[23][0-9a-f]{3}:' -and $_.AddressState -eq 'Preferred' -and !$_.SkipAsSource
+    })
+    $active6=@($selected | Where-Object {
+        $addr=[ipaddress]$_.RemoteAddress
+        $addr.AddressFamily -eq 'InterNetworkV6' -and !$addr.IsIPv4MappedToIPv6 -and ![ipaddress]::IsLoopback($addr)
+    })
+    $v6info=@($routes6.Count,$others.Count,$halves.Count,$global6.Count,$active6.Count) -join '|'
     if (!$routes6.Count) {$peer='none'}
     elseif ($routes6.Count -eq 1 -and $routes6[0].InterfaceIndex -eq $idx) {
         $addresses=@($gateway.ToString(),$routes6[0].NextHop)
@@ -57,4 +86,4 @@ try {
 }catch{$peer='unknown'}
 Assert-ReferencePath
 $remaining=[Math]::Max(0,$destinations.Count-32)
-[Console]::Out.WriteLine((@($via,$other,$v6,$loop,$unknown,$remaining,$peer) -join '|'))
+[Console]::Out.WriteLine((@($via,$other,$v6,$loop,$unknown,$remaining,$peer,$v6info) -join '|'))
