@@ -2,7 +2,7 @@
 
 在一个窗口查看家庭网络拓扑、追踪应用的连接路径、核对代理分流。你也可以用示例设备演练线路故障，看看切换前需要检查什么。
 
-**[下载 Windows x64 控制台](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/Sinan-Console-0.34.4-x64.zip)** · [离线体验 HTML](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/Sinan-0.34.4.html) · [校验清单](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/SHA256SUMS.txt) · [全部版本](https://github.com/Nisaka520/Sinan/releases)
+**[下载 Windows x64 控制台](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/Sinan-Console-0.34.4-x64.zip)** · [离线体验 HTML](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/Sinan-0.34.4.html) · [校验清单](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/SHA256SUMS.txt) · [数字签名与验签](https://github.com/Nisaka520/Sinan/blob/main/docs/verification.md) · [全部版本](https://github.com/Nisaka520/Sinan/releases)
 
 ![司南网络总览，使用离线演练数据展示当前出口、拓扑、实时流量和最近事件](docs/console.png)
 
@@ -10,13 +10,13 @@
 
 - **查看自己的网络**　将控制台 ZIP 完整解压，普通权限运行 `RouteDeck.Console.exe`。需要 .NET Framework 4.8 和 Microsoft Edge WebView2 Runtime。控制台读取真实网卡，无法改写系统网关和 DNS。
 - **先看界面**　下载并打开 `Sinan-0.34.4.html`。浏览器仅使用内置样本，刷新后重置。
-- **核对下载**　在 PowerShell 运行 `Get-FileHash .\Sinan-Console-0.34.4-x64.zip`，将 SHA-256 与校验清单对照。本版未签名，校验值可帮助发现文件损坏。
+- **核对下载**　在 PowerShell 运行 `Get-FileHash .\Sinan-Console-0.34.4-x64.zip`，将 SHA-256 与校验清单对照。全部 33 个版本的发布附件已通过 GitHub Actions 补签，可按上方验签指南核对。Windows 程序尚无项目的 Authenticode 内嵌签名。
 
 独立救援、Linux 保护工具和早期 Live 版本能更改系统配置。体验界面只需下载上面的 HTML。详见[控制台说明](console/使用说明.md)和[验收记录](验收记录.md)。
 
 ## English
 
-Sinan is a personal network dashboard for Windows. Explore device topology, check how applications reach the network, and rehearse outages using sample data. Extract the x64 console ZIP and run `RouteDeck.Console.exe` with .NET Framework 4.8 and the Edge WebView2 Runtime. The console reads network settings without changing the gateway or DNS. The standalone HTML demo runs offline. The interface is in Chinese. The separate recovery tools and early Live builds can modify system settings.
+Sinan is a personal network dashboard for Windows. Explore device topology, check how applications reach the network, and rehearse outages using sample data. Extract the x64 console ZIP and run `RouteDeck.Console.exe` with .NET Framework 4.8 and the Edge WebView2 Runtime. The console reads network settings without changing the gateway or DNS. The standalone HTML demo runs offline. The interface is in Chinese. [Verify release signatures](https://github.com/Nisaka520/Sinan/blob/main/docs/verification.md) with GitHub CLI. Windows Authenticode signing is pending. The separate recovery tools and early Live builds can modify system settings.
 
 ## 版本与许可
 
