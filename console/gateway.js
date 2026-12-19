@@ -64,7 +64,7 @@ function linux(){
  const g=gatewaySample
  return `<section class="panel content gwAudit" id="gatewayAudit">
  ${panelHead('Mihomo 分流核对',button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'查询中…':demo?'查看联查示例':'网关联查…','radar','primary',!gatewayReady()),tag(...gatewayStatus(g)))}
- <div class="gwSource">${icon('linux',16)}<span>保护网关　<b class="number">${reference[0]==='match'?ip(state?.active[0]?.gateway):'—'}</b></span>${tag(pinText[reference[0]],reference[0]==='match'?'teal':'amber')}<span class="flex"></span>${demo?'内置示例':'SSH 只读'}</div>
+ <div class="gwSource">${icon('linux',16)}<span>保护网关　<b class="number">${reference[0]==='match'?ip(state?.active[0]?.gateway):'—'}</b></span>${tag(pinText[reference[0]],reference[0]==='match'?'teal':'amber')}<span class="flex"></span>${demo?'内置示例':'SSH 只读'}${button('page12','代理线路','paths','textBtn')}</div>
  ${gatewayEvidence(g)}</section>
  <div class="gwGrid">${gatewayMetrics(g)}${gatewayServices(g,'网关服务')}</div>
  <div class="hint">${icon('info',16)}端口对匹配只反映本次采样。未匹配不等于直连，应用连接还可能包含非模型流量。域名与规则计数可以重叠。</div>

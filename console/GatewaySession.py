@@ -13,8 +13,8 @@ except ImportError:
 
 def run():
     profile = json.loads(sys.stdin.buffer.readline(8192))
-    script = sys.stdin.buffer.read(16385)
-    if len(script) > 16384:
+    script = sys.stdin.buffer.read(32769)
+    if len(script) > 32768:
         return 54
     address, port = profile['address'], profile['port']
     lookup = address if port == 22 else '[%s]:%d' % (address, port)

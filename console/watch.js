@@ -42,19 +42,26 @@ function watchMessage(m){
   if(local&&finding)observation=sample?{...sample,at:when}:{error:true}
   if(!local&&sample){
    gatewaySample={...sample,at:when}
+   proxyUpdate(gatewaySample)
    recordHealth(sample,when)
   }
  }else{
   channel.active=false;channel.at=stage==='failed'?when:0
   channel.finding=finding;channel.sample=null
   if(stage==='failed'){
-   gatewaySample=null
+   if(!local){gatewaySample=null;proxyUpdate(null)}
    watchLog(source,finding,when)
   }else if(stage==='stopped'){
    watchLog(source,{level:'idle',title:'已停止监测'},when)
   }
  }
- const changed=page===11||page===3||(page===4&&!local)||(page===5&&local)
+ const localChange=local&&prior?.code!==channel.finding?.code
+ if(localChange&&['read','drift'].includes(channel.finding?.code)){
+  gatewaySample=null;proxyUpdate(null)
+ }else if(localChange&&modalKind==='lineReview'){
+  close();toast('本机路径监测结果已变化，请重新预检。')
+ }
+ const changed=page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true

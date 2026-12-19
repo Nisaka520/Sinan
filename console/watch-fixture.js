@@ -14,7 +14,7 @@ window.sampleWatch=(()=>{
   }
   const gateway=(stage,when,direct=false)=>{
    const v=++count
-   const sample={kernel:'6.6.32-amd64',seconds:1146300+v*120,states:['运行中','未找到服务','运行中','未运行'],
+   const sample={...window.sampleProxy(direct?'direct':'ok'),kernel:'6.6.32-amd64',seconds:1146300+v*120,states:['运行中','未找到服务','运行中','未运行'],
     cpu:Math.round(26+Math.sin(v*.73)*10+Math.cos(v*3.5)*6+(v%7?0:27)),stats:[1,0,32,4,Math.round(38+Math.sin(v*.41)*4),41+v%3],
     size:12,skipped:0,status:'ok',counts:direct?[10,2,0,0,0,9,8,12,7,2]:[12,0,0,0,0,9,11,12,9,0]}
    send('gateway',stage,direct?{code:'domain',level:'bad',title:'OpenAI 相关域名出现直连'}:{code:'proxy',level:'ok',title:'本次样本均匹配代理'},sample,when)

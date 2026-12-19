@@ -1,0 +1,238 @@
+'use strict'
+// All group and node identifiers belong to one read. Never join aliases across snapshots.
+const proxyView={current:null,tab:0,group:'',filter:0,sort:false,app:0,history:[],timer:0,previous:false,draft:null}
+const proxyApps=['ChatGPT','Codex','codex-app-server']
+const proxyTypes={selector:'手动选择',urltest:'自动测速组',fallback:'故障转移',loadbalance:'负载均衡',relay:'链式代理',
+ hysteria2:'Hysteria2',hysteria:'Hysteria',vmess:'VMess',vless:'VLESS',trojan:'Trojan',tuic:'TUIC',wireguard:'WireGuard',
+ shadowsocks:'Shadowsocks',shadowsocksr:'ShadowsocksR',socks5:'SOCKS5',ssh:'SSH',snell:'Snell',http:'HTTP',anytls:'AnyTLS',
+ direct:'直连',reject:'拒绝',rejectdrop:'静默拒绝',other:'其他类型'}
+const proxyType=t=>esc(proxyTypes[t]||t)
+const proxyStale=()=>lineReviewContext(proxyView.current).stale
+function proxyAlias(id){
+ if(!/^[ng][1-9]\d*$/.test(id||''))return '未知'
+ return (id[0]==='g'?'策略组 ':'节点 ')+id.slice(1).padStart(2,'0')
+}
+function proxyUpdate(sample,reset=false){
+ clearTimeout(proxyView.timer)
+ if(modalKind==='lineReview'){close();toast('联查数据已更新，请重新选择候选。')}
+ if(reset)Object.assign(proxyView,{history:[],tab:0,app:0,previous:false,draft:null})
+ const v=proxyView
+ v.current=sample||null
+ v.group=sample?.proxy?.groups[0]?.id||''
+ v.filter=0;v.sort=false
+ if(!sample)return
+ v.previous=true
+ v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps||null})
+ v.history.length=Math.min(60,v.history.length)
+ if((!sample.proxy&&!sample.apps)||proxyStale())return
+ // Re-evaluate freshness as each existing reading crosses the limit. Never poll the controller.
+ const expires=sample.at+lineAgeLimit*1000+1
+ const deadlines=[expires,...(sample.proxy?.nodes||[]).filter(n=>n.delay&&n.age!=null).map(n=>expires-n.age*1000)]
+ function schedule(){
+  const now=Date.now()
+  const next=Math.min(...deadlines.filter(t=>t>now))
+  if(!Number.isFinite(next))return
+  v.timer=setTimeout(()=>{
+   if(v.current!==sample)return
+   if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired())){close();toast('快照或候选延迟已过期，请重新核对。')}
+   if(page===12){
+    if(modalKind)watch.dirty=true
+    else if(!document.hidden)proxyRedraw()
+    else watch.dirty=true
+   }
+   schedule()
+  },Math.max(1,next-now))
+ }
+ schedule()
+}
+function proxyRedraw(){
+ const selector='.proxyGroups,.proxyMemberList,.proxyNodeList,.proxyRecordList'
+ const offsets=[...document.querySelectorAll(selector)].map(el=>el.scrollTop)
+ const active=document.activeElement?.dataset.act
+ draw()
+ document.querySelectorAll(selector).forEach((el,i)=>el.scrollTop=offsets[i]||0)
+ if(active)document.querySelector('[data-act="'+active+'"]')?.focus({preventScroll:true})
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&page===12&&!modalKind&&proxyView.current){
+  watch.dirty=false;proxyRedraw()
+ }
+})
+function proxyMeasurementAge(node){
+ return node?.age==null?null:node.age+Math.max(0,lineReviewContext(proxyView.current).age)
+}
+function proxyActions(){
+ return button('page11','健康中心','pulse')+button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'读取中…':demo?'读取示例':'读取线路…','reload','primary',!gatewayReady())
+}
+function proxyEmpty(){
+ const failed={auth:'Mihomo 接口需要认证',missing:'小主机缺少 Python 3',partial:'代理表不可读',invalid:'代理响应不完整',unavailable:'本机代理接口不可达'}
+ const g=proxyView.current
+ const [title,desc,link]=gatewayBusy?['正在读取保护网关','等待本次只读联查完成。']:
+  hide?['地址遮罩已开启','请先显示地址，再去原生窗口核实目标。']:
+  reference[0]!=='match'?['请先核对保护路径','网卡、IPv4 网关和 DNS 顺序必须与保护基准一致。','page5']:
+  g?[failed[g.status]||'没有取得策略组与节点快照','请核对小主机服务状态。无需为此开放局域网控制端口。','page4']:
+  proxyView.previous?['联查未完成','上次的策略组与候选已失效。已采样的应用计数可在分流记录中查看。','page4']:
+  ['等待首份线路快照',demo?'点击「读取示例」查看模拟策略组、节点延迟和按应用分类的记录。':'点击「读取线路」，在原生窗口确认保护网关后查询一次。也可以从健康中心授权定时联查。']
+ return `<section class="panel proxyBlank">${icon('paths',30)}<h2>${title}</h2><p>${desc}</p>
+ ${link?button(link,link==='page5'?'断网保护':'小主机状态','right','textBtn'):''}</section>`
+}
+function proxyDistribution(data){
+ const values=data.nodes.filter(n=>lineProxyTypes.has(n.type)&&n.delay&&n.age!=null&&proxyMeasurementAge(n)<=lineAgeLimit&&!proxyStale()).map(n=>n.delay).sort((a,b)=>a-b)
+ const count=values.length
+ const median=count?(values[Math.floor((count-1)/2)]+values[Math.floor(count/2)])/2:null
+ const ms=n=>n==null?'—':n+' ms'
+ return [['近 5 分钟',count+' 项'],['最低',ms(values[0])],['中位数',ms(median)],['最高',ms(values[count-1])]]
+}
+function proxySummary(data){
+ const g=proxyView.current
+ const clipped=data.groups.length<data.totalGroups||data.nodes.length<data.totalNodes
+ const distribution=proxyView.tab===1
+ const cells=distribution?proxyDistribution(data):[['策略组',data.totalGroups],['节点与出口',data.totalNodes],['已选 TCP',g.size],['样本直连',g.counts?.[1]??'—']]
+ return `<section class="panel proxySummary${distribution?' proxyStats':''}">${cells.map(([label,n],i)=>`<div><small>${label}</small><b class="${!distribution&&i===3&&n>0?'red':''}">${n}</b></div>`).join('')}
+  <div class="proxyTime"><span>${tag(proxyStale()?'快照已过期':clipped?'部分展示':demo?'示例快照':'只读快照',proxyStale()||clipped?'amber':'teal')}</span>
+  <time>${date(g.at)}</time></div></section>`
+}
+function proxyAgeLabel(n){
+ if(n==null)return '时间未知'
+ if(n<60)return '1 分钟内'
+ if(n<3600)return Math.floor(n/60)+' 分钟前'
+ if(n<86400)return Math.floor(n/3600)+' 小时前'
+ return Math.floor(n/86400)+' 天前'
+}
+function proxyLatency(node){
+ if(!node?.delay)return '<span class="proxyNoDelay">无记录</span>'
+ const age=proxyMeasurementAge(node)
+ const tone=age==null||age>lineAgeLimit||proxyStale()?'muted':node.delay>300?'amber':'teal'
+ return `<div class="proxyDelay ${tone}"><b>${node.delay}<em> ms</em></b><span class="proxyTrack"><i style="width:${Math.max(2,Math.min(100,node.delay/5))}%"></i></span><small>${proxyAgeLabel(age)}</small></div>`
+}
+function proxyFlag(node){
+ if(['reject','rejectdrop','direct'].includes(node.type))return tag(proxyType(node.type),'red')
+ if(node.alive===true&&!node.delay)return tag('无历史','muted')
+ if(node.alive==null)return tag('未报告','muted')
+ return node.alive?tag('报告可用','teal'):tag('报告异常','amber')
+}
+function proxyChain(data,group){
+ const items=[group.id],seen=new Set(items)
+ let edge=group
+ while(edge?.id.startsWith('g')){
+  if(!edge.now){items.push('待核实');break}
+  if(seen.has(edge.now)){items.push('循环');break}
+  seen.add(edge.now);items.push(edge.now)
+  edge=data.groups.find(x=>x.id===edge.now)
+ }
+ return items.map((k,i)=>`${i?icon('right',13):''}<span>${k==='循环'||k==='待核实'?k:proxyAlias(k)}</span>`).join('')
+}
+function proxyMember(data,g,id){
+ const group=data.groups.find(x=>x.id===id),n=group||data.nodes.find(x=>x.id===id)
+ if(!n)return ''
+ const live=id===g.now
+ const decision=live?null:inspectLine(data,g.id,id,lineReviewContext(proxyView.current))
+ const status=group?button('proxy:group:'+id,'展开组','right','textBtn'):proxyFlag(n)
+ const text=live?tag('当前选择','teal'):button('lineReview:'+g.id+':'+id,'预检','shield','textBtn',false,'预检 '+proxyAlias(id))
+ return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${decision?.level||'current'}">
+  <span class="proxyIdentity">${icon(group?'branch':'port',17)}<span><b>${proxyAlias(id)}</b><small>${proxyType(n.type)}</small></span></span>
+  ${group?`<span class="proxyNoDelay">${n.total} 个候选</span>`:proxyLatency(n)}
+  <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[decision.level]):''}${text}</span>
+ </div>`
+}
+function proxyGroups(data){
+ const g=data.groups.find(x=>x.id===proxyView.group)
+ if(!g)return `<section class="panel blank">没有识别到策略组。${button('proxy:tab:1','查看节点','right','textBtn')}</section>`
+ return `<div class="proxySplit">
+  <section class="panel proxySidebar">${panelHead('策略组',tag(data.groups.length+' / '+data.totalGroups))}
+   <div class="proxyGroups">${data.groups.map(item=>`<button class="proxyGroup" data-act="proxy:group:${item.id}" aria-pressed="${item===g}">
+    <span><b>${proxyAlias(item.id)}</b><small>${proxyType(item.type)}</small></span><span>${item.total} ${icon('right',14)}</span></button>`).join('')}</div>
+  </section>
+  <section class="panel proxyMembers">
+   <div class="proxyFlow"><small>当前选择</small>${proxyChain(data,g)}</div>
+   <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
+   <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
+   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}只读预检</div>
+  </section>
+ </div>`
+}
+function proxyNodes(data){
+ const v=proxyView
+ let items=data.nodes.filter(n=>[true,n.delay!=null,n.alive===false,n.delay==null][v.filter])
+ if(v.sort)items.sort((a,b)=>(a.delay??Infinity)-(b.delay??Infinity))
+ return `<section class="panel proxyNodes">${panelHead('节点与出口',seg(['全部','有延迟','异常','无延迟'],'proxy:filter:',v.filter),'显示 '+items.length+' / '+data.totalNodes)}
+ <div class="proxyNode proxyColumns"><span>编号</span><span>类型</span>${button('proxy:sort',v.sort?'恢复原序':'延迟升序','chart','textBtn')}<span>上报状态</span></div>
+ <div class="proxyNodeList">${items.map(n=>`<div class="proxyNode" data-node="${n.id}"><span>${proxyAlias(n.id)}</span><span class="number">${proxyType(n.type)}</span>${proxyLatency(n)}<span>${proxyFlag(n)}</span></div>`).join('')||'<div class="blank">此条件下没有节点。</div>'}</div></section>`
+}
+function proxyRecords(){
+ const rows=proxyView.history
+ const select=proxyView.app
+ const visible=rows.flatMap(row=>(row.apps||[]).filter(a=>(!select||select===a.app+1)&&a.proxy+a.direct+a.reject+a.unknown+a.missing>0).map(a=>({at:row.at,...a})))
+ return `<section class="panel proxyRecords">${panelHead('应用分流记录',seg(['全部',...proxyApps],'proxy:app:',select),'最近 '+rows.length+' 次采样')}
+ <div class="proxyRecord proxyColumns">${['采样时间','应用','代理','直连','拒绝','待核实','未匹配','相关域名'].map(x=>`<span>${x}</span>`).join('')}</div>
+ <div class="proxyRecordList">${visible.map(a=>`<div class="proxyRecord" data-app="${a.app}">
+ <time>${date(a.at)}</time><b>${proxyApps[a.app]}</b><span>${a.proxy}</span><span class="${a.direct?'red':''}">${a.direct}</span>
+ <span class="${a.reject?'red':''}">${a.reject}</span><span>${a.unknown}</span><span>${a.missing}</span>
+ <span title="相关域名中代理 ${a.relatedProxy} 条，直连 ${a.relatedDirect} 条">${a.related}${a.relatedDirect?tag('直连 '+a.relatedDirect,'red'):''}</span></div>`).join('')||'<div class="blank">还没有此应用的连接记录。请在应用连接时读取线路。</div>'}</div>
+ <div class="proxyNote">${rows[0]?`最近一次选取 ${rows[0].size} 条，另有 ${rows[0].skipped} 条未纳入。${rows[0].apps?'':'该次没有应用明细。'}`:''}保留最近 60 次联查。各次可能包含同一连接，不能累加为独立请求数。</div></section>
+ <div class="hint">${icon('info',15)}相关域名包含 OpenAI 及 ChatGPT 相关站点，与出口分类有重叠。未匹配不代表直连。仅覆盖所选应用的 IPv4 TCP 样本。</div>`
+}
+function proxyDraftMatch(app,expected,sample){
+ if(!app||!sample)return ['无样本','muted']
+ if(lineReviewContext(sample).stale)return ['快照已过期','amber']
+ const known=app.proxy+app.direct+app.reject
+ if(!known&&!app.unknown&&!app.missing)return ['无样本','muted']
+ if(!known)return ['出口待核实','amber']
+ if(known>app[expected.toLowerCase()])return ['存在偏差','red']
+ if(app.unknown||app.missing||sample.skipped||sample.status!=='ok')return ['覆盖不完整','amber']
+ return ['样本相符','teal']
+}
+function proxyCompare(){
+ if(ruleUI.locked||!profiles.list.length)return '<section class="panel blank">本机草稿不可读取，无法核对。</section>'
+ const sample=proxyView.current
+ const devices=book.version<0?[]:book.devices.filter(d=>!d.archived&&d.host===state?.active[0]?.gateway)
+ const linked=devices.length===1?profiles.list.find(p=>p.members.includes(deviceToken(devices[0]))):null
+ const draft=profiles.list.includes(proxyView.draft)?proxyView.draft:linked||currentProfile()
+ const opts=profiles.list.map((p,i)=>[String(i),hide?'方案 '+(i+1):p.name])
+ const choice=`<select id="proxyDraft" aria-label="用于核对的草稿">${assetOptions(opts,String(profiles.list.indexOf(draft)))}</select>`
+ const fresh=sample&&!proxyStale()
+ const rows=proxyApps.map((app,i)=>{
+  const expected=routeLookup(draft.model,app+'.exe')
+  const a=sample?.apps?.find(row=>row.app===i)
+  const [label,tone]=proxyDraftMatch(a,expected.target,sample)
+  const details=a?['代理 '+a.proxy,`<span class="${a.direct?'red':''}">直连 ${a.direct}</span>`,`<span class="${a.reject?'red':''}">拒绝 ${a.reject}</span>`,'未定 '+(a.unknown+a.missing)].join('　'):'—'
+  return `<div class="proxyDiff" data-compare="${i}">
+   <b>${app}</b><span>${routesByName[expected.target]}<small>${expected.index<0?'默认路径':'规则 '+(expected.index+1)}</small></span>
+   <span>${details}</span><span>${tag(label,tone)}</span></div>`
+ }).join('')
+ const scope=draft===linked?'已关联当前网关':'仅供对照，未核实网关关联'
+ const changed=ruleWire(draft.base)!==ruleWire(draft.model)
+ return `<section class="panel proxyCompare">
+  ${panelHead('草稿与出口',choice,scope+(changed?' · 含未保存修改':''))}
+  <div class="proxyDiff proxyColumns"><span>应用</span><span>草稿试算</span><span>最新联查 · ${sample?date(sample.at):'尚无记录'}</span><span>核对结果</span></div>
+  ${rows}
+  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 点击选单切换对照草稿，不修改已选方案。</div>
+ </section><div class="hint">${icon('info',15)}<span>试算依据本地进程名规则。样本相符不能证明草稿已下发或实际命中。红色出口数字表示观察到直连或拒绝，即使符合草稿也请核对。</span></div>`
+}
+document.addEventListener('change',event=>{
+ if(page!==12||event.target.id!=='proxyDraft')return
+ proxyView.draft=profiles.list[Number(event.target.value)]||null
+ draw()
+ $('proxyDraft')?.focus({preventScroll:true})
+})
+function proxyPage(){
+ const data=proxyView.current?.proxy
+ const v=proxyView
+ const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'编号只对当前快照有效。延迟取自 Mihomo 历史，未发起测速。上报状态不能保证实际连通性。'
+ const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
+ return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对'],'proxy:tab:',v.tab)}
+  <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
+ ${data?proxySummary(data):''}
+ ${v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
+ ${hint}`
+}
+function proxyAction(key){
+ const v=proxyView,[what,arg]=key.split(':')
+ if(what==='group'&&v.current?.proxy?.groups.some(g=>g.id===arg))v.group=arg
+ else if(what==='tab'&&/^[0123]$/.test(arg))v.tab=+arg
+ else if(what==='filter'&&/^[0-3]$/.test(arg))v.filter=+arg
+ else if(what==='sort')v.sort=!v.sort
+ else if(what==='app'&&/^[0-3]$/.test(arg))v.app=+arg
+ else return
+ draw()
+}

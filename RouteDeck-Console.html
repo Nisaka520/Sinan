@@ -887,6 +887,121 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 .cloudPanel button{flex-shrink:0}
 .cloudStatus .kv b{overflow-wrap:anywhere;text-align:right}
 .cloudExplanation{margin:.85rem 0 .2rem;font-size:.86rem}
+
+.proxyToolbar,.proxyTime,.proxyFlow,.proxyGroup,.proxyGroup>span:last-child,.proxyIdentity,.proxyDelay,.proxyReview,.proxyKey,.proxyBlank{display:flex;align-items:center;gap:9px}
+.proxyBlank{flex-direction:column;justify-content:center;min-height:clamp(250px,46vh,510px);padding:30px;text-align:center}
+.proxyBlank>.icon{color:var(--accent-split);margin-bottom:10px}
+.proxyBlank p,.proxyKey,.proxyNoDelay,.proxyNote,.proxyColumns{color:var(--text-secondary);font-size:12px}
+.proxySummary{display:grid;grid-template-columns:repeat(4,1fr) auto;padding:16px 0}
+.proxySummary>div{padding:0 var(--pad);display:flex;align-items:center;gap:12px}
+.proxySummary>div+div{border-left:1px solid var(--line)}
+.proxySummary b{font:600 22px/1.35 var(--font-mono)}
+.proxySummary b.red,.proxyRecord .red{color:var(--accent)}
+.proxyTime{font-size:12px;color:var(--text-secondary)}
+.proxySplit{display:grid;grid-template-columns:minmax(175px,23%) minmax(0,1fr);gap:var(--gap);align-items:start}
+.proxyGroup{border:0;border-radius:0;border-top:1px solid var(--line);width:100%;justify-content:space-between;text-align:left;padding:14px var(--pad)}
+.proxyGroup[aria-pressed=true]{background:#342b21;color:#f2b360;box-shadow:inset 3px 0 var(--accent-split)}
+.proxyGroup>span:last-child{color:var(--text-secondary);gap:4px;font:13px var(--font-mono)}
+.proxyGroup small,.proxyIdentity small{display:block;font-size:11px;margin-top:4px;color:var(--text-secondary)}
+.proxyGroup b,.proxyIdentity b{font-weight:550}
+.proxyGroups,.proxyNodeList,.proxyMemberList,.proxyRecordList{max-height:max(280px,55vh);overflow:auto;scrollbar-width:thin;scrollbar-color:#49515b transparent}
+.proxyFlow{min-height:52px;flex-wrap:wrap;padding:10px var(--pad)}
+.proxyFlow small{margin-right:8px}
+.proxyFlow span:last-child{color:#4cc9b6}
+.proxyFlow .icon,.proxyIdentity>.icon{color:var(--text-muted)}
+.proxyMember,.proxyNode,.proxyRecord{display:grid;align-items:center;gap:10px;padding:0 var(--pad);min-height:57px;border-top:1px solid var(--line)}
+.proxyMember{grid-template-columns:minmax(116px,1.1fr) minmax(136px,1.9fr) minmax(80px,.8fr) 86px}
+.proxyNode{grid-template-columns:1fr 1.15fr 2.4fr .85fr;min-height:45px}
+.proxyRecord{grid-template-columns:1fr minmax(133px,1.65fr) repeat(5,minmax(43px,.75fr)) minmax(90px,1fr);min-height:44px}
+.proxyRecord b{font-size:12px;font-weight:500}
+.proxyRecord span:nth-child(n+3){text-align:center}
+.proxyRecordList .proxyRecord:has(.red){background:#2c2528}
+.proxyDiff{display:grid;grid-template-columns:1.25fr .9fr 2.3fr .9fr;align-items:center;gap:10px;padding:0 var(--pad);border-top:1px solid var(--line);font-size:12px}
+.proxyDiff[data-compare]{min-height:71px}
+.proxyDiff b{font-weight:550}
+.proxyDiff small{display:block;font-size:11px;margin-top:3px}
+.proxyDiff>span:last-child{text-align:right}
+.proxyDiff .red{color:var(--accent)}
+.proxyCompare .panelHead small{display:block}
+#proxyDraft{min-width:125px;max-width:220px}
+.proxyStats b{font-size:17px}
+.proxyStats>div{white-space:nowrap}
+@media(max-width:1000px){
+ .proxyStats>div:not(.proxyTime){flex-direction:column;align-items:flex-start;gap:2px}
+ .proxyStats b{font-size:15px}
+}
+.proxyRecord .tag{margin-left:6px}
+.proxyNodeList>div:hover,.proxyRecordList>div:hover,.proxyMemberList>div:hover{background:var(--bg-panel-hover)}
+.proxyMember.isCurrent{background:#202c2c}
+.proxyMember.isCurrent .proxyIdentity>.icon{color:#42beab}
+.proxyReview{justify-content:flex-end;gap:3px}
+.proxyReview .textBtn{color:var(--text-primary)}
+.proxyMember>span:last-child{text-align:right}
+.proxyDelay{gap:12px;max-width:360px}
+.proxyDelay b{font:500 14px var(--font-mono);min-width:58px;white-space:nowrap}
+.proxyDelay em{font:11px var(--font-mono);color:var(--text-muted)}
+.proxyDelay small{font-size:11px;min-width:61px;white-space:nowrap}
+.proxyTrack{height:4px;background:#15171a;flex:1;max-width:165px;border-radius:3px;overflow:hidden}
+.proxyTrack i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.proxyColumns{min-height:34px;background:var(--section);font-size:11px;letter-spacing:.03em}
+.proxyColumns .textBtn{justify-self:start;margin-left:-8px;font-size:11px}
+.proxyKey,.proxyNote{padding:11px var(--pad);border-top:1px solid var(--line);font-size:11px;color:var(--text-secondary);line-height:1.8}
+.proxyKey .dot:not(:first-child){margin-left:6px}
+.p12 .hint{align-items:baseline}
+.p12 .hint .icon{align-self:flex-start;margin-top:3px}
+@media(max-width:1000px),(min-width:1121px) and (max-width:1180px){
+ .proxyMember{grid-template-columns:minmax(95px,1fr) minmax(118px,1.4fr) 76px 76px;gap:6px}
+ .proxyDelay{gap:6px}
+ .proxySummary>div{gap:8px}
+ .proxyGroup,.proxyMember,.proxyNode,.proxyRecord,.proxyFlow,.proxyKey,.proxyNote{padding-inline:12px}
+ .proxyMember .textBtn{padding-inline:3px}
+ .proxySplit{grid-template-columns:157px minmax(0,1fr)}
+ .proxyIdentity{gap:6px}
+ .proxyKey{gap:6px}
+ .proxyRecord{gap:4px}
+}
+@media(max-height:900px){
+ .nav{height:40px;margin-block:1px}
+ nav label,nav hr+label{padding-block:14px 6px}
+ nav hr{margin-block:9px 1px}
+ .railEnd{gap:5px}
+}
+@media(max-height:820px){
+ .nav{height:38px}
+ .proxySummary{padding-block:12px}
+ .p12{gap:13px}
+ .proxyMemberList .proxyMember{min-height:53px}
+}
+@media(max-height:780px){
+ .nav{height:36px}
+ nav label,nav hr+label{padding-block:9px 4px}
+ .proxyMemberList .proxyMember{min-height:50px}
+ .proxyGroup{padding-block:11px}
+}
+@media(max-height:730px){
+ .nav{height:34px}
+ .railEnd .safeCard{display:none}
+}
+@media(max-height:610px){
+ .nav{height:31px;min-height:30px}
+ nav label,nav hr+label{padding-block:3px 2px}
+ nav hr{margin-block:6px}
+}
+
+.lineReview{display:grid;gap:14px;min-width:0}
+.lineReviewHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.lineReviewHead strong{display:block;font-size:16px}
+.lineReviewCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lineReviewCard{display:grid;gap:4px;padding:12px 14px;min-width:0;background:var(--section);border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
+.lineReview h3{margin:0;font-size:13px}
+.lineReviewCard h3{font-size:16px}
+.lineReviewCard>span,.lineReview li{color:var(--text-secondary);font-size:12px;line-height:1.65}
+.lineReviewReading{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;margin-top:5px}
+.lineReviewReading b{font-family:var(--font-mono)}
+.lineReview ul{margin:5px 0 0;padding-left:19px}
+.lineReview section p,.lineReview p.lineReviewNote{margin:4px 0 0;overflow-wrap:anywhere}
+.lineReviewNote{padding-top:9px;border-top:1px solid var(--line)}
+@media(max-width:480px){.lineReviewCompare{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -903,7 +1018,27 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 <footer id="foot"></footer>
 <dialog id="modal" aria-labelledby="dtitle"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script>// The shipping executable contains neither these simulated timers nor the scenario controls.
+<script>// Local preview only. All identifiers are specific to one synthetic read.
+window.sampleProxy=mode=>{
+ const group=(id,type,now,...members)=>({id,type,now,members,total:members.length})
+ const node=(id,type,alive,delay=null,age=null)=>({id,type,alive,delay,age})
+ const proxy={
+  totalGroups:4,totalNodes:9,
+  groups:[group('g1','selector','n1','n1','n2','n3','g2','n4','n5'),
+   group('g2','urltest','n6','n6','n1','n7'),
+   group('g3','fallback','g2','g2','n3','n8'),
+   group('g4','selector','n9','n9','g3','n5')],
+  nodes:[node('n1','hysteria2',true,46,78),node('n2','trojan',true,98,34),node('n3','vless',true,216,541),
+   node('n4','wireguard',false),node('n5','direct',true),node('n6','shadowsocks',true,29,33),
+   node('n7','tuic',true,356,122),node('n8','reject',true),node('n9','vmess',null)]
+ }
+ const row=(app,proxy,related,direct=0,unknown=0,missing=0)=>({app,proxy,direct,reject:0,unknown,missing,related,relatedProxy:related-direct,relatedDirect:direct})
+ const apps=mode==='once'?[row(0,5,5),row(1,4,4,0,1),row(2,1,0,0,0,1)]:
+  [row(0,5,5),row(1,mode==='direct'?3:5,4,mode==='direct'?2:0),row(2,2,0)]
+ return {proxy,apps}
+}
+
+// The shipping executable contains neither these simulated timers nor the scenario controls.
 window.sampleWatch=(()=>{
  const jobs={local:0,gateway:0},periods={local:0,gateway:0}
  let enabled=false,count=0
@@ -919,7 +1054,7 @@ window.sampleWatch=(()=>{
   }
   const gateway=(stage,when,direct=false)=>{
    const v=++count
-   const sample={kernel:'6.6.32-amd64',seconds:1146300+v*120,states:['运行中','未找到服务','运行中','未运行'],
+   const sample={...window.sampleProxy(direct?'direct':'ok'),kernel:'6.6.32-amd64',seconds:1146300+v*120,states:['运行中','未找到服务','运行中','未运行'],
     cpu:Math.round(26+Math.sin(v*.73)*10+Math.cos(v*3.5)*6+(v%7?0:27)),stats:[1,0,32,4,Math.round(38+Math.sin(v*.41)*4),41+v%3],
     size:12,skipped:0,status:'ok',counts:direct?[10,2,0,0,0,9,8,12,7,2]:[12,0,0,0,0,9,11,12,9,0]}
    send('gateway',stage,direct?{code:'domain',level:'bad',title:'OpenAI 相关域名出现直连'}:{code:'proxy',level:'ok',title:'本次样本均匹配代理'},sample,when)
@@ -1121,7 +1256,7 @@ window.sampleDeck=(()=>{
    meter();setInterval(()=>{measure();meter()},1000)
   }else if(op==='observe')emit({kind:'connections',revision,summary:{counts:[6,0,1,0,0],more:0,peer:'different',ipv6:[1,0,0,2,1]}})
   else if(op==='refresh')setTimeout(()=>config(false),350)
-  else if(op==='gateway')emit({kind:'gateway',revision,result:{kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],cpu:32,stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
+  else if(op==='gateway')emit({kind:'gateway',revision,result:{...window.sampleProxy('once'),kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],cpu:32,stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
   else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
   else if(op==='probeChat'||op==='probeApi')setTimeout(()=>emit({kind:'health',revision,result:'模拟可达',ok:true}),420)
   else if(op==='evidence')emit({kind:'evidence',name:'以太网 2',gateway:'192.0.2.1',dns:['192.0.2.1']})
@@ -1138,6 +1273,7 @@ window.sampleDeck=(()=>{
 </script>
 <script>'use strict'
 const glyphs={
+  paths:'M3 6a3 3 0 1 0 6 0 3 3 0 0 0-6 0M9 6h9a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h9m0 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
   pulse:'M3 10a5.5 5.5 0 0 1 9-5 5.5 5.5 0 0 1 9 5m-17 5 8 7 8-7M2 12h6l2-4 4 8 2-4h6',
   bell:'M6 9a6 6 0 0 1 12 0c0 4 1 6 2 8H4c1-2 2-4 2-8m4 11q2 2 4 0M12 2v1',
   quiet:'M8 5q2-2 4-2a6 6 0 0 1 6 6v3M6 9c0 4-1 6-2 8h12m-6 3q2 2 4 0M3 3l18 18',
@@ -2395,7 +2531,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.14.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.15.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2443,7 +2579,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.14.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.15.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2457,7 +2593,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.14.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.15.0',order:0});break
  }
 }
 
@@ -2720,7 +2856,7 @@ function linux(){
  const g=gatewaySample
  return `<section class="panel content gwAudit" id="gatewayAudit">
  ${panelHead('Mihomo 分流核对',button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'查询中…':demo?'查看联查示例':'网关联查…','radar','primary',!gatewayReady()),tag(...gatewayStatus(g)))}
- <div class="gwSource">${icon('linux',16)}<span>保护网关　<b class="number">${reference[0]==='match'?ip(state?.active[0]?.gateway):'—'}</b></span>${tag(pinText[reference[0]],reference[0]==='match'?'teal':'amber')}<span class="flex"></span>${demo?'内置示例':'SSH 只读'}</div>
+ <div class="gwSource">${icon('linux',16)}<span>保护网关　<b class="number">${reference[0]==='match'?ip(state?.active[0]?.gateway):'—'}</b></span>${tag(pinText[reference[0]],reference[0]==='match'?'teal':'amber')}<span class="flex"></span>${demo?'内置示例':'SSH 只读'}${button('page12','代理线路','paths','textBtn')}</div>
  ${gatewayEvidence(g)}</section>
  <div class="gwGrid">${gatewayMetrics(g)}${gatewayServices(g,'网关服务')}</div>
  <div class="hint">${icon('info',16)}端口对匹配只反映本次采样。未匹配不等于直连，应用连接还可能包含非模型流量。域名与规则计数可以重叠。</div>
@@ -2786,19 +2922,26 @@ function watchMessage(m){
   if(local&&finding)observation=sample?{...sample,at:when}:{error:true}
   if(!local&&sample){
    gatewaySample={...sample,at:when}
+   proxyUpdate(gatewaySample)
    recordHealth(sample,when)
   }
  }else{
   channel.active=false;channel.at=stage==='failed'?when:0
   channel.finding=finding;channel.sample=null
   if(stage==='failed'){
-   gatewaySample=null
+   if(!local){gatewaySample=null;proxyUpdate(null)}
    watchLog(source,finding,when)
   }else if(stage==='stopped'){
    watchLog(source,{level:'idle',title:'已停止监测'},when)
   }
  }
- const changed=page===11||page===3||(page===4&&!local)||(page===5&&local)
+ const localChange=local&&prior?.code!==channel.finding?.code
+ if(localChange&&['read','drift'].includes(channel.finding?.code)){
+  gatewaySample=null;proxyUpdate(null)
+ }else if(localChange&&modalKind==='lineReview'){
+  close();toast('本机路径监测结果已变化，请重新预检。')
+ }
+ const changed=page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true
@@ -2969,14 +3112,442 @@ function cloudMessage(m){
   ${kv('根文件系统可用 / 总量',capacity(s.diskAvailableKiB,s.diskKiB))}
   </div><p class="cloudExplanation">${demo?'显示固定示例，不会连接网络。':'查询前后均匹配 IPv4 保护接口与下一跳。代理出口未经验证。'}</p>`)
 }
+
+'use strict'
+// All group and node identifiers belong to one read. Never join aliases across snapshots.
+const proxyView={current:null,tab:0,group:'',filter:0,sort:false,app:0,history:[],timer:0,previous:false,draft:null}
+const proxyApps=['ChatGPT','Codex','codex-app-server']
+const proxyTypes={selector:'手动选择',urltest:'自动测速组',fallback:'故障转移',loadbalance:'负载均衡',relay:'链式代理',
+ hysteria2:'Hysteria2',hysteria:'Hysteria',vmess:'VMess',vless:'VLESS',trojan:'Trojan',tuic:'TUIC',wireguard:'WireGuard',
+ shadowsocks:'Shadowsocks',shadowsocksr:'ShadowsocksR',socks5:'SOCKS5',ssh:'SSH',snell:'Snell',http:'HTTP',anytls:'AnyTLS',
+ direct:'直连',reject:'拒绝',rejectdrop:'静默拒绝',other:'其他类型'}
+const proxyType=t=>esc(proxyTypes[t]||t)
+const proxyStale=()=>lineReviewContext(proxyView.current).stale
+function proxyAlias(id){
+ if(!/^[ng][1-9]\d*$/.test(id||''))return '未知'
+ return (id[0]==='g'?'策略组 ':'节点 ')+id.slice(1).padStart(2,'0')
+}
+function proxyUpdate(sample,reset=false){
+ clearTimeout(proxyView.timer)
+ if(modalKind==='lineReview'){close();toast('联查数据已更新，请重新选择候选。')}
+ if(reset)Object.assign(proxyView,{history:[],tab:0,app:0,previous:false,draft:null})
+ const v=proxyView
+ v.current=sample||null
+ v.group=sample?.proxy?.groups[0]?.id||''
+ v.filter=0;v.sort=false
+ if(!sample)return
+ v.previous=true
+ v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps||null})
+ v.history.length=Math.min(60,v.history.length)
+ if((!sample.proxy&&!sample.apps)||proxyStale())return
+ // Re-evaluate freshness as each existing reading crosses the limit. Never poll the controller.
+ const expires=sample.at+lineAgeLimit*1000+1
+ const deadlines=[expires,...(sample.proxy?.nodes||[]).filter(n=>n.delay&&n.age!=null).map(n=>expires-n.age*1000)]
+ function schedule(){
+  const now=Date.now()
+  const next=Math.min(...deadlines.filter(t=>t>now))
+  if(!Number.isFinite(next))return
+  v.timer=setTimeout(()=>{
+   if(v.current!==sample)return
+   if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired())){close();toast('快照或候选延迟已过期，请重新核对。')}
+   if(page===12){
+    if(modalKind)watch.dirty=true
+    else if(!document.hidden)proxyRedraw()
+    else watch.dirty=true
+   }
+   schedule()
+  },Math.max(1,next-now))
+ }
+ schedule()
+}
+function proxyRedraw(){
+ const selector='.proxyGroups,.proxyMemberList,.proxyNodeList,.proxyRecordList'
+ const offsets=[...document.querySelectorAll(selector)].map(el=>el.scrollTop)
+ const active=document.activeElement?.dataset.act
+ draw()
+ document.querySelectorAll(selector).forEach((el,i)=>el.scrollTop=offsets[i]||0)
+ if(active)document.querySelector('[data-act="'+active+'"]')?.focus({preventScroll:true})
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&page===12&&!modalKind&&proxyView.current){
+  watch.dirty=false;proxyRedraw()
+ }
+})
+function proxyMeasurementAge(node){
+ return node?.age==null?null:node.age+Math.max(0,lineReviewContext(proxyView.current).age)
+}
+function proxyActions(){
+ return button('page11','健康中心','pulse')+button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'读取中…':demo?'读取示例':'读取线路…','reload','primary',!gatewayReady())
+}
+function proxyEmpty(){
+ const failed={auth:'Mihomo 接口需要认证',missing:'小主机缺少 Python 3',partial:'代理表不可读',invalid:'代理响应不完整',unavailable:'本机代理接口不可达'}
+ const g=proxyView.current
+ const [title,desc,link]=gatewayBusy?['正在读取保护网关','等待本次只读联查完成。']:
+  hide?['地址遮罩已开启','请先显示地址，再去原生窗口核实目标。']:
+  reference[0]!=='match'?['请先核对保护路径','网卡、IPv4 网关和 DNS 顺序必须与保护基准一致。','page5']:
+  g?[failed[g.status]||'没有取得策略组与节点快照','请核对小主机服务状态。无需为此开放局域网控制端口。','page4']:
+  proxyView.previous?['联查未完成','上次的策略组与候选已失效。已采样的应用计数可在分流记录中查看。','page4']:
+  ['等待首份线路快照',demo?'点击「读取示例」查看模拟策略组、节点延迟和按应用分类的记录。':'点击「读取线路」，在原生窗口确认保护网关后查询一次。也可以从健康中心授权定时联查。']
+ return `<section class="panel proxyBlank">${icon('paths',30)}<h2>${title}</h2><p>${desc}</p>
+ ${link?button(link,link==='page5'?'断网保护':'小主机状态','right','textBtn'):''}</section>`
+}
+function proxyDistribution(data){
+ const values=data.nodes.filter(n=>lineProxyTypes.has(n.type)&&n.delay&&n.age!=null&&proxyMeasurementAge(n)<=lineAgeLimit&&!proxyStale()).map(n=>n.delay).sort((a,b)=>a-b)
+ const count=values.length
+ const median=count?(values[Math.floor((count-1)/2)]+values[Math.floor(count/2)])/2:null
+ const ms=n=>n==null?'—':n+' ms'
+ return [['近 5 分钟',count+' 项'],['最低',ms(values[0])],['中位数',ms(median)],['最高',ms(values[count-1])]]
+}
+function proxySummary(data){
+ const g=proxyView.current
+ const clipped=data.groups.length<data.totalGroups||data.nodes.length<data.totalNodes
+ const distribution=proxyView.tab===1
+ const cells=distribution?proxyDistribution(data):[['策略组',data.totalGroups],['节点与出口',data.totalNodes],['已选 TCP',g.size],['样本直连',g.counts?.[1]??'—']]
+ return `<section class="panel proxySummary${distribution?' proxyStats':''}">${cells.map(([label,n],i)=>`<div><small>${label}</small><b class="${!distribution&&i===3&&n>0?'red':''}">${n}</b></div>`).join('')}
+  <div class="proxyTime"><span>${tag(proxyStale()?'快照已过期':clipped?'部分展示':demo?'示例快照':'只读快照',proxyStale()||clipped?'amber':'teal')}</span>
+  <time>${date(g.at)}</time></div></section>`
+}
+function proxyAgeLabel(n){
+ if(n==null)return '时间未知'
+ if(n<60)return '1 分钟内'
+ if(n<3600)return Math.floor(n/60)+' 分钟前'
+ if(n<86400)return Math.floor(n/3600)+' 小时前'
+ return Math.floor(n/86400)+' 天前'
+}
+function proxyLatency(node){
+ if(!node?.delay)return '<span class="proxyNoDelay">无记录</span>'
+ const age=proxyMeasurementAge(node)
+ const tone=age==null||age>lineAgeLimit||proxyStale()?'muted':node.delay>300?'amber':'teal'
+ return `<div class="proxyDelay ${tone}"><b>${node.delay}<em> ms</em></b><span class="proxyTrack"><i style="width:${Math.max(2,Math.min(100,node.delay/5))}%"></i></span><small>${proxyAgeLabel(age)}</small></div>`
+}
+function proxyFlag(node){
+ if(['reject','rejectdrop','direct'].includes(node.type))return tag(proxyType(node.type),'red')
+ if(node.alive===true&&!node.delay)return tag('无历史','muted')
+ if(node.alive==null)return tag('未报告','muted')
+ return node.alive?tag('报告可用','teal'):tag('报告异常','amber')
+}
+function proxyChain(data,group){
+ const items=[group.id],seen=new Set(items)
+ let edge=group
+ while(edge?.id.startsWith('g')){
+  if(!edge.now){items.push('待核实');break}
+  if(seen.has(edge.now)){items.push('循环');break}
+  seen.add(edge.now);items.push(edge.now)
+  edge=data.groups.find(x=>x.id===edge.now)
+ }
+ return items.map((k,i)=>`${i?icon('right',13):''}<span>${k==='循环'||k==='待核实'?k:proxyAlias(k)}</span>`).join('')
+}
+function proxyMember(data,g,id){
+ const group=data.groups.find(x=>x.id===id),n=group||data.nodes.find(x=>x.id===id)
+ if(!n)return ''
+ const live=id===g.now
+ const decision=live?null:inspectLine(data,g.id,id,lineReviewContext(proxyView.current))
+ const status=group?button('proxy:group:'+id,'展开组','right','textBtn'):proxyFlag(n)
+ const text=live?tag('当前选择','teal'):button('lineReview:'+g.id+':'+id,'预检','shield','textBtn',false,'预检 '+proxyAlias(id))
+ return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${decision?.level||'current'}">
+  <span class="proxyIdentity">${icon(group?'branch':'port',17)}<span><b>${proxyAlias(id)}</b><small>${proxyType(n.type)}</small></span></span>
+  ${group?`<span class="proxyNoDelay">${n.total} 个候选</span>`:proxyLatency(n)}
+  <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[decision.level]):''}${text}</span>
+ </div>`
+}
+function proxyGroups(data){
+ const g=data.groups.find(x=>x.id===proxyView.group)
+ if(!g)return `<section class="panel blank">没有识别到策略组。${button('proxy:tab:1','查看节点','right','textBtn')}</section>`
+ return `<div class="proxySplit">
+  <section class="panel proxySidebar">${panelHead('策略组',tag(data.groups.length+' / '+data.totalGroups))}
+   <div class="proxyGroups">${data.groups.map(item=>`<button class="proxyGroup" data-act="proxy:group:${item.id}" aria-pressed="${item===g}">
+    <span><b>${proxyAlias(item.id)}</b><small>${proxyType(item.type)}</small></span><span>${item.total} ${icon('right',14)}</span></button>`).join('')}</div>
+  </section>
+  <section class="panel proxyMembers">
+   <div class="proxyFlow"><small>当前选择</small>${proxyChain(data,g)}</div>
+   <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
+   <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
+   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}只读预检</div>
+  </section>
+ </div>`
+}
+function proxyNodes(data){
+ const v=proxyView
+ let items=data.nodes.filter(n=>[true,n.delay!=null,n.alive===false,n.delay==null][v.filter])
+ if(v.sort)items.sort((a,b)=>(a.delay??Infinity)-(b.delay??Infinity))
+ return `<section class="panel proxyNodes">${panelHead('节点与出口',seg(['全部','有延迟','异常','无延迟'],'proxy:filter:',v.filter),'显示 '+items.length+' / '+data.totalNodes)}
+ <div class="proxyNode proxyColumns"><span>编号</span><span>类型</span>${button('proxy:sort',v.sort?'恢复原序':'延迟升序','chart','textBtn')}<span>上报状态</span></div>
+ <div class="proxyNodeList">${items.map(n=>`<div class="proxyNode" data-node="${n.id}"><span>${proxyAlias(n.id)}</span><span class="number">${proxyType(n.type)}</span>${proxyLatency(n)}<span>${proxyFlag(n)}</span></div>`).join('')||'<div class="blank">此条件下没有节点。</div>'}</div></section>`
+}
+function proxyRecords(){
+ const rows=proxyView.history
+ const select=proxyView.app
+ const visible=rows.flatMap(row=>(row.apps||[]).filter(a=>(!select||select===a.app+1)&&a.proxy+a.direct+a.reject+a.unknown+a.missing>0).map(a=>({at:row.at,...a})))
+ return `<section class="panel proxyRecords">${panelHead('应用分流记录',seg(['全部',...proxyApps],'proxy:app:',select),'最近 '+rows.length+' 次采样')}
+ <div class="proxyRecord proxyColumns">${['采样时间','应用','代理','直连','拒绝','待核实','未匹配','相关域名'].map(x=>`<span>${x}</span>`).join('')}</div>
+ <div class="proxyRecordList">${visible.map(a=>`<div class="proxyRecord" data-app="${a.app}">
+ <time>${date(a.at)}</time><b>${proxyApps[a.app]}</b><span>${a.proxy}</span><span class="${a.direct?'red':''}">${a.direct}</span>
+ <span class="${a.reject?'red':''}">${a.reject}</span><span>${a.unknown}</span><span>${a.missing}</span>
+ <span title="相关域名中代理 ${a.relatedProxy} 条，直连 ${a.relatedDirect} 条">${a.related}${a.relatedDirect?tag('直连 '+a.relatedDirect,'red'):''}</span></div>`).join('')||'<div class="blank">还没有此应用的连接记录。请在应用连接时读取线路。</div>'}</div>
+ <div class="proxyNote">${rows[0]?`最近一次选取 ${rows[0].size} 条，另有 ${rows[0].skipped} 条未纳入。${rows[0].apps?'':'该次没有应用明细。'}`:''}保留最近 60 次联查。各次可能包含同一连接，不能累加为独立请求数。</div></section>
+ <div class="hint">${icon('info',15)}相关域名包含 OpenAI 及 ChatGPT 相关站点，与出口分类有重叠。未匹配不代表直连。仅覆盖所选应用的 IPv4 TCP 样本。</div>`
+}
+function proxyDraftMatch(app,expected,sample){
+ if(!app||!sample)return ['无样本','muted']
+ if(lineReviewContext(sample).stale)return ['快照已过期','amber']
+ const known=app.proxy+app.direct+app.reject
+ if(!known&&!app.unknown&&!app.missing)return ['无样本','muted']
+ if(!known)return ['出口待核实','amber']
+ if(known>app[expected.toLowerCase()])return ['存在偏差','red']
+ if(app.unknown||app.missing||sample.skipped||sample.status!=='ok')return ['覆盖不完整','amber']
+ return ['样本相符','teal']
+}
+function proxyCompare(){
+ if(ruleUI.locked||!profiles.list.length)return '<section class="panel blank">本机草稿不可读取，无法核对。</section>'
+ const sample=proxyView.current
+ const devices=book.version<0?[]:book.devices.filter(d=>!d.archived&&d.host===state?.active[0]?.gateway)
+ const linked=devices.length===1?profiles.list.find(p=>p.members.includes(deviceToken(devices[0]))):null
+ const draft=profiles.list.includes(proxyView.draft)?proxyView.draft:linked||currentProfile()
+ const opts=profiles.list.map((p,i)=>[String(i),hide?'方案 '+(i+1):p.name])
+ const choice=`<select id="proxyDraft" aria-label="用于核对的草稿">${assetOptions(opts,String(profiles.list.indexOf(draft)))}</select>`
+ const fresh=sample&&!proxyStale()
+ const rows=proxyApps.map((app,i)=>{
+  const expected=routeLookup(draft.model,app+'.exe')
+  const a=sample?.apps?.find(row=>row.app===i)
+  const [label,tone]=proxyDraftMatch(a,expected.target,sample)
+  const details=a?['代理 '+a.proxy,`<span class="${a.direct?'red':''}">直连 ${a.direct}</span>`,`<span class="${a.reject?'red':''}">拒绝 ${a.reject}</span>`,'未定 '+(a.unknown+a.missing)].join('　'):'—'
+  return `<div class="proxyDiff" data-compare="${i}">
+   <b>${app}</b><span>${routesByName[expected.target]}<small>${expected.index<0?'默认路径':'规则 '+(expected.index+1)}</small></span>
+   <span>${details}</span><span>${tag(label,tone)}</span></div>`
+ }).join('')
+ const scope=draft===linked?'已关联当前网关':'仅供对照，未核实网关关联'
+ const changed=ruleWire(draft.base)!==ruleWire(draft.model)
+ return `<section class="panel proxyCompare">
+  ${panelHead('草稿与出口',choice,scope+(changed?' · 含未保存修改':''))}
+  <div class="proxyDiff proxyColumns"><span>应用</span><span>草稿试算</span><span>最新联查 · ${sample?date(sample.at):'尚无记录'}</span><span>核对结果</span></div>
+  ${rows}
+  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 点击选单切换对照草稿，不修改已选方案。</div>
+ </section><div class="hint">${icon('info',15)}<span>试算依据本地进程名规则。样本相符不能证明草稿已下发或实际命中。红色出口数字表示观察到直连或拒绝，即使符合草稿也请核对。</span></div>`
+}
+document.addEventListener('change',event=>{
+ if(page!==12||event.target.id!=='proxyDraft')return
+ proxyView.draft=profiles.list[Number(event.target.value)]||null
+ draw()
+ $('proxyDraft')?.focus({preventScroll:true})
+})
+function proxyPage(){
+ const data=proxyView.current?.proxy
+ const v=proxyView
+ const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'编号只对当前快照有效。延迟取自 Mihomo 历史，未发起测速。上报状态不能保证实际连通性。'
+ const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
+ return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对'],'proxy:tab:',v.tab)}
+  <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
+ ${data?proxySummary(data):''}
+ ${v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
+ ${hint}`
+}
+function proxyAction(key){
+ const v=proxyView,[what,arg]=key.split(':')
+ if(what==='group'&&v.current?.proxy?.groups.some(g=>g.id===arg))v.group=arg
+ else if(what==='tab'&&/^[0123]$/.test(arg))v.tab=+arg
+ else if(what==='filter'&&/^[0-3]$/.test(arg))v.filter=+arg
+ else if(what==='sort')v.sort=!v.sort
+ else if(what==='app'&&/^[0-3]$/.test(arg))v.app=+arg
+ else return
+ draw()
+}
+
+'use strict'
+const lineAgeLimit=300
+const lineProxyTypes=new Set([
+ 'shadowsocks','shadowsocksr','snell','socks5','http','vmess','vless','trojan','hysteria','hysteria2','wireguard',
+ 'tuic','ssh','mieru','anytls','sudoku','masque','trusttunnel','shadowquic','openvpn','tailscale','zerotier','easytier','gostrelay'
+])
+const lineGroupTypes=new Set(['selector','urltest','fallback','loadbalance','relay'])
+const lineTypeOf=record=>typeof record?.type==='string'?record.type.toLowerCase():''
+const lineId=id=>typeof id==='string'&&/^[gn][1-9]\d*$/.test(id)
+const lineMembers=group=>Array.isArray(group?.members)?group.members:[]
+const lineRefs=group=>new Set([...lineMembers(group),group.now])
+const lineAge=age=>Number.isFinite(age)&&age>=0?age:null
+
+function lineExit(id,groups,nodes,visited=new Set()){
+ while(groups.has(id)){
+  if(visited.has(id))return {node:null,issue:'cycle'}
+  visited.add(id)
+  const group=groups.get(id)
+  const members=lineMembers(group)
+  if(!lineId(group.now)||(!members.includes(group.now)&&!(group.total>members.length))||
+     !lineGroupTypes.has(lineTypeOf(group)))return {node:null,issue:'unknown'}
+  id=group.now
+ }
+ const node=nodes.get(id)||null
+ return {node,issue:node?'':'unknown'}
+}
+function lineHasCycle(id,groups,active,done=new Set()){
+ if(!groups.has(id)||done.has(id))return false
+ if(active.has(id))return true
+ active.add(id)
+ const cyclic=[...lineRefs(groups.get(id))].some(member=>lineHasCycle(member,groups,active,done))
+ active.delete(id)
+ done.add(id)
+ return cyclic
+}
+function lineDependents(id,groups){
+ const seen=new Set([id]),pending=[id]
+ const parents=new Map()
+ for(const [parent,group] of groups){
+  for(const member of lineRefs(group)){
+   if(!groups.has(member))continue
+   if(!parents.has(member))parents.set(member,[])
+   parents.get(member).push(parent)
+  }
+ }
+ for(const member of pending){
+  for(const parent of parents.get(member)||[]){
+   if(!seen.has(parent)){seen.add(parent);pending.push(parent)}
+  }
+ }
+ return pending.slice(1)
+}
+function inspectLine(proxy,groupId,candidateId,context={}){
+ const groups=new Map((Array.isArray(proxy?.groups)?proxy.groups:[]).filter(g=>lineId(g?.id)).map(g=>[g.id,g]))
+ const nodes=new Map((Array.isArray(proxy?.nodes)?proxy.nodes:[]).filter(n=>lineId(n?.id)).map(n=>[n.id,n]))
+ const group=groups.get(groupId)
+ const age=lineAge(context.age)
+ const reasons=[],unverified=[]
+ const add=(code,level,text)=>reasons.push({code,level,text})
+ const block=(code,text)=>add(code,'blocked',text)
+ const review=(code,text)=>add(code,'review',text)
+ if(context.ready===false)block('interface','本机接口尚未就绪，请先核对网卡。')
+ if(context.match!==true)block('path','当前 IPv4 路径未匹配本机保护基准。')
+ if(context.pending)block('pending','有待处理的恢复快照，请先在断网保护中核对。')
+ if(context.local==='other')block('other','本机监测发现应用使用其他 IPv4 下一跳。')
+ if(context.local==='v6'||context.local==='scope')review('coverage','本机监测发现 IPv6 或未核实的连接。')
+ if(context.stale||age===null||age>lineAgeLimit)block('stale','联查快照已过期或时间无法确认，请重新联查。')
+
+ const dependents=group?lineDependents(groupId,groups):[]
+ const summarize=(id,exit)=>{
+  const record=groups.get(id)||nodes.get(id)
+  const node=exit.node
+  const historyAge=lineAge(node?.age)
+  return {id:lineId(id)?id:'',type:lineTypeOf(record),exitId:node?.id||'',exitType:lineTypeOf(node),
+   alive:typeof node?.alive==='boolean'?node.alive:null,
+   delay:lineAge(node?.delay),age:historyAge===null||age===null?null:historyAge+age}
+ }
+ const currentExit=lineExit(group?.now,groups,nodes,new Set(group?[groupId]:[]))
+ const nextExit=lineExit(candidateId,groups,nodes,new Set(group?[groupId]:[]))
+ const current=summarize(group?.now,currentExit),candidate=summarize(candidateId,nextExit)
+
+ if(!group)block('group','快照中找不到该策略组。')
+ else{
+  if(lineTypeOf(group)!=='selector')block('selector','此组不属于手动选择型策略组。')
+  if(group.total!==lineMembers(group).length||!Array.isArray(group.members)){
+   block('members','该组的成员快照不完整，无法核对候选范围。')
+  }
+  if(!lineMembers(group).includes(candidateId))block('membership','候选未出现在该组的成员快照中。')
+  if(group.now&&group.now===candidateId)block('current','该候选已被此策略组选用。')
+  if(currentExit.issue==='cycle')review('currentCycle','当前选择链存在循环，当前出口待核实。')
+  else if(currentExit.issue)review('currentUnknown','当前选择的最终节点尚未核实。')
+ }
+
+ if(groups.has(candidateId)){
+  if(nextExit.issue==='cycle'||lineHasCycle(candidateId,groups,new Set(group?[groupId]:[]))){
+   block('cycle','候选组的引用关系存在循环。')
+  }
+  review('nested','候选本身是策略组，其最终节点可能随子组策略变化。')
+ }
+ if(nextExit.issue==='unknown')block('candidate','快照不足以核实该候选的最终节点。')
+ if(nextExit.node){
+  const type=candidate.exitType
+  if(['direct','pass','compatible'].includes(type))block('direct','候选指向直连或放行出口。')
+  else if(['reject','rejectdrop'].includes(type))block('reject','候选指向拒绝出口，可能中断相关流量。')
+  else if(!lineProxyTypes.has(type))review('protocol','候选协议尚未核实为本工具可识别的代理类型。')
+  if(candidate.alive===false)block('inactive','候选节点在快照中标记为失活。')
+  else if(candidate.alive===null)review('alive','候选节点的可用状态未知。')
+  if(candidate.delay===null||candidate.age===null)review('delayMissing','候选没有可核对的延迟历史。')
+  else if(candidate.age>lineAgeLimit)review('delayOld','候选的延迟历史已超过 5 分钟。')
+ }
+ if(dependents.length)review('dependents','其他策略组引用了此组，可能受选择变化影响。')
+ if(proxy&&(proxy.totalGroups>groups.size||[...groups.values()].some(g=>g.total>lineMembers(g).length))){
+  review('truncatedGroups','策略组快照有截断，影响范围可能更大。')
+ }
+ const domain=Array.isArray(context.counts)?context.counts[5]:null
+ const viaDomain=Array.isArray(context.counts)?context.counts[8]:null
+ const directDomain=Array.isArray(context.counts)?context.counts[9]:null
+ if(Number.isInteger(directDomain)&&directDomain>0)block('domainDirect',`本次联查有 ${directDomain} 条相关域名样本直连。`)
+ else if(Number.isInteger(domain)&&Number.isInteger(viaDomain)&&domain>0&&viaDomain>=0&&viaDomain<domain){
+  review('domainUnknown',`有 ${domain-viaDomain} 条相关域名样本未确认走代理。`)
+ }
+ else if(!domain)review('domainMissing','本次联查没有可用于核对相关域名的样本。')
+ const totals=context.counts||[]
+ if(totals[1]>0&&!directDomain)block('sampleDirect','应用样本中有直连出口。')
+ if(totals[2]>0)block('sampleReject','应用样本中有拒绝出口。')
+ if(totals[3]+totals[4]>0||context.skipped>0)review('incomplete','有待核实、未匹配或未纳入的应用连接。')
+ if(context.forward===0)block('forward','小主机的 IPv4 转发已关闭。')
+ if(['失败','未运行'].includes(context.mihomo))block('service','小主机的 Mihomo 服务未正常运行。')
+ unverified.push('代理出口、DNS 和 IPv6 的实际路径仍需独立核对。')
+
+ const level=reasons.some(reason=>reason.level==='blocked')?'blocked':reasons.length?'review':'ok'
+ const title={blocked:'预检未通过',review:'需人工复核',ok:'快照内未发现阻断项'}[level]
+ return {level,title,reasons,unverified,current,candidate,dependents,age}
+}
+
+function lineReviewContext(sample){
+ const age=Number.isFinite(sample?.at)?(Date.now()-sample.at)/1000:null
+ return {match:reference[0]==='match',pending:snapshot==='pending',ready:!!state&&!loading&&!problem,
+  stale:age===null||age<0||age>lineAgeLimit,age,counts:sample?.counts,skipped:sample?.skipped,
+  forward:sample?.stats?.[0],mihomo:sample?.states?.[0],local:typeof watch==='object'?watch.local.finding?.code:null}
+}
+const lineTypeLabels={
+ selector:'Selector',urltest:'URLTest',fallback:'Fallback',loadbalance:'LoadBalance',relay:'Relay',
+ direct:'DIRECT',reject:'REJECT',rejectdrop:'REJECT-DROP',hysteria2:'Hysteria2',wireguard:'WireGuard',
+ shadowsocks:'Shadowsocks',shadowsocksr:'ShadowsocksR',vmess:'VMess',vless:'VLESS',tuic:'TUIC'
+}
+const lineTypeLabel=type=>Object.hasOwn(lineTypeLabels,type)?lineTypeLabels[type]:lineProxyTypes.has(type)?type.toUpperCase():'待核实'
+function lineReviewCard(title,selection){
+ const alias=id=>esc(id?proxyAlias(id):'未读取')
+ const measured=selection.delay===null?'未读取':selection.delay+' ms'
+ const elapsed=selection.age===null?'时间未知':Math.floor(selection.age)+' 秒前'
+ const health=selection.alive===false?'快照标记为失活':selection.alive!==true?'状态待核实':
+  selection.delay===null?'无可核对的延迟历史':'快照标记为可用'
+ return `<section class="lineReviewCard"><small>${title}</small><h3>${alias(selection.id)}</h3>
+  <span>${lineTypeLabel(selection.type)}</span>
+  ${selection.exitId&&selection.exitId!==selection.id?`<span>样本终点　${alias(selection.exitId)} · ${lineTypeLabel(selection.exitType)}</span>`:''}
+  <div class="lineReviewReading"><b>${measured}</b><small>${elapsed}</small></div><small>${health}</small></section>`
+}
+let lineDelayExpiry=Infinity
+function lineReviewExpired(){return Date.now()>=lineDelayExpiry}
+function openLineReview(groupId,candidateId){
+ const sample=proxyView.current
+ if(!sample?.proxy)return
+ const preflight=inspectLine(sample.proxy,groupId,candidateId,lineReviewContext(sample))
+ const age=preflight.candidate.age
+ const node=sample.proxy.nodes.find(n=>n.id===preflight.candidate.exitId)
+ lineDelayExpiry=age!=null&&age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
+ const tone={blocked:'red',review:'amber',ok:'teal'}[preflight.level]
+ const groups=preflight.dependents.map(id=>esc(proxyAlias(id))).join('、')
+ const guard=preflight.reasons.some(x=>['interface','path','pending'].includes(x.code))
+ const list=items=>`<ul>${items.map(item=>`<li>${item}</li>`).join('')}</ul>`
+ const reasons=preflight.reasons.slice().sort((a,b)=>Number(b.level==='blocked')-Number(a.level==='blocked'))
+ dialog('lineReview','线路切换风险预检',`<div class="lineReview">
+  <div class="lineReviewHead"><div><strong>${esc(proxyAlias(groupId))}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
+   ${tag(preflight.title,tone)}</div>
+  <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
+  ${reasons.length?`<section><h3>预检依据</h3>${list(reasons.map(item=>esc(item.text)))}</section>`:''}
+  ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
+  <section><h3>尚未核实</h3>${list(preflight.unverified.map(esc))}</section>
+  <p class="lineReviewNote">本次预检只读取内存快照。实际切换和出口均未经验证。</p></div>`,
+  button(guard?'lineReview:guard':'lineReview:health',guard?'查看断网保护':'前往健康中心',guard?'shield':'pulse','textBtn'))
+}
+function lineReviewAction(key){
+ if(modalKind!=='lineReview')return
+ if(key==='lineReview:guard'){close();go(5)}
+ if(key==='lineReview:health'){close();go(11)}
+}
+if(typeof module==='object'&&module.exports)module.exports={inspectLine}
 </script>
 <script>'use strict'
 const $=id=>document.getElementById(id)
 const demo=typeof window.sampleDeck==='object'
 const bridge=demo?null:window.chrome?.webview
 const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
-const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流','健康中心']
-const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch','pulse']
+const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流','健康中心','代理线路']
+const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch','pulse','paths']
 const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
@@ -3016,16 +3587,16 @@ function header(){
 }
 function nav(){
  const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):i===11&&watchStatus()?dot(watchStatus()):''}</button>`
- $('rail').innerHTML=`<nav><label>网络</label>${[0,11,1,2,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
+ $('rail').innerHTML=`<nav><label>网络</label>${[0,11,1,2,12,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
  <div class="railEnd"><button class="safeCard" data-act="page5" title="查看断网保护">${icon('shield',23)}<span><strong>开发保护已锁定</strong><small>网关与 DNS 写入已禁用</small></span></button>${item(6)}</div>`
 }
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.14.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.15.0</span>`
 }
 function heading(){
- const right=page===11?watchActions():page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
+ const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
  page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -3194,7 +3765,7 @@ function draw(reset=false){
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
  ()=>traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>',
- ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage,watchPage]
+ ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage,watchPage,proxyPage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
  connectors()
@@ -3235,7 +3806,7 @@ function close(){
  }
  if($('modal').open)$('modal').close()
  modalKind=''
- if(watch.dirty){watch.dirty=false;if([3,4,5,11].includes(page))draw()}
+ if(watch.dirty){watch.dirty=false;if([3,4,5,11,12].includes(page))draw()}
  if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
 }
 function adapter(){
@@ -3292,6 +3863,12 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('proxy:'))return proxyAction(k.slice(6))
+ if(k.startsWith('lineReview:')){
+  const ids=k.match(/^lineReview:(g[1-9]\d*):([gn][1-9]\d*)$/)
+  if(ids&&!modalKind&&page===12)return openLineReview(ids[1],ids[2])
+  return lineReviewAction(k)
+ }
  if(k.startsWith('watch:'))return watchAction(k.slice(6))
  if(k.startsWith('cloud:'))return cloudAction(k)
  if(k.startsWith('link:'))return linkAction(k.slice(5))
@@ -3320,7 +3897,7 @@ function act(k){
  case 'drillClear':if(!exerciseState&&drillHistory.length)dialog('drillClear','清空演练报告','<p>清空本次会话中保留的演练报告。已导出的文件和运维日志不受影响。</p>',button('drillPurge','确认清空','','dangerText'));break
  case 'drillPurge':if(modalKind==='drillClear'){drillHistory.length=0;close();draw()};break
  case 'min':case 'max':case 'close':send(k);break
- case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;invalidatePresence();gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
+ case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;invalidatePresence();proxyUpdate(null,true);gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
  case 'hide':hide=!hide;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
@@ -3330,7 +3907,7 @@ function act(k){
  case 'dismiss':close();break
  case 'save':save();break
  case 'import':if(hide){toast('请先关闭地址遮罩再导入');break}send('import');break
- case 'gateway':if(gatewayReady()){gatewayBusy=true;gatewaySample=null;draw();send('gateway')}break
+ case 'gateway':if(gatewayReady()){gatewayBusy=true;gatewaySample=null;proxyUpdate(null);draw();send('gateway')}break
  case 'ssh':if(!hide)send('linux');break
  case 'probe':
   if(noDirect())return toast('已记录保护路径，不执行直连检测。')
@@ -3352,9 +3929,10 @@ function receive(m){
  case 'gateway':
   gatewayBusy=false
   gatewaySample=m.revision===revision&&m.result&&reference[0]==='match'?{...m.result,at:Date.now()}:null
+  proxyUpdate(gatewaySample)
   if(gatewaySample)recordHealth(gatewaySample,gatewaySample.at)
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
-  if(page===4)draw()
+  if(page===4||page===12)draw()
   break
  case 'connections':
   observing=false
@@ -3367,7 +3945,7 @@ function receive(m){
  case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
-  observation=null;gatewaySample=null;gatewayBusy=false;watchReset();invalidatePresence()
+  observation=null;gatewaySample=null;gatewayBusy=false;watchReset();proxyUpdate(null,true);invalidatePresence()
   reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}

@@ -12,7 +12,7 @@ function Invoke-CheckedCommand {
 & .\scripts\desktop.ps1
 & .\scripts\live.ps1
 & .\scripts\console.ps1
-Invoke-CheckedCommand 'node.exe' @('--test','tests/model.test.js','tests/workspace.test.js')
+Invoke-CheckedCommand 'node.exe' @('--test','tests/model.test.js','tests/workspace.test.js','tests/line_review.js')
 Invoke-CheckedCommand '.\work\LiveChecks.exe'
 Invoke-CheckedCommand 'python.exe' @('tests/host.py')
 Invoke-CheckedCommand 'python.exe' @('tests/rollback.py')
@@ -29,6 +29,8 @@ Invoke-CheckedCommand 'python.exe' @('tests/settings_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/safety_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/gateway.py')
 Invoke-CheckedCommand 'python.exe' @('tests/gateway_ui.py')
+Invoke-CheckedCommand 'python.exe' @('tests/app_routes.py')
+Invoke-CheckedCommand 'python.exe' @('tests/proxy_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/watch_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/presence_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/cloud_ui.py')

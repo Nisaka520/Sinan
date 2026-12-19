@@ -19,12 +19,16 @@ function Assert-ReferencePath {
         $servers -ne $fields[3] -or $sources.Count -ne 1 -or $sources[0].IPAddress -ne $fields[4]) {throw 'reference changed'}
 }
 Assert-ReferencePath
-$apps=@(Get-Process -Name 'ChatGPT','Codex','codex-app-server' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+$codes=@{'ChatGPT'=0;'Codex'=1;'codex-app-server'=2}
+$apps=@{}
+foreach ($process in (Get-Process -Name 'ChatGPT','Codex','codex-app-server' -ErrorAction SilentlyContinue)) {
+    if ($codes.ContainsKey([string]$process.ProcessName)) {$apps[[int]$process.Id]=$codes[$process.ProcessName]}
+}
 $open=@()
 if ($apps.Count) {
     $open=@(Get-NetTCPConnection | Where-Object State -eq Established)
 }
-$selected=@($open | Where-Object {$_.OwningProcess -in $apps})
+$selected=@($open | Where-Object {$apps.ContainsKey([int]$_.OwningProcess)})
 if ($fields[5] -eq 'pairs') {
     # Skip ambiguous local signatures even when another process owns the duplicate.
     $seen=@{}
@@ -33,11 +37,14 @@ if ($fields[5] -eq 'pairs') {
         if ($row.LocalAddress -ne $fields[4]) {continue}
         $key=[string]$row.LocalPort+':'+$row.RemotePort
         $seen[$key]++
-        if ($row.OwningProcess -in $apps) {$pairs+=$key}
+        $owner=[int]$row.OwningProcess
+        if ($apps.ContainsKey($owner)) {$pairs+=@{Key=$key;Owner=$apps[$owner]}}
     }
-    $unique=@($pairs | Where-Object {$seen[$_] -eq 1} | Select-Object -First 64)
+    $unique=@($pairs | Where-Object {$seen[$_.Key] -eq 1} | Select-Object -First 64)
+    $keys=($unique | ForEach-Object {$_.Key}) -join ','
+    $owners=($unique | ForEach-Object {$_.Owner}) -join ''
     Assert-ReferencePath
-    [Console]::Out.WriteLine([string]($selected.Count-$unique.Count)+'|'+($unique -join ','))
+    [Console]::Out.WriteLine([string]($selected.Count-$unique.Count)+'|'+$keys+'|'+$owners)
     return
 }
 $destinations=@($selected | Select-Object -ExpandProperty RemoteAddress -Unique)

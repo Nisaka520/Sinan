@@ -1,13 +1,19 @@
 """Read-only collector, run in an isolated Python on the SSH server."""
+from datetime import datetime
 import http.client
 import json
 import os
+import re
 import shutil
 import time
 
 PAIRS = '__RD_PAIRS__'
 DOMAINS = ('chatgpt.com', 'openai.com', 'oaistatic.com', 'oaiusercontent.com')
 PROXY = frozenset('hysteria2 hysteria tuic shadowsocks shadowsocksr snell vless vmess trojan socks5 http wireguard ssh anytls'.split())
+GROUP_TYPES = frozenset('selector urltest fallback loadbalance relay'.split())
+NODE_TYPES = PROXY | frozenset(('direct reject rejectdrop compatible pass passrule rematch dns mieru sudoku '
+                               'masque trusttunnel shadowquic openvpn tailscale zerotier easytier gostrelay').split())
+HISTORY_TIME = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,9}))?(Z|[+-][0-9]{2}:[0-5][0-9])')
 
 
 def get_json(path):
@@ -28,62 +34,163 @@ def get_json(path):
         client.close()
 
 
+def adapter_kind(adapter):
+    value = adapter.get('type') if isinstance(adapter, dict) else None
+    return value.lower() if isinstance(value, str) else ''
+
+
 def classify(ip, pairs, rows, proxies):
+    keys = set(pairs)
     matches = {}
     for row in rows:
         meta = row.get('metadata') or {}
         if meta.get('sourceIP') != ip or str(meta.get('network')).lower() != 'tcp':
             continue
         key = '%s:%s' % (meta.get('sourcePort'), meta.get('destinationPort'))
-        if key in pairs:
+        if key in keys:
             matches[key] = None if key in matches else row
-    proxy = direct = reject = domains = hy2 = ruled = domain_proxy = domain_direct = 0
-    for row in matches.values():
-        if not row:
+    flags = []
+    hy2 = ruled = 0
+    for pair in pairs:
+        if pair not in matches:
+            flags.append('m')
+            continue
+        row = matches[pair]
+        if row is None:
+            flags.append('u')
             continue
         meta = row['metadata']
         host = (meta.get('host') or meta.get('sniffHost') or '').lower().rstrip('.')
         related = any(host == d or host.endswith('.' + d) for d in DOMAINS)
-        domains += related
         ruled += bool(row.get('rule'))
         chain = row.get('chains')
-        if not isinstance(chain, list) or not chain:
-            continue
-        kind = proxies.get(chain[0], {}).get('type', '').lower()
-        proxy += kind in PROXY
-        direct += kind == 'direct'
-        domain_proxy += related and kind in PROXY
-        domain_direct += related and kind == 'direct'
-        reject += kind in ('reject', 'rejectdrop', 'reject-drop')
+        kind = adapter_kind(proxies.get(chain[0])) if isinstance(chain, list) and chain and isinstance(chain[0], str) else ''
         hy2 += kind == 'hysteria2'
-    unknown = len(matches) - proxy - direct - reject
-    return proxy, direct, reject, unknown, len(pairs) - len(matches), domains, hy2, ruled, domain_proxy, domain_direct
+        flag = 'p' if kind in PROXY else {'direct': 'd', 'reject': 'r', 'rejectdrop': 'r', 'reject-drop': 'r'}.get(kind, 'u')
+        flags.append(flag.upper() if related else flag)
+    flags = ''.join(flags)
+    counts = tuple(flags.lower().count(letter) for letter in 'pdrum')
+    return counts + (sum(map(str.isupper, flags)), hy2, ruled, flags.count('P'), flags.count('D')), flags
+
+
+def proxy_table():
+    try:
+        proxies = get_json('/proxies')['proxies']
+        if isinstance(proxies, dict):
+            return 'ok', proxies
+    except PermissionError:
+        return 'auth', None
+    except OSError:
+        return 'unavailable', None
+    except Exception:
+        pass
+    return 'invalid', None
 
 
 def audit():
     if not PAIRS:
-        return 'empty'
+        state, proxies = proxy_table()
+        return ('empty' if state == 'ok' else state), proxies, ''
+    proxies = None
     try:
         ip = os.environ['SSH_CONNECTION'].split()[0]
         rows = get_json('/connections')['connections']
         if not isinstance(rows, list):
             raise ValueError()
         # Keep the match counts when adapter metadata is unavailable.
-        try:
-            proxies = get_json('/proxies')['proxies']
-            if not isinstance(proxies, dict):
-                raise ValueError()
-            state = 'ok'
-        except Exception:
-            proxies, state = {}, 'partial'
-        counts = classify(ip, set(PAIRS.split(',')), rows, proxies)
-        return state + '|' + '|'.join(map(str, counts))
+        _, proxies = proxy_table()
+        state = 'partial' if proxies is None else 'ok'
+        counts, flags = classify(ip, PAIRS.split(','), rows, proxies or {})
+        return state + '|' + '|'.join(map(str, counts)), proxies, flags
     except PermissionError:
-        return 'auth'
+        return 'auth', proxies, ''
     except OSError:
-        return 'unavailable'
+        return 'unavailable', proxies, ''
     except Exception:
-        return 'invalid'
+        return 'invalid', proxies, ''
+
+
+def history_fields(adapter, now):
+    alive = adapter.get('alive')
+    flag = ('1' if alive else '0') if type(alive) is bool else '-'
+    history = adapter.get('history')
+    if not isinstance(history, list) or not history or not isinstance(history[-1], dict):
+        return flag, '-', '-'
+    latest = history[-1]
+    delay = latest.get('delay')
+    delay = str(delay) if type(delay) is int and 0 < delay < 65535 else '-'
+    stamp = latest.get('time')
+    match = HISTORY_TIME.fullmatch(stamp) if isinstance(stamp, str) and len(stamp) <= 35 else None
+    age = '-'
+    if match:
+        seconds, fraction, offset = match.groups()
+        try:
+            zone = '+0000' if offset == 'Z' else offset.replace(':', '')
+            stamp = datetime.strptime(seconds + '.' + (fraction or '').ljust(6, '0')[:6] + zone,
+                                      '%Y-%m-%dT%H:%M:%S.%f%z')
+            elapsed = now - stamp.timestamp()
+            if 0 <= elapsed <= 2147483647:
+                age = str(int(elapsed))
+        except (ValueError, OverflowError, OSError):
+            pass
+    return flag, delay, age
+
+
+def proxy_snapshot(adapters):
+    if adapters is None:
+        return '-'
+    groups, nodes = {}, {}
+    for name, adapter in adapters.items():
+        if not name or not isinstance(adapter, dict):
+            continue
+        kind = adapter_kind(adapter)
+        if kind in GROUP_TYPES:
+            names = adapter.get('all')
+            members = list(dict.fromkeys(item for item in names if isinstance(item, str) and item and item != name)) if isinstance(names, list) else []
+            current = adapter.get('now')
+            current = current if isinstance(current, str) and current in members else ''
+            groups[name] = kind, current, members
+        else:
+            nodes[name] = 'rejectdrop' if kind == 'reject-drop' else kind if kind in NODE_TYPES else 'other'
+
+    chosen_groups = {}
+    priority = sorted(groups, key=lambda name: (groups[name][0] != 'selector', not groups[name][1]))
+    for name in priority:
+        # Keep named group roots and follow their selected descendants while space remains.
+        while name in groups and name not in chosen_groups and len(chosen_groups) < 12:
+            chosen_groups[name] = 'g%d' % (len(chosen_groups) + 1)
+            name = groups[name][1]
+        if len(chosen_groups) == 12:
+            break
+    chosen_nodes = {}
+    candidates = []
+    for name in chosen_groups:
+        _, current, members = groups[name]
+        if current in nodes and current not in chosen_nodes:
+            chosen_nodes[current] = 'n%d' % (len(chosen_nodes) + 1)
+        candidates.append([item for item in members if item in nodes][:16])
+    # Share the remaining node slots across shown groups before adding other nodes.
+    for index in range(16):
+        for items in candidates:
+            if index < len(items) and items[index] not in chosen_nodes and len(chosen_nodes) < 48:
+                chosen_nodes[items[index]] = 'n%d' % (len(chosen_nodes) + 1)
+    for name in nodes:
+        if len(chosen_nodes) == 48:
+            break
+        if name not in chosen_nodes:
+            chosen_nodes[name] = 'n%d' % (len(chosen_nodes) + 1)
+    ids = {**chosen_groups, **chosen_nodes}
+    group_rows = []
+    for name in chosen_groups:
+        kind, current, members = groups[name]
+        selected = ids.get(current, '')
+        shown = [ids[item] for item in members if item in ids][:16]
+        if selected and selected not in shown:
+            shown = shown[:15] + [selected]
+        group_rows.append(','.join([kind, selected, str(len(members))] + shown))
+    now = time.time()
+    node_rows = [','.join((nodes[name],) + history_fields(adapters[name], now)) for name in chosen_nodes]
+    return '%d,%d|%s|%s' % (len(groups), len(nodes), ';'.join(group_rows), ';'.join(node_rows))
 
 
 def metric(fn):
@@ -132,13 +239,15 @@ def cpu():
 
 
 def main():
-    result = audit()
+    result, proxies, flags = audit()
     stats = [lambda: read('sys/net/ipv4/ip_forward'),
              lambda: read('sys/net/ipv6/conf/all/forwarding'),
              lambda: round(float(read('loadavg').split()[0]) * 100),
              os.cpu_count, memory, disk, cpu]
     print('metrics=' + '|'.join(map(metric, stats)))
     print('audit=' + result)
+    print('proxy=' + proxy_snapshot(proxies))
+    print('apps=' + flags)
 
 
 if __name__ == '__main__':

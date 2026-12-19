@@ -1,5 +1,6 @@
 """Isolated gateway classifier, controller and session tests. No real SSH or HTTP."""
 import contextlib
+from datetime import datetime, timezone
 import io
 import json
 import os
@@ -32,33 +33,74 @@ rows = [row(1, host='API.OpenAI.COM.'), row(2, 'local', 'fakeopenai.com'), row(3
         row(4, 'another'), row(5), row(5), row(6, 'group'), row(7, host='chatgpt.com'),
         row(8, source='192.0.2.55'), row(8, network='udp'), row(9, host='oaistatic.com.example.org'),
         row(10, 'local')]
-assert c.classify(client,set(c.PAIRS.split(',')),rows,proxies)==(3,1,1,3,1,2,3,7,2,0)
-assert c.classify(client,{'5:443'},[row(5,'local','openai.com')],proxies)==(0,1,0,0,0,1,0,1,0,1)
+assert c.classify(client,c.PAIRS.split(','),rows,proxies)==((3,1,1,3,1,2,3,7,2,0),'PdruuuPmp')
+assert c.classify(client,['5:443'],[row(5,'local','openai.com')],proxies)==((0,1,0,0,0,1,0,1,0,1),'D')
 with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'):
     with patch.object(c,'get_json',side_effect=[{'connections':rows},{'proxies':proxies}]) as get:
         stdout=io.StringIO()
         with contextlib.redirect_stdout(stdout),patch.object(c,'read',return_value='0'),patch.object(c,'disk',return_value=12),patch.object(c.os,'cpu_count',return_value=4):
             c.main()
-        assert stdout.getvalue()=='metrics=0|0|0|4|-|12|-\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
+        assert stdout.getvalue()==('metrics=0|0|0|4|-|12|-\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
+            'proxy=1,3|selector,,0|hysteria2,-,-,-;direct,-,-,-;reject,-,-,-\napps=PdruuuPmp\n')
         assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']
     with patch.object(c,'get_json',side_effect=[{'connections':rows},PermissionError()]):
-        assert c.audit()=='partial|0|0|0|8|1|2|0|7|0|0'
+        assert c.audit()==('partial|0|0|0|8|1|2|0|7|0|0',None,'UuuuuuUmu')
     for issue,result in [(PermissionError(),'auth'),(OSError(),'unavailable'),(ValueError(),'invalid')]:
         with patch.object(c,'get_json',side_effect=issue) as get:
-            assert c.audit()==result and get.call_count==1
-    with patch.object(c,'PAIRS',''),patch.object(c,'get_json') as get:
-        assert c.audit()=='empty' and not get.called
+            assert c.audit()==(result,None,'') and get.call_count==1
+    with patch.object(c,'PAIRS',''),patch.object(c,'get_json',return_value={'proxies':proxies}) as get:
+        assert c.audit()==('empty',proxies,'')
+        get.assert_called_once_with('/proxies')
+    for issue,result in [(PermissionError(),'auth'),(OSError(),'unavailable'),(ValueError(),'invalid')]:
+        with patch.object(c,'PAIRS',''),patch.object(c,'get_json',side_effect=issue) as get:
+            assert c.audit()==(result,None,'')
+            get.assert_called_once_with('/proxies')
     for status,content,key in [(302,b'{}','unavailable'),(403,b'{}','auth'),(200,b'b'*(4194304+1),'invalid'),(200,b'{"connections":{}}','invalid')]:
         with patch.object(c.http.client,'HTTPConnection') as adapter:
             conn=adapter.return_value
             response=conn.getresponse.return_value
             response.status=status
             response.read.return_value=content
-            assert c.audit()==key
+            assert c.audit()==(key,None,'')
             adapter.assert_called_once_with('127.0.0.1',9090,timeout=2)
             conn.request.assert_called_once_with('GET','/connections',headers={'Connection':'close'})
             conn.close.assert_called_once()
 print('PASS origin filtering, duplicate signatures, suffixes, masked totals, errors, redirect refusal and read limit')
+
+now=datetime(2026,12,18,9,0,30,tzinfo=timezone.utc).timestamp()
+root='名称,|;secret-label'
+sub='nested\nhttps://private.example/group'
+node='alice@private.example'
+snapshot={
+    'mid-history':{'type':'HTTP','alive':False,'history':[{'time':'2026-12-18T09:00:00Z','delay':1},
+        {'time':'2026-12-18T09:00:20Z','delay':0}]},
+    node:{'name':'id-not-exported','type':'Hysteria2','alive':True,
+        'history':[{'time':'2026-12-18T17:00:00.123456789+08:00','delay':66}],
+        'extra':{'https://private.example/test':{'history':[{'delay':7}]}}},
+    sub:{'type':'URLTest','all':[node,sub,node,False],'now':node},
+    root:{'type':'Selector','all':['missing-device',sub,'mid-history'],'now':sub},
+    'future':{'type':'novel-type-xyz','alive':1,'history':[{'time':'2026-12-18T09:01:00Z','delay':65535}]},
+    'empty':{'type':'Direct','alive':True,'history':[]}}
+with patch.object(c.time,'time',return_value=now):
+    wire=c.proxy_snapshot(snapshot)
+assert wire=='2,4|selector,g2,3,g2,n2;urltest,n1,1,n1|hysteria2,1,66,29;http,0,-,10;other,-,-,-;direct,1,-,-'
+assert wire.isascii() and all(raw not in wire for raw in [root,sub,node,'private','id-not-exported','novel-type-xyz'])
+assert c.proxy_snapshot(None)=='-' and c.proxy_snapshot({})=='0,0||'
+for delay in (-1,0,True,1.5,'1',65535,65536):
+    assert c.history_fields({'history':[{'time':'bad','delay':delay}]},now)==('-','-','-')
+
+wide={'remote %d.example' % i:{'type':'TrustTunnel'} for i in range(60)}
+members=list(wide)
+for i in range(17):
+    wide['fallback content %d' % i]={'type':'Fallback','now':members[-1],'all':members}
+wide['root secret']={'type':'Selector','now':'fallback content 16','all':['fallback content 16']+members}
+totals,groups,nodes=c.proxy_snapshot(wide).split('|')
+groups,nodes=groups.split(';'),nodes.split(';')
+assert totals=='18,60' and len(groups)==12 and len(nodes)==48
+assert groups[0].startswith('selector,g2,61,g2,') and groups[1].startswith('fallback,n1,60,')
+assert all(len(g.split(','))<=19 for g in groups) and 'n1' in groups[1].split(',')[3:]
+assert len('|'.join((totals,';'.join(groups),';'.join(nodes))))<5000
+print('PASS anonymous proxy snapshot, nested selection priority, latest history, truncation and empty TCP path')
 
 start='cpu 100 10 20 200 30 5 4 1 30 10\ncpu0 1 2 3'
 end='cpu 110 10 25 220 35 5 4 1 37 11\ncpu0 1 2 3'

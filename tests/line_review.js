@@ -1,0 +1,160 @@
+'use strict'
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const test=require('node:test')
+const vm=require('node:vm')
+const {inspectLine}=require('../console/line-review.js')
+
+const context={match:true,pending:false,stale:false,age:15,ready:true,counts:[4,0,0,0,0,3,1,2,3,0]}
+const group=(id,now,members,type='selector',total=members.length)=>({id,type,now,members,total})
+const node=(id,type='hysteria2',extra={})=>({id,type,alive:true,delay:21,age:5,...extra})
+const fixture=()=>({
+ totalGroups:1,totalNodes:2,
+ groups:[group('g1','n1',['n1','n2'])],nodes:[node('n1'),node('n2','wireguard')]
+})
+function expect(result,level,code){
+ assert.equal(result.level,level)
+ assert.ok(result.reasons.some(reason=>reason.code===code),JSON.stringify(result.reasons))
+}
+const review=(proxy=fixture(),extra={},candidate='n2')=>inspectLine(proxy,'g1',candidate,{...context,...extra})
+
+test('healthy anonymized candidate and strict freshness thresholds',()=>{
+ const proxy=fixture()
+ Object.freeze(proxy.groups[0].members)
+ Object.freeze(proxy.groups)
+ Object.freeze(proxy.nodes)
+ const output=review(Object.freeze(proxy))
+ assert.equal(output.level,'ok')
+ assert.equal(output.reasons.length,0)
+ assert.equal(output.current.exitId,'n1')
+ assert.equal(output.candidate.exitId,'n2')
+ assert.equal(output.candidate.age,20)
+ assert.equal(output.candidate.delay,21)
+ assert.equal(review(fixture(),{age:300}).level,'review')
+ expect(review(fixture(),{age:300.001}),'blocked','stale')
+ expect(review(fixture(),{age:null}),'blocked','stale')
+ expect(review(fixture(),{age:-1}),'blocked','stale')
+})
+test('protected route, interface, freshness and recovery gate are independent',()=>{
+ for(const [extra,code] of [
+  [{match:false},'path'],[{ready:false},'interface'],[{stale:true},'stale'],[{pending:true},'pending']
+ ])expect(review(fixture(),extra),'blocked',code)
+})
+test('valid member, full membership and manual group are mandatory',()=>{
+ expect(review(fixture(),{},'n1'),'blocked','current')
+ expect(review(fixture(),{},'n3'),'blocked','membership')
+ const proxy=fixture()
+ proxy.groups[0].total=3
+ expect(review(proxy),'blocked','members')
+ proxy.groups[0].total=2
+ proxy.groups[0].type='Fallback'
+ expect(review(proxy),'blocked','selector')
+ proxy.groups[0].type='Selector'
+ assert.equal(review(proxy).level,'ok')
+})
+test('missing snapshots and unresolved candidates fail closed',()=>{
+ expect(review(null),'blocked','group')
+ const proxy=fixture()
+ proxy.nodes.pop()
+ expect(review(proxy),'blocked','candidate')
+})
+test('nested groups are flagged and cycles are blocked',()=>{
+ const proxy=fixture()
+ proxy.groups[0].members[1]='g2'
+ proxy.groups.push(group('g2','n2',['n2'],'urltest'))
+ proxy.totalGroups++
+ const nested=review(proxy,{},'g2')
+ expect(nested,'review','nested')
+ assert.equal(nested.candidate.exitId,'n2')
+ assert.equal(nested.candidate.exitType,'wireguard')
+ proxy.groups[1]=group('g2','n2',['n2','g1'],'urltest')
+ expect(review(proxy,{},'g2'),'blocked','cycle')
+ proxy.groups[1]=group('g2','g2',['g2'],'selector')
+ expect(review(proxy,{},'g2'),'blocked','cycle')
+})
+test('a cycle in the current choice does not invalidate an independent node candidate',()=>{
+ const proxy=fixture()
+ proxy.groups[0]=group('g1','g2',['g2','n2'])
+ proxy.groups.push(group('g2','g1',['g1']))
+ proxy.totalGroups++
+ expect(review(proxy),'review','currentCycle')
+})
+test('direct, reject and their aliases are not acceptable candidates',()=>{
+ for(const type of ['DIRECT','direct','pass','compatible','Reject','rejectdrop']){
+  const proxy=fixture()
+  proxy.nodes[1]=node('n2',type)
+  expect(review(proxy),'blocked',type.toLowerCase().startsWith('reject')?'reject':'direct')
+ }
+})
+test('unknown protocols and unknown health are clearly marked',()=>{
+ const proxy=fixture()
+ proxy.nodes[1]=node('n2','other',{alive:null})
+ const result=review(proxy)
+ expect(result,'review','protocol')
+ expect(result,'review','alive')
+})
+test('inactive, absent and old historical observations produce independent findings',()=>{
+ const proxy=fixture()
+ proxy.nodes[1]=node('n2','hysteria2',{alive:false,delay:null})
+ const result=review(proxy)
+ expect(result,'blocked','inactive')
+ expect(result,'blocked','delayMissing')
+ proxy.nodes[1]=node('n2','wireguard',{age:286})
+ expect(review(proxy),'review','delayOld')
+ proxy.nodes[1].age=285
+ assert.equal(review(proxy).level,'ok')
+})
+test('related groups are found through direct and transitive membership',()=>{
+ const proxy=fixture()
+ proxy.groups.push(group('g2','g1',['g1']),group('g3','g2',['g2']),group('g4','n2',['n1','n2']))
+ proxy.totalGroups=4
+ const result=review(proxy)
+ expect(result,'review','dependents')
+ assert.deepEqual(result.dependents,['g2','g3'])
+ proxy.totalGroups=5
+ expect(review(proxy),'review','truncatedGroups')
+})
+test('reported selections can reveal references beyond the member sample',()=>{
+ const proxy=fixture()
+ proxy.groups.push(group('g2','g1',['n1'],'selector',2))
+ proxy.totalGroups=2
+ const result=review(proxy)
+ assert.deepEqual(result.dependents,['g2'])
+ expect(result,'review','truncatedGroups')
+})
+test('unprotected sampled domains are separate from unknown evidence',()=>{
+ expect(review(fixture(),{counts:[3,1,0,0,0,3,1,2,2,1]}),'blocked','domainDirect')
+ expect(review(fixture(),{counts:[3,0,0,1,0,3,1,2,2,0]}),'review','domainUnknown')
+ expect(review(fixture(),{counts:null}),'review','domainMissing')
+})
+test('forwarding, service, direct, reject and incomplete application evidence',()=>{
+ for(const [extra,code] of [
+  [{forward:0},'forward'],[{mihomo:'未运行'},'service'],
+  [{counts:[3,1,0,0,0,3,1,2,3,0]},'sampleDirect'],[{counts:[3,0,1,0,0,3,1,2,3,0]},'sampleReject']
+ ])expect(review(fixture(),extra),'blocked',code)
+ expect(review(fixture(),{skipped:1}),'review','incomplete')
+ expect(review(fixture(),{local:'other'}),'blocked','other')
+ expect(review(fixture(),{local:'v6'}),'review','coverage')
+ expect(review(fixture(),{counts:[3,0,0,0,1,3,1,2,3,0]}),'review','incomplete')
+})
+test('the modal renders aliases and only offers local navigation',()=>{
+ const calls=[]
+ const browser={
+  proxyView:{current:{at:Date.now(),proxy:fixture(),counts:context.counts}},
+  state:{},reference:['match'],snapshot:'',loading:false,problem:'',hide:true,modalKind:'',
+  proxyAlias:id=>({'g1':'策略组 01','n1':'节点 01','n2':'节点 02'}[id]||'未读取'),
+  esc:String,tag:title=>title,button:(key,label)=>`${key} ${label}`,
+  dialog:(kind,title,body,actions)=>{browser.modalKind=kind;calls.push({kind,title,body,actions})},
+  close:()=>calls.push('close'),go:page=>calls.push(page)
+ }
+ vm.createContext(browser)
+ vm.runInContext(fs.readFileSync(require.resolve('../console/line-review.js'),'utf8'),browser)
+ vm.runInContext("openLineReview('g1','n2')",browser)
+ const [{kind,title,body,actions}]=calls
+ assert.equal(kind,'lineReview')
+ assert.equal(title,'线路切换风险预检')
+ for(const value of ['策略组 01','节点 01','节点 02','21 ms','内存快照'])assert.ok(body.includes(value))
+ assert.equal(actions,'lineReview:health 前往健康中心')
+ vm.runInContext("lineReviewAction('lineReview:health')",browser)
+ assert.deepEqual(calls.slice(1),['close',11])
+})

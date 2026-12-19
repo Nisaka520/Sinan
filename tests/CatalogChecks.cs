@@ -280,7 +280,7 @@ internal sealed partial class ConsoleHost {
         TestGatewayWatch();
         var script=GatewayScript("123:443,22:80",out count);
         RequireTest(count==2&&script.Contains("PAIRS = '123:443,22:80'")&&!script.Contains("__RD_PAIRS__")&&
-            !script.Contains("\r")&&script.Length<16384,"fixed gateway template");
+            !script.Contains("\r")&&script.Length<32768,"fixed gateway template");
         foreach(var pair in new[]{"0:443","12:0","1:2:3","2:80,2:80","65536:80","2:4,","1:2\n","3:2'","03:1","1:2|3:4",
             String.Join(",",Enumerable.Range(1,65).Select(x=>x+":443"))})Reject(()=>GatewayScript(pair,out count));
         const string baseRow="kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=";

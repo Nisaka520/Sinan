@@ -1,0 +1,14 @@
+.lineReview{display:grid;gap:14px;min-width:0}
+.lineReviewHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.lineReviewHead strong{display:block;font-size:16px}
+.lineReviewCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lineReviewCard{display:grid;gap:4px;padding:12px 14px;min-width:0;background:var(--section);border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
+.lineReview h3{margin:0;font-size:13px}
+.lineReviewCard h3{font-size:16px}
+.lineReviewCard>span,.lineReview li{color:var(--text-secondary);font-size:12px;line-height:1.65}
+.lineReviewReading{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;margin-top:5px}
+.lineReviewReading b{font-family:var(--font-mono)}
+.lineReview ul{margin:5px 0 0;padding-left:19px}
+.lineReview section p,.lineReview p.lineReviewNote{margin:4px 0 0;overflow-wrap:anywhere}
+.lineReviewNote{padding-top:9px;border-top:1px solid var(--line)}
+@media(max-width:480px){.lineReviewCompare{grid-template-columns:minmax(0,1fr)}}

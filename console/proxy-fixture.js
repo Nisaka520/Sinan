@@ -1,0 +1,19 @@
+// Local preview only. All identifiers are specific to one synthetic read.
+window.sampleProxy=mode=>{
+ const group=(id,type,now,...members)=>({id,type,now,members,total:members.length})
+ const node=(id,type,alive,delay=null,age=null)=>({id,type,alive,delay,age})
+ const proxy={
+  totalGroups:4,totalNodes:9,
+  groups:[group('g1','selector','n1','n1','n2','n3','g2','n4','n5'),
+   group('g2','urltest','n6','n6','n1','n7'),
+   group('g3','fallback','g2','g2','n3','n8'),
+   group('g4','selector','n9','n9','g3','n5')],
+  nodes:[node('n1','hysteria2',true,46,78),node('n2','trojan',true,98,34),node('n3','vless',true,216,541),
+   node('n4','wireguard',false),node('n5','direct',true),node('n6','shadowsocks',true,29,33),
+   node('n7','tuic',true,356,122),node('n8','reject',true),node('n9','vmess',null)]
+ }
+ const row=(app,proxy,related,direct=0,unknown=0,missing=0)=>({app,proxy,direct,reject:0,unknown,missing,related,relatedProxy:related-direct,relatedDirect:direct})
+ const apps=mode==='once'?[row(0,5,5),row(1,4,4,0,1),row(2,1,0,0,0,1)]:
+  [row(0,5,5),row(1,mode==='direct'?3:5,4,mode==='direct'?2:0),row(2,2,0)]
+ return {proxy,apps}
+}
