@@ -25,6 +25,7 @@ internal sealed partial class ConsoleHost {
             await core.ExecuteScriptAsync("act('lineReview:g1:n2')");
             await Expect("modalKind==='lineReview' && $('modal').innerText.includes('111 ms') && $('modal').innerText.includes('32 ms')");
             await Expect("lineReview.plan.blocked && document.querySelectorAll('[data-core]').length===3");
+            await Expect("lineReview.safety.length===15 && lineReview.safety.some(r=>r.id==='rollback' && r.status==='unknown')");
             await core.ExecuteScriptAsync("act('lineReview:policy');act('policy:plan');act('policy:apply');act('page12');act('lineReview:g1:n2');act('lineReview:start')");
             await Expect("lineReview.plan.phase==='waiting' && lineReview.plan.review && lineReview.plan.selected==='n2' && gatewaySample.proxy.groups[0].now==='n1'");
             await core.ExecuteScriptAsync("act('lineReview:cancel')");
@@ -42,12 +43,14 @@ internal sealed partial class ConsoleHost {
             await Expect("document.querySelectorAll('[data-app]').length===1 && proxyView.current.apps[2].missing===1 && proxyView.current.apps[0].relatedProxy===1");
             await core.ExecuteScriptAsync("act('proxy:tab:3')");
             await Expect("document.querySelectorAll('[data-compare]').length===3 && document.querySelector('[data-compare=\"2\"]').innerText.includes('出口待核实')");
+            await core.ExecuteScriptAsync("act('proxy:tab:4');act('proxy:pin')");
+            await Expect("lineSafetyUI.pin.app1==='blocked' && lineSafetyUI.pin.mapping==='unknown' && !lineSafetyUI.pin.candidate && proxyView.history.length===1");
         }finally{
             File.Delete(ReferenceFile);
             Config(false,"");
         }
         await core.ExecuteScriptAsync("act('page0')");
-        await Expect("!proxyView.current && !proxyView.history.length && reference[0]==='unset'");
+        await Expect("!lineSafetyUI.pin && !proxyView.current && !proxyView.history.length && reference[0]==='unset'");
     }
 }
 }

@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.19.0'
+out=dist/'release'/'0.20.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.19.0-Source.zip'
-console='RouteDeck-Console-0.19.0-x64.zip'
-preview='RouteDeck-0.19.0.html'
+source='RouteDeck-0.20.0-Source.zip'
+console='RouteDeck-Console-0.20.0-x64.zip'
+preview='RouteDeck-0.20.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -103,7 +103,7 @@ include+=['console/HealthWatch.cs','console/GatewayWatch.cs','console/watch.js',
           'console/Cloud.cs','console/CloudRoute.ps1','console/cloud.js','console/cloud.css','console/Presence.cs','console/Presence.ps1',
           'tests/HealthWatchChecks.cs','tests/GatewayWatchChecks.cs','tests/CloudChecks.cs','tests/watch_ui.py','tests/cloud_ui.py','tests/presence_ui.py']
 include+=['console/AppRoutes.cs','console/ProxySnapshot.cs','console/proxy.js','console/proxy.css','console/proxy-fixture.js',
-          'console/line-review.css','console/line-drill.js','console/line-review.js','tests/line_review.js','tests/app_routes.py','tests/proxy_ui.py','tests/line_drill_ui.py',
+          'console/line-review.css','console/line-safety.js','console/line-drill.js','console/line-review.js','tests/line_review.js','tests/app_routes.py','tests/proxy_ui.py','tests/line_drill_ui.py','tests/line_safety_ui.py',
           'tests/ProxyChecks.cs','tests/AppRouteChecks.cs','tests/ProxySnapshotChecks.cs']
 include+=['console/coverage.js','console/coverage.css','console/coverage-fixture.js','tests/coverage_ui.py',
           'tests/coverage.test.js','tests/CoverageLocalChecks.cs','tests/TrafficChecks.cs','tests/CoverageChecks.cs']

@@ -15,6 +15,7 @@ function proxyAlias(id){
 function proxyUpdate(sample,reset=false){
  clearTimeout(proxyView.timer)
  invalidateLineReview(sample||reset?'refresh':'failed')
+ if(reset)resetLineSafety()
  if(reset)Object.assign(proxyView,{history:[],tab:0,app:0,previous:false,draft:null})
  const v=proxyView
  v.current=sample||null
@@ -46,7 +47,7 @@ function proxyUpdate(sample,reset=false){
  schedule()
 }
 function proxyRedraw(){
- const selector='.proxyGroups,.proxyMemberList,.proxyNodeList,.proxyRecordList'
+ const selector='.proxyGroups,.proxyMemberList,.proxyNodeList,.proxyRecordList,.lineSafetyList'
  const offsets=[...document.querySelectorAll(selector)].map(el=>el.scrollTop)
  const active=document.activeElement?.dataset.act
  draw()
@@ -54,7 +55,7 @@ function proxyRedraw(){
  if(active)document.querySelector('[data-act="'+active+'"]')?.focus({preventScroll:true})
 }
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&page===12&&!modalKind&&proxyView.current){
+ if(!document.hidden&&page===12&&!modalKind&&(proxyView.current||proxyView.tab===4)){
   watch.dirty=false;proxyRedraw()
  }
 })
@@ -227,16 +228,17 @@ function proxyPage(){
  const v=proxyView
  const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'编号只对当前快照有效。延迟取自 Mihomo 历史，未发起测速。上报状态不能保证实际连通性。'
  const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
- return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对'],'proxy:tab:',v.tab)}
+ return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对','变更前核对'],'proxy:tab:',v.tab)}
   <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
- ${data?proxySummary(data):''}
- ${v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
+ ${data&&v.tab!==4?proxySummary(data):''}
+ ${v.tab===4?lineSafetyPage():v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
  ${hint}`
 }
 function proxyAction(key){
  const v=proxyView,[what,arg]=key.split(':')
  if(what==='group'&&v.current?.proxy?.groups.some(g=>g.id===arg))v.group=arg
- else if(what==='tab'&&/^[0123]$/.test(arg))v.tab=+arg
+ else if(what==='tab'&&/^[01234]$/.test(arg))v.tab=+arg
+ else if(['pin','unpin','safety'].includes(what))return lineSafetyAction(what,arg)
  else if(what==='filter'&&/^[0-3]$/.test(arg))v.filter=+arg
  else if(what==='sort')v.sort=!v.sort
  else if(what==='app'&&/^[0-3]$/.test(arg))v.app=+arg

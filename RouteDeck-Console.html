@@ -1023,6 +1023,36 @@ dialog:has(.lineReview) .dialogEnd{flex-wrap:wrap;gap:6px}
 }
 @media(max-width:480px){.lineReviewCompare{grid-template-columns:minmax(0,1fr)}}
 
+.proxyToolbar{flex-wrap:wrap}
+.lineSafetyPanel{overflow:hidden}
+.lineSafetyBar,.lineSafetyCounts,.lineSafetyDetails summary{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.lineSafetyBar{padding:10px 16px;border-bottom:1px solid var(--line)}
+.lineSafetyBar:last-child{border-top:1px solid var(--line);border-bottom:0}
+.lineSafetyBar h2{font-size:15px}
+.lineSafetyBar>small{overflow-wrap:anywhere}
+.lineSafetyBar>.icon,.lineSafetyDetails summary>span:last-child{color:var(--focus-ring)}
+.lineSafetyList{max-height:max(220px,calc(100vh - 415px));overflow:auto;scrollbar-width:thin;scrollbar-color:#49515b transparent}
+.lineSafetyRow{display:grid;align-items:center;grid-template-columns:140px 74px minmax(0,1fr);font-size:12px;line-height:1.65;border-top:1px solid var(--line);padding:10px 16px}
+.lineSafetyRow:first-child{border-top:0}
+.lineSafetyRow>b{font-weight:500}
+.lineSafetyRow>span:last-child{color:var(--text-secondary)}
+.lineSafetyRow strong{font-weight:500;color:var(--focus-ring);margin-right:6px}
+.lineSafetyRow[data-state=blocked]{background:rgba(224,82,82,.05)}
+.lineSafetyDetails{background:var(--section);border:1px solid var(--line);border-radius:6px}
+.lineSafetyDetails summary{cursor:pointer;padding:9px 12px}
+.lineSafetyDetails summary:hover{background:var(--bg-panel-hover)}
+.lineSafetyDetails summary:before{content:'▶';font-size:10px;color:var(--text-secondary)}
+.lineSafetyDetails[open] summary:before{transform:rotate(90deg)}
+.lineSafetyDetails summary>span:last-child{margin-left:auto;font-size:12px}
+.lineSafetyDetails p{padding:0 12px}
+.lineSafetyDetails .lineSafetyRow{padding:7px 12px}
+@media(max-width:1000px){
+ .proxyToolbar{gap:3px}
+ .proxyToolbar .seg button{padding-inline:8px}
+ .lineSafetyBar{padding:8px 10px;gap:6px}
+ .lineSafetyRow{grid-template-columns:125px 64px minmax(0,1fr);padding:8px 10px}
+}
+
 .covToolbar,.covStamp,.covFoot,.covLegend,.covLabels,.covTop small{display:flex;align-items:center;gap:9px}
 .covStamp,.covFoot,.covLegend,.covLabels{color:var(--text-secondary);font-size:12px}
 .covStamp time{font-size:13px}
@@ -2757,7 +2787,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.19.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.20.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2805,7 +2835,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.19.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.20.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2819,7 +2849,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.19.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.20.0',order:0});break
  }
 }
 
@@ -3173,7 +3203,7 @@ function watchMessage(m){
   invalidateLineReview('path')
  }
  if(page===9){insightChanged();return}
- const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
+ const changed=page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true
@@ -3362,6 +3392,7 @@ function proxyAlias(id){
 function proxyUpdate(sample,reset=false){
  clearTimeout(proxyView.timer)
  invalidateLineReview(sample||reset?'refresh':'failed')
+ if(reset)resetLineSafety()
  if(reset)Object.assign(proxyView,{history:[],tab:0,app:0,previous:false,draft:null})
  const v=proxyView
  v.current=sample||null
@@ -3393,7 +3424,7 @@ function proxyUpdate(sample,reset=false){
  schedule()
 }
 function proxyRedraw(){
- const selector='.proxyGroups,.proxyMemberList,.proxyNodeList,.proxyRecordList'
+ const selector='.proxyGroups,.proxyMemberList,.proxyNodeList,.proxyRecordList,.lineSafetyList'
  const offsets=[...document.querySelectorAll(selector)].map(el=>el.scrollTop)
  const active=document.activeElement?.dataset.act
  draw()
@@ -3401,7 +3432,7 @@ function proxyRedraw(){
  if(active)document.querySelector('[data-act="'+active+'"]')?.focus({preventScroll:true})
 }
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&page===12&&!modalKind&&proxyView.current){
+ if(!document.hidden&&page===12&&!modalKind&&(proxyView.current||proxyView.tab===4)){
   watch.dirty=false;proxyRedraw()
  }
 })
@@ -3574,19 +3605,164 @@ function proxyPage(){
  const v=proxyView
  const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'编号只对当前快照有效。延迟取自 Mihomo 历史，未发起测速。上报状态不能保证实际连通性。'
  const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
- return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对'],'proxy:tab:',v.tab)}
+ return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对','变更前核对'],'proxy:tab:',v.tab)}
   <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
- ${data?proxySummary(data):''}
- ${v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
+ ${data&&v.tab!==4?proxySummary(data):''}
+ ${v.tab===4?lineSafetyPage():v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
  ${hint}`
 }
 function proxyAction(key){
  const v=proxyView,[what,arg]=key.split(':')
  if(what==='group'&&v.current?.proxy?.groups.some(g=>g.id===arg))v.group=arg
- else if(what==='tab'&&/^[0123]$/.test(arg))v.tab=+arg
+ else if(what==='tab'&&/^[01234]$/.test(arg))v.tab=+arg
+ else if(['pin','unpin','safety'].includes(what))return lineSafetyAction(what,arg)
  else if(what==='filter'&&/^[0-3]$/.test(arg))v.filter=+arg
  else if(what==='sort')v.sort=!v.sort
  else if(what==='app'&&/^[0-3]$/.test(arg))v.app=+arg
+ else return
+ draw()
+}
+
+'use strict'
+// A checklist describes available evidence only. It never yields a write permission.
+function inspectLineSafety({context,core,sample,local,preflight,returnTypeKnown}){
+ const rows=[]
+ const add=(id,title,status,detail)=>rows.push({id,title,status,detail})
+ const valid=n=>Number.isSafeInteger(n)&&n>=0
+ const path=context.ready&&context.match&&!['drift','read'].includes(context.local)
+ const fresh=path&&!!sample&&!context.stale
+ const usable=context.localFresh&&path&&!!local
+ add('path','保护路径',path?'ok':'blocked',path?'网卡、IPv4 网关和 DNS 顺序匹配基准':'请在断网保护核对接口、网关和 DNS 基准')
+ add('pending','待恢复快照',context.pending?'blocked':context.ready?'ok':'unknown',
+  context.pending?'有未处理快照，先核对原配置':context.ready?'没有待处理的恢复快照':'尚未读取接口配置')
+ const captured=fresh&&sample.status==='ok'&&!!sample.proxy
+ add('snapshot','网关联查',captured?'ok':'unknown',!sample?'没有联查结果，请在健康中心核对':!path?'路径未确认，停用旧样本':
+  context.stale?'快照超过 5 分钟或时间无效':captured?'已取得 5 分钟内的线路与出口快照':'本次未取得完整的线路与出口快照')
+ const down=fresh&&(context.forward===0||['未运行','失败'].includes(context.mihomo))
+ const running=fresh&&context.forward===1&&context.mihomo==='运行中'
+ add('service','转发与服务',down?'blocked':running?'ok':'unknown',down?'转发关闭或代理服务异常，请核对小主机':running?'IPv4 转发开启，Mihomo 运行中':'缺少有效的转发或服务状态')
+ add('link','方案关联',core.linked&&path?'ok':'unknown',core.linked&&path?'对照草稿已关联当前网关':'在草稿核对中确认方案与当前网关的关联')
+ const offPath=['other','v6other'].includes(context.local)
+ const localOK=usable&&local?.counts?.[0]>0&&!context.local
+ add('local','本机路径样本',offPath?'blocked':localOK?'ok':'unknown',offPath?'存在其他下一跳或跨网卡连接':
+  !usable?'请在实时流量核对 5 分钟内的本机连接':localOK?'本次已核对的 IPv4 下一跳符合基准':'本机目标存在未核实项或没有有效样本')
+ for(const [i,title] of ['ChatGPT','Codex','codex-app-server'].entries()){
+  const row=core.rows[i]
+  const app=usable?local.apps?.find(a=>a.app===i):null
+  const known=app&&['via','other','v6','unknown','v6Other'].every(k=>valid(app[k]))
+  const route=app?.other>0||app?.v6Other>0
+  const partial=!known||!app.via||app.unknown||app.v6||local.more
+  const gap=!captured||row?.gap||!row?.counts?.proxy
+  const flags=[]
+  if(row?.target!=='PROXY')flags.push(row?.target?'草稿未选代理':'草稿不可读')
+  if(route)flags.push('本机路径偏离')
+  if(fresh&&row?.divergence)flags.push('直连 '+row.counts.direct+'，拒绝 '+row.counts.reject)
+  const blocked=flags.length>0
+  if(!route&&partial)flags.push('本机样本不足')
+  if(gap)flags.push('网关出口证据不足')
+  add('app'+i,title,blocked?'blocked':flags.length?'unknown':'ok',flags.join(' · ')||'草稿选代理，两端 IPv4 样本分别符合预期')
+ }
+ const c=fresh?context.counts:null
+ const conflict=c&&(c[1]>0||c[2]>0||c[9]>0)
+ const complete=captured&&Array.isArray(c)&&c.length===10&&c.every(valid)&&c[5]>0&&c[8]===c[5]&&!c[3]&&!c[4]&&sample.skipped===0
+ add('traffic','连接与相关域名',conflict?'blocked':complete?'ok':'unknown',conflict?'样本出现直连或拒绝，请查看分流记录':
+  complete?'本次相关域名样本均走代理，无未定连接':'缺少完整的连接或相关域名样本')
+ if(preflight){
+  const {current,candidate,dependents,selectorFindings}=preflight
+  const issue=selectorFindings.find(r=>r.level==='blocked')||selectorFindings[0]
+  add('candidate','候选与引用',!fresh?'unknown':issue?.level==='blocked'?'blocked':issue||!candidate.exitId?'unknown':'ok',
+   !fresh?'当前快照不可用':(issue?.text||(!candidate.exitId?'候选终点未知':'可见成员完整，候选有近期历史记录'))+(dependents.length?' · 引用组 '+dependents.length:''))
+  const bad=current.alive===false||['direct','pass','compatible','reject','rejectdrop'].includes(current.exitType)
+  const history=returnTypeKnown&&current.alive===true&&current.delay>0&&current.age!=null&&current.age<=300
+  add('original','原线路回退条件',!fresh?'unknown':bad?'blocked':history?'ok':'unknown',!fresh?'当前快照不可用':
+   bad?'原出口失活、直连或拒绝，不能作为可靠回退目标':history?'原出口有近期代理记录，实际回退未验证':'原出口、可用状态或近 5 分钟的延迟记录未核实')
+ }
+ add('mapping','应用与策略组','unknown','当前样本不含应用与策略组的对应关系，无法预测候选出口')
+ add('protocols','DNS、IPv6 与 UDP','unknown',fresh&&context.udpDirect>0?'同一来源出现 UDP 直连，无法归属应用':'缺少 DNS、IPv6 和 UDP 的端到端路径证据')
+ add('rollback','独立回退','unknown','未验证远端回退和失联恢复，离线确认不能替代实测')
+ return rows
+}
+
+// Retain only fixed check keys and states. A new read may assign the same alias to a different node.
+function lineSafetyPin(rows){
+ return Object.freeze(Object.fromEntries(rows.filter(r=>r.id!=='candidate'&&r.id!=='original').map(r=>[r.id,r.status])))
+}
+function lineSafetyDiff(rows,pin){
+ return rows.map(row=>({...row,previous:pin?.[row.id]||'',changed:!!pin?.[row.id]&&pin[row.id]!==row.status}))
+}
+if(typeof module==='object'&&module.exports)module.exports={inspectLineSafety,lineSafetyPin,lineSafetyDiff}
+
+const lineSafetyUI={pin:null,filter:0,timer:0}
+const lineSafetyLabels={blocked:'阻断',unknown:'未核实',ok:'符合'}
+function lineSafetyRows(inputs){
+ const preflight=inputs.preflight
+ const local=typeof observation==='object'?observation:null
+ return inspectLineSafety({...inputs,sample:proxyView.current,local,
+  returnTypeKnown:preflight&&lineProxyTypes.has(preflight.current.exitType)})
+}
+function lineSafetySummary(rows){
+ const count=status=>rows.filter(r=>r.status===status).length
+ return `<span class="lineSafetyCounts">${tag('阻断 '+count('blocked'),count('blocked')?'red':'muted')}${tag('未核实 '+count('unknown'),'amber')}${tag('符合 '+count('ok'),'teal')}</span>`
+}
+function lineSafetyList(rows){
+ const tone={blocked:'red',unknown:'amber',ok:'teal'}
+ const rank={blocked:0,unknown:1,ok:2}
+ return rows.slice().sort((a,b)=>rank[a.status]-rank[b.status]).map(r=>`<div class="lineSafetyRow" data-safety="${r.id}" data-state="${r.status}">
+  <b>${r.title}</b><span>${tag(lineSafetyLabels[r.status],tone[r.status])}</span>
+  <span>${r.changed?`<strong>固定时为「${lineSafetyLabels[r.previous]}」</strong>`:''}${esc(r.detail)}</span></div>`).join('')||
+  '<div class="blank">当前筛选下没有变化。</div>'
+}
+function lineSafetyDetails(rows){
+ return `<details class="lineSafetyDetails"><summary><b>变更前核对</b>${lineSafetySummary(rows)}<span>实际变更已锁定</span></summary>
+  <p>以下条件用于核对真实变更风险。离线演练只改变模拟值。</p>
+  ${lineSafetyList(rows)}</details>`
+}
+function resetLineSafety(){
+ clearTimeout(lineSafetyUI.timer)
+ lineSafetyUI.pin=null;lineSafetyUI.filter=0
+}
+function lineSafetyPage(){
+ const v=lineSafetyUI
+ const inputs=lineInputs()
+ const rows=lineSafetyDiff(lineSafetyRows(inputs),v.pin)
+ const changed=rows.filter(r=>r.changed)
+ const shown=v.filter===2?changed:v.filter===1?rows.filter(r=>r.status!=='ok'):rows
+ const draft=inputs.draft
+ const label=draft?hide?'方案 '+(profiles.list.indexOf(draft)+1):esc(draft.name):'草稿不可读'
+ const buttons=button('proxy:pin',v.pin?'更新对照':'固定对照','clock','',false,'仅在内存中记录本次检查状态')+
+  (v.pin?button('proxy:unpin','清除对照','','textBtn'):'')
+ const filters=['全部 '+rows.length,'待处理 '+rows.filter(r=>r.status!=='ok').length]
+ if(v.pin)filters.push('有变化 '+changed.length)
+ clearTimeout(v.timer)
+ const now=Date.now()
+ const deadline=Math.min(...[observation?.at,proxyView.current?.at].filter(Number.isFinite)
+  .flatMap(at=>[at,at+lineAgeLimit*1000+1]).filter(t=>t>now))
+ if(Number.isFinite(deadline))v.timer=setTimeout(()=>{
+  if(page===12&&proxyView.tab===4){
+   if(modalKind||document.hidden)watch.dirty=true
+   else proxyRedraw()
+  }
+ },Math.min(deadline-now,300001))
+ return `<section class="panel lineSafetyPanel">
+  <div class="lineSafetyBar">${icon('lock',20)}<h2>实际变更已锁定</h2>${lineSafetySummary(rows)}
+   <span class="flex"></span>${buttons}</div>
+  <div class="lineSafetyBar">${seg(filters,'proxy:safety:',v.filter)}<span class="flex"></span>
+   <small>对照草稿 · ${label}</small>${button('proxy:tab:3','选择草稿','branch','textBtn')}</div>
+  <div class="lineSafetyList" tabindex="0" aria-label="变更前核对结果">${lineSafetyList(shown)}</div>
+  <div class="lineSafetyBar"><small>${v.pin?'仅比较固定时和当前的检查状态，草稿或样本可能不同。':'只读取已有样本。固定对照只保留检查项状态，刷新配置后清除。'}</small>
+  <span class="flex"></span>${button('proxy:tab:0','查看候选预检','right','textBtn')}</div>
+ </section>
+ <div class="hint">${icon('info',15)}两端样本独立统计，不能认定为同一连接。候选和原线路的回退条件请在单次预检内核对。</div>`
+}
+function lineSafetyAction(what,arg){
+ if(page!==12||proxyView.tab!==4||modalKind)return
+ const v=lineSafetyUI
+ if(what==='pin'){
+  v.pin=lineSafetyPin(lineSafetyRows(lineInputs()))
+  v.filter=0
+  toast('已固定本次核对状态，仅保留在内存中')
+ }else if(what==='unpin')resetLineSafety()
+ else if(what==='safety'&&/^[012]$/.test(arg)&&(+arg!==2||v.pin))v.filter=+arg
  else return
  draw()
 }
@@ -3716,6 +3892,7 @@ function inspectLine(proxy,groupId,candidateId,context={}){
  const nextExit=lineExit(candidateId,groups,nodes,new Set(group?[groupId]:[]))
  const current=summarize(group?.now,currentExit),candidate=summarize(candidateId,nextExit)
 
+ const selectorStart=reasons.length
  if(!group)block('group','快照中找不到该策略组。')
  else{
   if(lineTypeOf(group)!=='selector')block('selector','此组不属于手动选择型策略组。')
@@ -3749,6 +3926,7 @@ function inspectLine(proxy,groupId,candidateId,context={}){
  if(proxy&&(proxy.totalGroups>groups.size||[...groups.values()].some(g=>g.total>lineMembers(g).length))){
   review('truncatedGroups','策略组快照有截断，影响范围可能更大。')
  }
+ const selectorFindings=reasons.slice(selectorStart).filter(r=>!['currentCycle','currentUnknown'].includes(r.code))
  const domain=Array.isArray(context.counts)?context.counts[5]:null
  const viaDomain=Array.isArray(context.counts)?context.counts[8]:null
  const directDomain=Array.isArray(context.counts)?context.counts[9]:null
@@ -3767,21 +3945,23 @@ function inspectLine(proxy,groupId,candidateId,context={}){
 
  const level=reasons.some(reason=>reason.level==='blocked')?'blocked':reasons.length?'review':'ok'
  const title={blocked:'预检未通过',review:'需人工复核',ok:'快照内未发现阻断项'}[level]
- return {level,title,reasons,unverified,current,candidate,dependents,age}
+ return {level,title,reasons,selectorFindings,unverified,current,candidate,dependents,age}
 }
 
 function lineReviewContext(sample){
- const age=Number.isFinite(sample?.at)?(Date.now()-sample.at)/1000:null
+ const now=Date.now()
+ const age=Number.isFinite(sample?.at)?(now-sample.at)/1000:null
  const recent=typeof observation==='object'?observation:null
  let local=typeof watch==='object'?watch.local.finding?.code:null
+ const localFresh=!!recent?.counts&&!recent.error&&Number.isFinite(recent.at)&&recent.at<=now&&now-recent.at<=lineAgeLimit*1000
  if(recent?.error)local='read'
- else if(recent?.counts){
-  const elapsed=Date.now()-recent.at
-  local=elapsed<0||elapsed>300000?'stale':recent.counts[1]?'other':
+ else if(recent?.counts&&!['read','drift'].includes(local)){
+  local=!localFresh?'stale':recent.counts[1]?'other':
    recent.apps?.some(a=>a.v6Other>0)?'v6other':recent.counts[2]||recent.ipv6?.[4]?'v6':
    !recent.ipv6||recent.more||recent.counts[3]||recent.counts[4]?'scope':null
  }
- return {match:reference[0]==='match',pending:snapshot==='pending',ready:!!state&&!loading&&!problem,
+ const drift=!sample&&typeof watch==='object'&&watch.gateway.finding?.code==='path'
+ return {match:reference[0]==='match'&&!drift,pending:snapshot==='pending',ready:state?.active?.length===1&&!loading&&!problem,localFresh,
   stale:age===null||age<0||age>lineAgeLimit,age,counts:sample?.counts,skipped:sample?.skipped,
   forward:sample?.stats?.[0],udpDirect:sample?.udp?.[1],mihomo:sample?.states?.[0],local}
 }
@@ -3804,7 +3984,7 @@ function lineReviewCard(title,selection){
 }
 let lineReview=null
 const lineReasons={
- refresh:'联查快照已更新',failed:'联查失败或样本已失效',expired:'快照或候选延迟已过期',
+ refresh:'联查快照已更新',failed:'联查失败或样本已失效',expired:'快照或线路延迟已过期',
  path:'本机路径或保护条件已变化',draft:'草稿或网关关联已变化',closed:'窗口已关闭',
  cancel:'已取消演练',timeout:'20 秒内未确认',clock:'计时异常',simulate:'模拟联查失败'
 }
@@ -3862,10 +4042,12 @@ function openLineReview(groupId,candidateId){
  if(!sample?.proxy||lineReview)return
  const evidence=lineEvidence(groupId,candidateId)
  const {preflight,core,draft,plan}=evidence
- const age=preflight.candidate.age
- const node=sample.proxy.nodes.find(n=>n.id===preflight.candidate.exitId)
- const expiry=age!=null&&age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
- lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide}
+ const expiry=Math.min(...[preflight.current,preflight.candidate].map(choice=>{
+  const node=sample.proxy.nodes.find(n=>n.id===choice.exitId)
+  return choice.age!=null&&choice.age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
+ }))
+ const safety=lineSafetyRows(evidence)
+ lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide,safety}
  const tone=plan.blocked?'red':plan.review?'amber':'teal'
  const groups=preflight.dependents.map(id=>esc(proxyAlias(id))).join('、')
  const guard=preflight.reasons.some(x=>['interface','path','pending'].includes(x.code))
@@ -3877,7 +4059,8 @@ function openLineReview(groupId,candidateId){
  const policy=draft&&!hide&&core.draftBlocked?button('lineReview:policy','策略验证','branch','textBtn'):''
  dialog('lineReview','线路切换风险预检',`<div class="lineReview">
   <div class="lineReviewHead"><div><strong>${esc(proxyAlias(groupId))}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
-   ${tag(plan.blocked?'预检未通过':plan.review?'需人工复核':'快照内未发现阻断项',tone)}</div>
+   ${tag(plan.blocked?'演练预检未通过':plan.review?'需人工复核':'可离线演练',tone)}</div>
+  ${lineSafetyDetails(safety)}
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
   ${lineCoreTable(evidence)}
@@ -3891,13 +4074,15 @@ function checkLineReview(){
  const view=lineReview
  if(!view)return false
  if(proxyView.current!==view.sample){invalidateLineReview('refresh');return false}
- const {preflight,draft,wire,core,context,plan}=lineEvidence(view.groupId,view.candidateId)
+ const evidence=lineEvidence(view.groupId,view.candidateId)
+ const {preflight,draft,wire,core,context,plan}=evidence
  const prior=view.preflight
  let reason=''
- if(context.stale!==view.context.stale||lineReviewExpired())reason='expired'
+ if(context.stale!==view.context.stale||view.context.localFresh&&!context.localFresh||lineReviewExpired())reason='expired'
  else if(draft!==view.draft||wire!==view.wire||core.linked!==view.core.linked||hide!==view.masked)reason='draft'
  else if(plan.blocked!==view.plan.blocked||preflight.current.id!==prior.current.id||preflight.candidate.exitId!==prior.candidate.exitId||
   JSON.stringify(preflight.reasons)!==JSON.stringify(prior.reasons)||JSON.stringify(core)!==JSON.stringify(view.core))reason='path'
+ else if(JSON.stringify(lineSafetyRows(evidence))!==JSON.stringify(view.safety))reason='path'
  if(reason){invalidateLineReview(reason);return false}
  if(view.plan.phase==='waiting'){
   advanceLine('tick')
@@ -3918,7 +4103,8 @@ function renderLineDrill(){
   <div class="lineReviewHead"><strong>${proxyAlias(groupId)}</strong>${tag(status,confirmed&&!plan.review?'teal':'amber')}</div>
   <div class="lineSimulation">${kv('演练前',proxyAlias(plan.original))}${kv('候选',proxyAlias(plan.candidate))}${kv('当前模拟值',proxyAlias(plan.selected))}</div>
   ${detail}${plan.review?'<strong class="amber">仍有待核对项，演练不会消除证据缺口。</strong>':''}
-  <p class="lineReviewNote">网络和草稿均未改变。未连接网关或验证实际出口。</p></div>`,
+  ${waiting?'':lineSafetyDetails(lineReview.safety)}
+  <p class="lineReviewNote">实际变更已锁定。演练不访问网关，不修改网络或草稿。</p></div>`,
   actions,waiting?button('lineReview:cancel','取消并回退'):button('dismiss','关闭'))
 }
 function lineReviewAction(key){
@@ -4715,7 +4901,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.19.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.20.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -4932,6 +5118,7 @@ function close(){
   stopDrill()
  }
  if($('modal').open)$('modal').close()
+ if(modalKind==='lineReview')$('modal').replaceChildren()
  modalKind=''
  if(watch.dirty){watch.dirty=false;if([2,3,4,5,9,11,12].includes(page))draw()}
  if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
@@ -5079,7 +5266,10 @@ function receive(m){
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
- case 'ruleDraft':case 'ruleNotice':receiveRules(m);invalidateLineReview('draft');break
+ case 'ruleDraft':case 'ruleNotice':
+  receiveRules(m);invalidateLineReview('draft')
+  if(page===12)proxyRedraw()
+  break
  case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','ruleTrialSample','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{

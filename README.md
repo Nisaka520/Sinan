@@ -1,11 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心。推荐从 0.19.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.20.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.19.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持策略验证、智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、代理线路预检、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
-| Console 0.19.0 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
+| Console 0.20.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持策略验证、智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、代理线路预检、变更前核对、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
+| Console 0.20.0 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -29,6 +29,8 @@ Windows 版按本机配置、连接快照和已有网关读数生成 12 项结�
 「小主机 → 网关联查」仅连接与当前基准一致的单台 IPv4 网关。普通账户手动查询后，可查看资源占用、内核转发状态、服务、Mihomo 出口类型和相关域名的分类计数。页面不提供代理控制或切换。详细依赖和匹配限制见[网关联查说明](console/使用说明.md#网关联查)。
 
 「实时流量」分为网卡速率、应用流量、IPv6 与 UDP、异常趋势。打开离线 HTML，在「IPv6 与 UDP」依次点击「本机示例」「网关示例」可对照两端信息。切到「异常趋势」可用「演练趋势」检查跨网卡、直连与样本缺失。真实版不自动联查。详见[流量与覆盖说明](console/使用说明.md#流量与覆盖)。
+
+「代理线路 → 变更前核对」提供 13 项检查，候选预检再加 2 项。点「固定对照」后可查看状态变化。本机与网关样本分别判断有效期。实际变更始终锁定。详见[变更前核对](console/使用说明.md#变更前核对)。
 
 「代理线路」复用单次或定时联查结果。在 HTML 选择「健康中心 → 演示联查」，再进入「代理线路 → 节点 02 → 预检」。按提示在「策略验证」预览保护规则并更新草稿，回到同一候选即可体验 20 秒离线演练。演练只改临时模拟值，不测速、不切换真实节点。详见[线路演练说明](console/使用说明.md#线路切换离线演练)。
 
@@ -91,12 +93,12 @@ python scripts/package.py
 - tests/safety_ui.py 覆盖保护路径偏离、应用试算、关联转移与恢复、过期引用、演练报告下载和清理。原生测试在临时目录核对旧版本迁移与新文件保护，仅用替身测试连接统计。「GPT 连接路径」只读取本机路由、接口、连接和邻居缓存。
 - tests/gateway.py 用本地替身验证 SSH 会话、来源筛选、端口冲突、域名边界、接口错误和大小限制。tests/gateway_ui.py 验证六种尺寸、失效样本和地址遮罩。测试不会登录实际主机。
 - tests/coverage.test.js、tests/coverage_ui.py 及原生测试验证按应用流量统计、双来源历史、跨网卡提示、缺失与零值、清除和过期。
-- tests/line_review.js 验证预检、核心应用阻断和回退计时。tests/line_drill_ui.py 拦截演练期间的宿主调用，验证过期、取消、确认和联查中断。tests/proxy_ui.py 覆盖策略组、近期延迟中位数和应用筛选。tests/app_routes.py、tests/gateway.py 与原生 WebView2 测试使用本机替身核对应用归属和匿名格式。
+- tests/line_review.js 验证预检、核心应用阻断和回退计时。tests/line_safety_ui.py 检查两端样本过期、候选回退条件与固定对照。tests/line_drill_ui.py 拦截演练期间的宿主调用，验证过期、取消、确认和联查中断。tests/proxy_ui.py 覆盖策略组、近期延迟中位数和应用筛选。tests/app_routes.py、tests/gateway.py 与原生 WebView2 测试使用本机替身核对应用归属和匿名格式。
 - tests/HealthWatchChecks.cs、tests/GatewayWatchChecks.cs 和 tests/watch_ui.py 验证定时授权、通知限频、托盘、时间线、资源曲线、超时和迟到的结果。网关采样完全使用本机替身。
 - tests/presence_ui.py 使用模拟网卡及缓存，检查状态有效期、遮罩和三种图。tests/CloudChecks.cs 和 tests/cloud_ui.py 覆盖资产条件、受保护的目标路由、固定状态格式与单次确认。自动测试没有真实 SSH 登录。
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
-- 打包按白名单取文件。dist/release/0.19.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.20.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 

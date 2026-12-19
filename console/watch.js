@@ -67,7 +67,7 @@ function watchMessage(m){
   invalidateLineReview('path')
  }
  if(page===9){insightChanged();return}
- const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
+ const changed=page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true

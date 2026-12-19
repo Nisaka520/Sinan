@@ -217,7 +217,7 @@ test('the modal renders aliases and blocks rehearsal when no draft is readable',
  const calls=[]
  const browser={
   proxyView:{current:{at:Date.now(),proxy:fixture(),counts:context.counts}},
-  state:{},reference:['match'],snapshot:'',loading:false,problem:'',hide:true,modalKind:'',
+  state:{active:[{}]},reference:['match'],snapshot:'',loading:false,problem:'',hide:true,modalKind:'',
   trialCore:['ChatGPT.exe','Codex.exe','codex-app-server.exe'],proxyApps:['ChatGPT','Codex','codex-app-server'],
   proxyDraftContext:()=>({draft:null,linked:false}),routesByName:{},setInterval:()=>1,
   lineCoreAssessment,lineDrillPlan,lineDrillStep,
@@ -227,6 +227,7 @@ test('the modal renders aliases and blocks rehearsal when no draft is readable',
   close:()=>calls.push('close'),go:page=>calls.push(page)
  }
  vm.createContext(browser)
+ vm.runInContext(fs.readFileSync(require.resolve('../console/line-safety.js'),'utf8'),browser)
  vm.runInContext(fs.readFileSync(require.resolve('../console/line-review.js'),'utf8'),browser)
  vm.runInContext("openLineReview('g1','n2')",browser)
  const [{kind,title,body,actions}]=calls
@@ -237,4 +238,73 @@ test('the modal renders aliases and blocks rehearsal when no draft is readable',
  vm.runInContext("lineReviewAction('lineReview:start')",browser)
  vm.runInContext("lineReviewAction('lineReview:health')",browser)
  assert.deepEqual(calls.slice(1),['close',11])
+})
+
+const {inspectLineSafety,lineSafetyPin,lineSafetyDiff}=require('../console/line-safety.js')
+function safetyInput(){
+ const s=sample()
+ return {
+  context:{...context,localFresh:true,forward:1,mihomo:'运行中'},
+  sample:{...s,proxy:fixture()},core:core(s),
+  local:{counts:[3,0,0,0,0],more:0,apps:s.apps.map(({app})=>({app,via:1,other:0,v6:0,v6Other:0,unknown:0}))},
+  preflight:review(),returnTypeKnown:true
+ }
+}
+const states=input=>Object.fromEntries(inspectLineSafety(input).map(r=>[r.id,r.status]))
+test('no combination of historical observations can establish end-to-end protection or an independent rollback',()=>{
+ const input=safetyInput()
+ const checks=states(input)
+ assert.equal(Object.keys(checks).length,15)
+ for(const id of ['mapping','protocols','rollback'])assert.equal(checks[id],'unknown')
+ for(const id of ['path','pending','snapshot','service','local','link','app0','app1','app2','traffic','candidate','original'])assert.equal(checks[id],'ok',id)
+ assert.equal(begin(lineDrillPlan(input.preflight,input.core)).phase,'waiting')
+ assert.equal(states(input).rollback,'unknown')
+})
+test('a service failure, pending recovery, drift and stale readings have separate outcomes',()=>{
+ for(const [change,id,expected] of [
+  [{pending:true},'pending','blocked'],[{forward:0},'service','blocked'],[{mihomo:'未运行'},'service','blocked'],
+  [{mihomo:null},'service','unknown'],[{local:'drift'},'path','blocked'],[{match:false},'app0','unknown'],
+  [{localFresh:false},'app1','unknown'],[{stale:true},'traffic','unknown'],[{stale:true},'original','unknown'],
+  [{counts:null},'traffic','unknown'],[{stale:true},'snapshot','unknown']
+ ]){
+  const input=safetyInput()
+  Object.assign(input.context,change)
+  assert.equal(states(input)[id],expected,id)
+ }
+})
+test('independent app evidence covers missing observations, cross-interface routes and direct egress',()=>{
+ const input=safetyInput()
+ input.local.apps[0].via=0
+ input.local.apps[1].v6Other=1
+ input.sample.apps[2].direct=1
+ input.core=core(input.sample)
+ const result=states(input)
+ assert.deepEqual([result.app0,result.app1,result.app2],['unknown','blocked','blocked'])
+ input.local=null;input.sample=null
+ assert.equal(states(input).app2,'unknown')
+})
+test('candidate risk and original fallback evidence never share the same result',()=>{
+ for(const [change,expected] of [[{alive:false},'blocked'],[{type:'direct'},'blocked'],[{age:286},'unknown'],[{age:285},'ok']]){
+  const input=safetyInput()
+  Object.assign(input.sample.proxy.nodes[0],change)
+  input.preflight=review(input.sample.proxy)
+  assert.equal(states(input).original,expected)
+  assert.equal(states(input).candidate,'ok')
+ }
+ const input=safetyInput()
+ input.preflight=review(input.sample.proxy,{},'n3')
+ assert.equal(states(input).candidate,'blocked')
+})
+test('pinned status excludes selector identifiers and details, missing evidence remains unknown',()=>{
+ const input=safetyInput()
+ const rows=inspectLineSafety(input)
+ const pin=lineSafetyPin(rows)
+ assert.equal(Object.keys(pin).length,13)
+ assert.ok(Object.isFrozen(pin)&&!pin.original&&!pin.candidate)
+ assert.ok(Object.values(pin).every(x=>['ok','blocked','unknown'].includes(x)))
+ input.context.stale=true
+ const changed=lineSafetyDiff(inspectLineSafety(input),pin).filter(r=>r.changed)
+ assert.ok(changed.some(r=>r.id==='app1'&&r.previous==='ok'&&r.status==='unknown'))
+ assert.ok(changed.every(r=>r.id!=='original'&&r.id!=='candidate'))
+ assert.equal(pin.snapshot,'ok')
 })

@@ -83,6 +83,7 @@ function inspectLine(proxy,groupId,candidateId,context={}){
  const nextExit=lineExit(candidateId,groups,nodes,new Set(group?[groupId]:[]))
  const current=summarize(group?.now,currentExit),candidate=summarize(candidateId,nextExit)
 
+ const selectorStart=reasons.length
  if(!group)block('group','快照中找不到该策略组。')
  else{
   if(lineTypeOf(group)!=='selector')block('selector','此组不属于手动选择型策略组。')
@@ -116,6 +117,7 @@ function inspectLine(proxy,groupId,candidateId,context={}){
  if(proxy&&(proxy.totalGroups>groups.size||[...groups.values()].some(g=>g.total>lineMembers(g).length))){
   review('truncatedGroups','策略组快照有截断，影响范围可能更大。')
  }
+ const selectorFindings=reasons.slice(selectorStart).filter(r=>!['currentCycle','currentUnknown'].includes(r.code))
  const domain=Array.isArray(context.counts)?context.counts[5]:null
  const viaDomain=Array.isArray(context.counts)?context.counts[8]:null
  const directDomain=Array.isArray(context.counts)?context.counts[9]:null
@@ -134,21 +136,23 @@ function inspectLine(proxy,groupId,candidateId,context={}){
 
  const level=reasons.some(reason=>reason.level==='blocked')?'blocked':reasons.length?'review':'ok'
  const title={blocked:'预检未通过',review:'需人工复核',ok:'快照内未发现阻断项'}[level]
- return {level,title,reasons,unverified,current,candidate,dependents,age}
+ return {level,title,reasons,selectorFindings,unverified,current,candidate,dependents,age}
 }
 
 function lineReviewContext(sample){
- const age=Number.isFinite(sample?.at)?(Date.now()-sample.at)/1000:null
+ const now=Date.now()
+ const age=Number.isFinite(sample?.at)?(now-sample.at)/1000:null
  const recent=typeof observation==='object'?observation:null
  let local=typeof watch==='object'?watch.local.finding?.code:null
+ const localFresh=!!recent?.counts&&!recent.error&&Number.isFinite(recent.at)&&recent.at<=now&&now-recent.at<=lineAgeLimit*1000
  if(recent?.error)local='read'
- else if(recent?.counts){
-  const elapsed=Date.now()-recent.at
-  local=elapsed<0||elapsed>300000?'stale':recent.counts[1]?'other':
+ else if(recent?.counts&&!['read','drift'].includes(local)){
+  local=!localFresh?'stale':recent.counts[1]?'other':
    recent.apps?.some(a=>a.v6Other>0)?'v6other':recent.counts[2]||recent.ipv6?.[4]?'v6':
    !recent.ipv6||recent.more||recent.counts[3]||recent.counts[4]?'scope':null
  }
- return {match:reference[0]==='match',pending:snapshot==='pending',ready:!!state&&!loading&&!problem,
+ const drift=!sample&&typeof watch==='object'&&watch.gateway.finding?.code==='path'
+ return {match:reference[0]==='match'&&!drift,pending:snapshot==='pending',ready:state?.active?.length===1&&!loading&&!problem,localFresh,
   stale:age===null||age<0||age>lineAgeLimit,age,counts:sample?.counts,skipped:sample?.skipped,
   forward:sample?.stats?.[0],udpDirect:sample?.udp?.[1],mihomo:sample?.states?.[0],local}
 }
@@ -171,7 +175,7 @@ function lineReviewCard(title,selection){
 }
 let lineReview=null
 const lineReasons={
- refresh:'联查快照已更新',failed:'联查失败或样本已失效',expired:'快照或候选延迟已过期',
+ refresh:'联查快照已更新',failed:'联查失败或样本已失效',expired:'快照或线路延迟已过期',
  path:'本机路径或保护条件已变化',draft:'草稿或网关关联已变化',closed:'窗口已关闭',
  cancel:'已取消演练',timeout:'20 秒内未确认',clock:'计时异常',simulate:'模拟联查失败'
 }
@@ -229,10 +233,12 @@ function openLineReview(groupId,candidateId){
  if(!sample?.proxy||lineReview)return
  const evidence=lineEvidence(groupId,candidateId)
  const {preflight,core,draft,plan}=evidence
- const age=preflight.candidate.age
- const node=sample.proxy.nodes.find(n=>n.id===preflight.candidate.exitId)
- const expiry=age!=null&&age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
- lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide}
+ const expiry=Math.min(...[preflight.current,preflight.candidate].map(choice=>{
+  const node=sample.proxy.nodes.find(n=>n.id===choice.exitId)
+  return choice.age!=null&&choice.age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
+ }))
+ const safety=lineSafetyRows(evidence)
+ lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide,safety}
  const tone=plan.blocked?'red':plan.review?'amber':'teal'
  const groups=preflight.dependents.map(id=>esc(proxyAlias(id))).join('、')
  const guard=preflight.reasons.some(x=>['interface','path','pending'].includes(x.code))
@@ -244,7 +250,8 @@ function openLineReview(groupId,candidateId){
  const policy=draft&&!hide&&core.draftBlocked?button('lineReview:policy','策略验证','branch','textBtn'):''
  dialog('lineReview','线路切换风险预检',`<div class="lineReview">
   <div class="lineReviewHead"><div><strong>${esc(proxyAlias(groupId))}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
-   ${tag(plan.blocked?'预检未通过':plan.review?'需人工复核':'快照内未发现阻断项',tone)}</div>
+   ${tag(plan.blocked?'演练预检未通过':plan.review?'需人工复核':'可离线演练',tone)}</div>
+  ${lineSafetyDetails(safety)}
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
   ${lineCoreTable(evidence)}
@@ -258,13 +265,15 @@ function checkLineReview(){
  const view=lineReview
  if(!view)return false
  if(proxyView.current!==view.sample){invalidateLineReview('refresh');return false}
- const {preflight,draft,wire,core,context,plan}=lineEvidence(view.groupId,view.candidateId)
+ const evidence=lineEvidence(view.groupId,view.candidateId)
+ const {preflight,draft,wire,core,context,plan}=evidence
  const prior=view.preflight
  let reason=''
- if(context.stale!==view.context.stale||lineReviewExpired())reason='expired'
+ if(context.stale!==view.context.stale||view.context.localFresh&&!context.localFresh||lineReviewExpired())reason='expired'
  else if(draft!==view.draft||wire!==view.wire||core.linked!==view.core.linked||hide!==view.masked)reason='draft'
  else if(plan.blocked!==view.plan.blocked||preflight.current.id!==prior.current.id||preflight.candidate.exitId!==prior.candidate.exitId||
   JSON.stringify(preflight.reasons)!==JSON.stringify(prior.reasons)||JSON.stringify(core)!==JSON.stringify(view.core))reason='path'
+ else if(JSON.stringify(lineSafetyRows(evidence))!==JSON.stringify(view.safety))reason='path'
  if(reason){invalidateLineReview(reason);return false}
  if(view.plan.phase==='waiting'){
   advanceLine('tick')
@@ -285,7 +294,8 @@ function renderLineDrill(){
   <div class="lineReviewHead"><strong>${proxyAlias(groupId)}</strong>${tag(status,confirmed&&!plan.review?'teal':'amber')}</div>
   <div class="lineSimulation">${kv('演练前',proxyAlias(plan.original))}${kv('候选',proxyAlias(plan.candidate))}${kv('当前模拟值',proxyAlias(plan.selected))}</div>
   ${detail}${plan.review?'<strong class="amber">仍有待核对项，演练不会消除证据缺口。</strong>':''}
-  <p class="lineReviewNote">网络和草稿均未改变。未连接网关或验证实际出口。</p></div>`,
+  ${waiting?'':lineSafetyDetails(lineReview.safety)}
+  <p class="lineReviewNote">实际变更已锁定。演练不访问网关，不修改网络或草稿。</p></div>`,
   actions,waiting?button('lineReview:cancel','取消并回退'):button('dismiss','关闭'))
 }
 function lineReviewAction(key){
