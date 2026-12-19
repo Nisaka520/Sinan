@@ -1,0 +1,42 @@
+name: Sign verified release files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  sign:
+    if: github.repository == 'Nisaka520/Sinan' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check every published file against the reviewed manifest
+        run: python3 scripts/release_subjects.py "$RUNNER_TEMP/subjects"
+      - name: Sign releases
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/subjects/releases.txt
+          predicate-type: https://github.com/Nisaka520/Sinan/attestations/release-integrity/v1
+          predicate: '{"manifest":"docs/release-sha256.txt","group":"releases","claim":"SHA-256 verified against published release files and their archive contents."}'
+          create-storage-record: false
+      - name: Sign packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/subjects/packages.txt
+          predicate-type: https://github.com/Nisaka520/Sinan/attestations/release-integrity/v1
+          predicate: '{"manifest":"docs/release-sha256.txt","group":"packages","claim":"SHA-256 verified against published release files and their archive contents."}'
+          create-storage-record: false
+      - name: Sign programs
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/subjects/programs.txt
+          predicate-type: https://github.com/Nisaka520/Sinan/attestations/release-integrity/v1
+          predicate: '{"manifest":"docs/release-sha256.txt","group":"programs","claim":"SHA-256 verified against published release files and their archive contents."}'
+          create-storage-record: false
