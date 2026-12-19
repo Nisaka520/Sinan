@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.5.0'
+out=dist/'release'/'0.6.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.5.0-Source.zip'
-console='RouteDeck-Console-0.5.0-x64.zip'
-preview='RouteDeck-0.5.0.html'
+source='RouteDeck-0.6.0-Source.zip'
+console='RouteDeck-Console-0.6.0-x64.zip'
+preview='RouteDeck-0.6.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -53,7 +53,7 @@ def literal(path,pattern):
 exe=dist/'Console'/'RouteDeck.Console.exe'
 embedded=Path('work/console.html').read_bytes()
 fixture=(dist/'RouteDeck-Console.html').read_bytes()
-if embedded not in exe.read_bytes() or b'192.0.2.' in embedded or b'window.sampleDeck=(()' in embedded:
+if embedded not in exe.read_bytes() or b'192.0.2.' in embedded or b'window.sampleDeck=(()' in embedded or b'window.assetSample=' in embedded:
     raise RuntimeError('Stale or sample-filled control console')
 if any(literal(exe,k) for k in ('netsh.exe','--commit','--repair','--recover','runas','192.0.2.57')):
     raise RuntimeError('Unexpected administrative or test entry in console')
@@ -87,7 +87,8 @@ include=['README.md','项目进度.md','验收记录.md','package.json','.gitign
 include+=['vendor/webview2/'+s for s in demos[1:]]
 include+=['live/Health.cs','live/Rescue.cs','断网自救.md','tests/rollback.py']+linux_files
 include+=['console/'+f for f in ['ConsoleHost.cs','app.js','icons.js','styles.css','index.html',
-         'fixture.js','drill.js','使用说明.md']]
+         'fixture.js','drill.js','使用说明.md','Catalog.cs','AssetBridge.cs','assets.css','assets.js','asset-fixture.js']]
+include+=['tests/CatalogChecks.cs','tests/assets_ui.py']
 include+=['scripts/console.ps1','scripts/console-page.ps1','tests/ConsoleChecks.cs','tests/console_host.py','tests/console_ui.py']
 for entry in include:
     p=Path(entry)

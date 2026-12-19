@@ -15,11 +15,12 @@ internal sealed class LinuxStatus:ScreenBase {
     readonly State link;
     readonly string key;
     readonly bool fixture;
+    readonly bool fromAsset;
     bool pending;
 
-    internal LinuxStatus(State s,string suggested,bool sample):base("枢径 RouteDeck Live    /    小主机状态",738,574){
+    internal LinuxStatus(State s,string suggested,bool sample,LinuxProfile asset=null):base("枢径 RouteDeck Live    /    小主机状态",738,574){
         StartPosition=FormStartPosition.CenterParent;
-        link=s;fixture=sample;
+        link=s;fixture=sample;fromAsset=asset!=null;
         key="linux-"+new Guid(s.guid).ToString("N");
         LabelAt("小主机状态",26,18,238,38,17,White,true);
         var badge=LabelAt(sample?"离线样本  /  未连接":"SSH  /  只读查询",473,18,237,38,10,Amber,true);
@@ -59,7 +60,12 @@ internal sealed class LinuxStatus:ScreenBase {
         };
         address.Text=Addr.InLan(link.ip,link.prefix,suggested)?suggested:"";
         port.Text="22";
-        if(sample)user.Text="operator";
+        if(fromAsset){
+            if(asset.address!=suggested||address.Text!=suggested)throw new InvalidOperationException("设备不在当前子网。");
+            port.Text=asset.port.ToString();user.Text=asset.user;identity.Text=asset.identity;
+            save.Visible=forget.Visible=false;
+            Report("设备台账的独立连接。请核对地址后查询，临时调整不会保存。",Amber);
+        }else if(sample)user.Text="operator";
         else {
             try{
                 var p=Vault.Load<LinuxProfile>(key);
@@ -78,13 +84,13 @@ internal sealed class LinuxStatus:ScreenBase {
         };
         clear.Click+=delegate{identity.Clear();};
         save.Click+=delegate{
-            if(fixture||pending)return;
+            if(fixture||pending||fromAsset)return;
             try{Vault.Save(key,Fields());Report("已为当前网卡加密保存连接信息。没有复制密钥。",Green);}
             catch(InvalidOperationException ex){Report(ex.Message,Red);}
             catch(Exception){Report("无法保存，请检查本地目录权限。",Red);}
         };
         forget.Click+=delegate{
-            if(fixture||pending)return;
+            if(fixture||pending||fromAsset)return;
             if(MessageBox.Show(this,"清除该网卡保存的连接信息？密钥文件会保留。","清除记录",MessageBoxButtons.YesNo,
               MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             try{
@@ -117,9 +123,11 @@ internal sealed class LinuxStatus:ScreenBase {
         KeyDown+=delegate(object o,KeyEventArgs e){if(e.KeyCode==Keys.Escape)Close();};
     }
     void Available(bool enabled){
-        save.Enabled=forget.Enabled=browse.Enabled=enabled;
+        save.Enabled=forget.Enabled=enabled&&!fromAsset;
+        browse.Enabled=enabled;
         query.Enabled=enabled&&HostProbe.Client()!=null;
-        address.ReadOnly=port.ReadOnly=user.ReadOnly=!enabled;
+        address.ReadOnly=!enabled||fromAsset;
+        port.ReadOnly=user.ReadOnly=!enabled;
     }
     LinuxProfile Fields(){
         int number;

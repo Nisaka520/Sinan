@@ -31,6 +31,8 @@ internal sealed partial class ConsoleHost {
         File.WriteAllText(Path.Combine("work","console-read.log"),"PASS real read-only renderer, display masking and live counters");
 #else
         await Expect("!demo && state && plans[1] && which()===0 && !loading");
+        TestCatalog();
+        await TestAssetPage();
         await core.ExecuteScriptAsync("act('preview1')");
         await Expect("document.querySelectorAll('.stepGrid p').length>=7");
         await core.ExecuteScriptAsync("$('separate').click()");
@@ -53,7 +55,7 @@ internal sealed partial class ConsoleHost {
         RestoreWindow();
         await core.ExecuteScriptAsync("act('refresh')");
         await Expect("revision===3 && !loading");
-        File.WriteAllText(Path.Combine("work","console-test.log"),"PASS native WebView2, commands, profile draft, evidence, rehearsal, counters, tray, refresh");
+        File.WriteAllText(Path.Combine("work","console-test.log"),"PASS native WebView2, commands, profile draft, evidence, rehearsal, counters, tray, refresh, SQLite, DPAPI, identity boundaries and rollback");
 #endif
         Environment.ExitCode=0;exiting=true;Close();
     }

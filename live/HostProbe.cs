@@ -16,6 +16,9 @@ public sealed class LinuxProfile {
     internal void Validate(State s){
         if(!s.connected||!s.hardware||s.addressCount!=1||!Addr.InLan(s.ip,s.prefix,address))
             throw new InvalidOperationException("请使用当前物理网卡所在子网内的单台主机 IPv4 地址。");
+        ValidateIdentity();
+    }
+    internal void ValidateIdentity(){
         if(port<1||port>65535)throw new InvalidOperationException("端口应为 1 至 65535。");
         if(!Regex.IsMatch(user??"",@"\A[a-zA-Z_][a-zA-Z0-9_.-]{0,63}\z"))
             throw new InvalidOperationException("请填写 Linux 用户名，使用字母或下划线开头。");

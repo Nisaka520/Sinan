@@ -29,9 +29,11 @@ window.sampleDeck=(()=>{
  }
  const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
  return {receive(cmd,emit){
+  if(cmd.startsWith('inv:'))return window.assetSample(cmd,emit)
   let [op,...args]=cmd.split('|')
   const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
   if(op==='ready'){
+   window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()
    const meter=()=>emit({kind:'meter',samples:[...buf],revision})

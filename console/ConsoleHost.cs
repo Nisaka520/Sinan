@@ -57,6 +57,7 @@ internal sealed partial class ConsoleHost:Form {
         FormClosed+=delegate{timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();};
         timer.Tick+=async delegate{await Sample();};
 #if DECKTEST
+        FormClosed+=delegate{if(File.Exists(catalogFile))File.Delete(catalogFile);};
         ShowInTaskbar=false;Opacity=0;
 #endif
         Shown+=async delegate{try{await Initialize();}catch{Fail("无法加载 WebView2。请完整解压并检查运行时。");}};
@@ -111,7 +112,7 @@ internal sealed partial class ConsoleHost:Form {
             if(e.Source!="about:blank")return;
             string cmd;
             try{cmd=e.TryGetWebMessageAsString();}catch{return;}
-            if(String.IsNullOrEmpty(cmd)||cmd.Length>256)return;
+            if(String.IsNullOrEmpty(cmd)||cmd.Length>(cmd.StartsWith("inv:",StringComparison.Ordinal)?8192:256))return;
             // Dispatch after the WebView callback returns. Native modal dialogs require a free message loop.
             BeginInvoke((Action)(async delegate{try{await Dispatch(cmd);}catch{Error("未能完成操作，请刷新后重试。");}}));
         };
@@ -220,10 +221,11 @@ internal sealed partial class ConsoleHost:Form {
     async Task Dispatch(string command){
         if(IsDisposed||inDialog)return;
         if(command=="ready"){
-            if(!ready){ready=true;await RefreshData();}
+            if(!ready){ready=true;Inventory("inv:read");await RefreshData();}
             return;
         }
         if(!ready)return;
+        if(command.StartsWith("inv:",StringComparison.Ordinal)){Inventory(command);return;}
         switch(command){
           case "min":WindowState=FormWindowState.Minimized;return;
           case "max":MaximizedBounds=Screen.FromControl(this).WorkingArea;WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;return;

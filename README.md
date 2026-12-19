@@ -1,11 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心。推荐从 0.5.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.6.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.5.0 Windows | RouteDeck.Console.exe | 新版 WebView2 控制台，集成网卡、拓扑、实时流量、方案管理、中断演练、小主机只读查询和断网保护。禁止改网。 |
-| Console 0.5.0 HTML | RouteDeck-Console.html | 浏览器直接预览七个页面和五种失联演练。只使用示例数据。 |
+| Console 0.6.0 Windows | RouteDeck.Console.exe | WebView2 控制台，含本机设备库、关系图、SSH 身份管理、网卡、流量、方案管理、Linux 只读查询和断网保护。禁止改网。 |
+| Console 0.6.0 HTML | RouteDeck-Console.html | 浏览器预览九个页面、八台示例设备和五种失联演练。仅使用内存样本。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -16,7 +16,7 @@
 
 ## 使用说明
 
-- [新版控制台指南](console/使用说明.md) 包含启动、方案导入、拓扑、断网演练和网络访问边界。
+- [新版控制台指南](console/使用说明.md) 包含设备登记、SSH 身份绑定、本机数据位置、方案导入、断网演练和网络访问边界。
 - [断网自救](断网自救.md) 说明何时回退、保护范围、服务入口检测及离线恢复操作。
 - [Linux 离线保护](linux/离线保护.md) 说明小主机保护程序的部署条件、流程和限制。
 - [项目进度](项目进度.md) 对照最初的五组产品需求，区分已交付、只做演练和待联调的部分。
@@ -26,7 +26,7 @@
 
 ## 构建
 
-Windows x64，.NET Framework 4.8 和系统 C# 编译器。新版控制台和桌面演练版需要 Microsoft Edge WebView2 Runtime。Windows 交付包未代码签名。各命令从仓库根目录执行。
+Windows x64，.NET Framework 4.8 和系统 C# 编译器。新版控制台和桌面演练版需要 Microsoft Edge WebView2 Runtime。设备库使用系统 winsqlite3.dll，无需安装数据库服务。Windows 交付包未代码签名。各命令从仓库根目录执行。
 
 ~~~powershell
 .\scripts\bundle.ps1
@@ -50,15 +50,16 @@ python scripts/package.py
 - npm test 只运行 JavaScript 模型测试，使用 Node.js 24，无第三方 npm 依赖。
 - 完整验证另外依赖 Python、Playwright 和 Edge。默认不读取真实网卡。加 -ReadOnly 才会读取真实接口、路由和流量计数器，结果只打印数目和测试状态。可选的本地兼容检查 work\LiveChecks.exe --read-only --verify-import 只解析当前用户 _netapp 目录下旧工具源码的三个常量，不会保存或回显地址。
 - -FullTime 会按真实时间等待确认期。浏览器剪贴板测试使用替身。窗口测试用内存网卡，断开的是测试用父进程。模拟测试不会执行生产写入适配器。
+- tests/CatalogChecks.cs 在 work 中创建临时 SQLite 库，测试加密、事务、并发冲突和界面消息。tests/assets_ui.py 用 Edge 离线上下文检查演练版设备流程、图形和遮罩。测试宿主不访问正式设备库。
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
-- 打包按白名单取文件。dist/release/0.5.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.6.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 
 | 目录 | 内容 |
 | --- | --- |
-| console | 新版控制台前端、WebView2 宿主、只读消息处理程序及浏览器样本 |
+| console | 控制台前端、WebView2 宿主、网络只读查询、本机资产库、独立凭据窗口及浏览器样本 |
 | live | Windows 只读查询、实机切换事务、内存演练、Linux 单机状态、加密存储、流量计数、管理员确认与回退 |
 | desktop | WebView2 宿主、窗口和托盘、演练用独立倒计时 |
 | src | 原生 HTML、CSS 与 JavaScript 模型、设备图、分流规则和离线方案 |

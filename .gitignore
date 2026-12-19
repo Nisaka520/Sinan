@@ -13,6 +13,8 @@ node_modules/
 *.user
 *.dmp
 *.bak
+*.db
+*.db-*
 __pycache__/
 *.pyc
 *.next
