@@ -3,6 +3,9 @@ const $=sel=>document.querySelector(sel)
 const modal=$('dialog'),host=window.chrome?.webview
 const d=new Deck()
 const paths={
+ mobile:'M7 2h10v20H7zM10 18h4',storage:'M4 4h16v16H4zM4 12h16M7 8h2m-2 8h2',
+ cloud:'M7 18a5 5 0 0 1 0-10 6 6 0 0 1 11 2 4 4 0 0 1 0 8Z',
+ wifi:'M2 8q10-8 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 19v1',
  home:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z',
  map:'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4m-7 4v-4h14v4',
  shared:'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
@@ -37,7 +40,8 @@ const dot=cls=>`<i class="dot ${cls}"></i>`
 const nav=['总览与切换','设备拓扑','共享策略','进程分流','实时流量','运维日志','系统设置']
 const glyphs=['home','map','shared','fork','traffic','logs','settings']
 const log=[]
-let page=0,topology=0,tray=false,dialogType='',origin,beat,toastId,probing=false,probeId
+let page=0,tray=false,dialogType='',origin,beat,toastId,probing=false,probeId
+let compactEvents=true
 let folded=matchMedia('(max-height:680px)').matches
 matchMedia('(max-height:680px)').onchange=e=>{folded=e.matches;eventsView()}
 function record(msg,level='INFO'){
@@ -89,7 +93,7 @@ function signals(){
  <strong>${main}</strong>${details}${i<3?icon('right',14):''}</div>`
  const status=no?'未知':off?'解析不可用':d.dnsFailed?'DNS 部分写入':'解析正常'
  const ip=(key,val)=>`<div class="ip"><span>${key}</span><code>${val}</code></div>`
- const ok=d.exit==='ok'&&!no&&!off&&!probing
+ const ok=exitStatus()==='ok'&&!no&&!off&&!probing
  return `<section class="signals">
  ${signal(0,'已配置路径',no?'unknown':c.mode,amb?'多默认网关':invalid?'仅展示':PLANS[c.mode].name,invalid?ip('接口',NIC[d.nic].ip):ip('网关',amb?DIRECT+' / '+SPLIT:c.gw))}
  ${signal(1,'DNS 健康',no?'unknown':off||d.dnsFailed?'danger':'direct',status,no?ip('主','—'):c.dns.map((val,i)=>ip(i?'备':'主',val)).join(''))}
@@ -116,15 +120,16 @@ function stage(){
  </section>
  <section class="shared"><div class="sectionTitle"><h2>${icon('shared',19)}全网共享线路</h2></div>
  <span class="risk">${icon('warn',14)}影响局域网与热点设备</span>
- <dl><div><dt>共享网关</dt><dd>${SPLIT}</dd></div><div><dt>在线下挂设备</dt><dd>12 <span>台</span></dd></div><div><dt>当前分流策略组</dt><dd>AUTO</dd></div></dl>
+ <dl><div><dt>共享网关</dt><dd>${SPLIT}</dd></div><div><dt>在线下挂设备</dt><dd>${impacted().length} <span>台</span></dd></div><div><dt>当前分流策略组</dt><dd>${policy.group}</dd></div></dl>
  <small>本机切换不会更改此处的共享策略。</small>${button('nav2',icon('lock')+'进入共享策略'+icon('right'),'sharedBtn')}</section></div>`
 }
 function rows(count){
  return log.slice(0,count).map(([time,level,text])=>`<div class="log"><time>${time}</time><b class="${level}">${level}</b><span>${text}</span></div>`).join('')
 }
 function eventsView(){
- $('#events').innerHTML=`<div class="row">${button('fold',icon('down',14)+'最近事件','fold '+(folded?'folded':''),false,`aria-expanded="${!folded}"`)}<small>内存示例 · 默认不导出</small>
- ${button('evidence',icon('rescue')+'离线救援与快照证据','evidence')}</div>${folded?'':rows(3)}`
+ const collapsed=page?compactEvents:folded
+ $('#events').innerHTML=`<div class="row">${button('fold',icon('down',14)+'最近事件','fold '+(collapsed?'folded':''),false,`aria-expanded="${!collapsed}"`)}<small>内存示例 · 默认不导出</small>
+ ${button('evidence',icon('rescue')+'离线救援与快照证据','evidence')}</div>${collapsed?'':rows(3)}`
 }
 function trayInfo(){
  return `<div class="trays">${[false,true].map(light=>`<div class="${light?'light':''}">${[16,24,32].map(n=>`<span>${brand(n,light)}${n}px</span>`).join('')}</div>`).join('')}</div>
@@ -132,25 +137,12 @@ function trayInfo(){
  <label class="toggle"><input type="checkbox" class="trayOption" ${tray?'checked':''}>关闭时最小化到托盘 · 本次有效</label>
  <p>${host?'双击托盘图标恢复窗口，右键菜单可完全退出。':'浏览器只模拟窗口与托盘行为。'}</p>`
 }
-function extension(){
- const intro=['','切换布局，预览自有设备关系。','影响局域网与热点设备。在此预览中共享设置保持只读。','应用规则将在发起连接的设备上生效。','网卡与代理内核将分别统计，避免重复计数。','当前会话中的演练记录，退出后清空。','普通权限 · 偏好只在当前会话生效。']
- const fields=[[],[],['共享网关 / '+SPLIT,'在线设备 / 12 台','策略组 / AUTO','计划接入 · 独立授权与影响范围确认'],['规则优先级','应用路径 / 进程名','策略 / 直连或分流','命中记录与例外'],['网络接口 / 以太网 2','上传与下载速率','累计用量与采样区间','按应用查看']]
- let contents=''
- if(page===1){
-  const graphs=['M200 100 50 165M200 100 350 165M200 100V30','M200 100 50 165 200 30 350 165 50 165M200 100 350 165M200 100V30','M200 30V125M50 165V125H350V165']
-  contents=`<div class="tabs">${['星型','网状','树状'].map((t,i)=>button('topo'+i,t,i===topology?'chosen':'')).join('')}</div>
-  <svg class="graph" viewBox="0 0 400 200"><path stroke="var(--accent-split)" fill="none" stroke-width="1.5" d="${graphs[topology]}"/>
-  ${[['主路由',200,30],['小主机',200,100],['此电脑',50,165],['热点终端',350,165]].map(([t,x,y])=>`<rect x="${x-42}" y="${y-15}" width="84" height="30" rx="4"/><text x="${x}" y="${y+5}">${t}</text>`).join('')}</svg>`
- }else if(page===6)contents=trayInfo()
- else if(page===5)contents=rows(100)
- else contents=fields[page].map(t=>`<div class="placeholder">${icon('lock')}${t}</div>`).join('')
- return `<section class="extension ${page===2?'shared':''}"><h2>${icon(glyphs[page],20)}${nav[page]} ${page<5?'<span class="badge">架构预览</span>':''}</h2><p>${intro[page]}</p>${contents}</section>`
-}
 function render(){
  const prev=document.activeElement?.dataset.do
+ $('main').classList.toggle('subpage',page!==0)
  header()
  banner()
- $('#view').innerHTML=page?extension():toolbar()+signals()+stage()
+ $('#view').innerHTML=page?labPage():toolbar()+signals()+stage()
  eventsView()
  if(prev&&!modal.open)document.querySelector('[data-do="'+prev+'"]')?.focus({preventScroll:true})
 }
@@ -208,21 +200,23 @@ function commit(mode){
  cancelProbe()
  record(d.pending.id+' 快照已锁定 · 开始模拟写入')
  waitView('正在写入并回读…')
- setTimeout(()=>{
-  if(!d.apply(Date.now()))return
+ const activate=(remaining=20000)=>{
+  if(!d.apply(guardClock()))return
+  d.deadline-=20000-remaining
   record('已写入 '+PLANS[mode].name+'，等待确认','CHECK')
   render()
   guard()
- },400)
+ }
+ setTimeout(()=>independent?armNative(activate):activate(),400)
 }
 function guard(){
- const bad=d.dnsFailed||d.scene==='offline'||d.scene==='unknown'
+ const bad=d.dnsFailed||!!hostIssue()||d.scene==='unknown'
  const checks=[
  ['网关回读',d.config.gw,'direct'],
  ['DNS 有序写入',d.dnsFailed?'部分写入':d.config.dns.join(' → '),d.dnsFailed?'danger':'direct'],
- ['主机可达',d.scene==='offline'?'不可达':d.scene==='unknown'?'未验证':'可达',d.scene==='offline'?'danger':d.scene==='unknown'?'warn':'direct'],
- ['外部出口探测',d.exit==='timeout'?'未知 · 检测超时':d.exit==='offline'?'未知 · 断网':'已探测',d.exit==='ok'?'direct':'unknown']]
- openBox('guard','保留新配置？',`<div class="guardHead"><div>${PLANS[d.target].name}<small>快照 ${d.pending.id} · 未确认自动恢复</small></div><b id="seconds">20 s</b></div>
+ ['主机可达',hostIssue()||'可达',hostIssue()?'warn':'direct'],
+ ['外部出口探测',d.exit==='timeout'?'未知 · 检测超时':d.exit==='offline'?'未知 · 断网':exitStatus()==='ok'?'已探测':'未知 · 待核验',exitStatus()==='ok'?'direct':'unknown']]
+ openBox('guard','保留新配置？',`<div class="guardHead"><div>${PLANS[d.target].name}<small>快照 ${d.pending.id} · 未确认自动恢复 · ${protection}</small></div><b id="seconds">20 s</b></div>
  <div id="countLive" class="sr" aria-live="assertive" aria-atomic="true"></div><div class="meter"><div></div></div><div class="checks">${checks.map(([k,v,t])=>`<div>${k}<b class="${t}">${dot('')}${v}</b></div>`).join('')}</div>
  <p>${d.exit==='timeout'?'外部出口未知，仍可手动保留或撤销。':bad?'核验存在异常，建议立即恢复。':'仅影响当前网卡。按 Esc 可立即恢复。'}</p>
  <label class="toggle"><input type="checkbox" id="lose">演练撤销时原网卡离线</label>
@@ -230,7 +224,7 @@ function guard(){
  let last
  const tick=()=>{
   if(d.phase!=='guard')return
-  const ms=Math.max(0,d.deadline-Date.now())
+  const ms=Math.max(0,d.deadline-guardClock())
   const n=Math.ceil(ms/1000)
   $('.meter div').style.transform='scaleX('+ms/20000+')'
   if(n!==last){
@@ -244,16 +238,17 @@ function guard(){
  beat=setInterval(tick,100)
  tick()
 }
-function keep(){
- if(!d.keep(Date.now()))return recover('确认超时')
+function keep(now=guardClock()){
+ if(bridgePending)return nativeDecision(true,'确认超时')
+ if(!d.keep(now))return recover('确认超时')
  clearInterval(beat)
  const msg='已保留'+PLANS[d.config.mode].name+' · 上次配置可恢复'
  record(msg,'OK')
  dismiss();render();toast(msg)
  $('[data-do="manual"]').focus({preventScroll:true})
 }
-function recover(reason){
- const lost=$('#lose')?.checked
+function recover(reason,lost=$('#lose')?.checked){
+ if(bridgePending)return nativeDecision(false,reason)
  if(!d.restore())return
  clearInterval(beat)
  cancelProbe()
@@ -313,10 +308,17 @@ function evidence(){
  $('#cmd').textContent=recoveryText(snap)
 }
 async function copy(id){
+ const names={devices:'deviceJSON',rules:'ruleText'}
+ id=names[id]||id
  const el=$('#'+id),label=$('#copyResult')
  try{
-  await navigator.clipboard.writeText(el.textContent)
+  await navigator.clipboard.writeText(el.value??el.textContent)
  }catch{
+  if(el.tagName==='TEXTAREA'){
+   el.select()
+   label.textContent=document.execCommand('copy')?'已复制文本':'已选中文本，请按 Ctrl+C'
+   return
+  }
   const range=document.createRange()
   range.selectNodeContents(el)
   const selection=getSelection()
@@ -324,7 +326,7 @@ async function copy(id){
   if(!document.execCommand('copy')){label.textContent='已选中文本，请按 Ctrl+C';return}
   selection.removeAllRanges()
  }
- label.textContent=id==='json'?'快照已复制':'命令已复制'
+ label.textContent=id==='json'?'快照已复制':id==='cmd'?'命令已复制':'已复制文本'
 }
 function environment(){
  if(d.locked)return
@@ -337,7 +339,7 @@ function probe(){
  render()
  probeId=setTimeout(()=>{
   probing=false;d.exit=d.measure()
-  record('按需 HTTPS 出口检测（模拟） · '+(d.exit==='ok'?'已返回示例结果':d.exit==='timeout'?'超时，出口未知':'出口未知'),d.exit==='ok'?'OK':'WARN')
+  record('按需 HTTPS 出口检测（模拟） · '+(exitStatus()==='ok'?'已返回示例结果':d.exit==='timeout'?'超时，出口未知':'出口未知'),exitStatus()==='ok'?'OK':'WARN')
   render()
   toast(log[0][2])
  },650)
@@ -368,7 +370,6 @@ function act(k){
  if(k.startsWith('plan-'))return preview(k.slice(5))
  if(k.startsWith('commit-'))return commit(k.slice(7))
  if(k.startsWith('copy-'))return copy(k.slice(5))
- if(k.startsWith('topo')){topology=Number(k.slice(4));render();return}
  switch(k){
   case 'env':return environment()
   case 'demo':case 'readonly':
@@ -388,7 +389,7 @@ function act(k){
    if(d.locked)return
    record('已刷新配置 · '+NIC[d.nic].name+' · 模拟回读')
    render();toast('已刷新示例配置');break
-  case 'fold':folded=!folded;eventsView();$('[data-do="fold"]').focus();break
+  case 'fold':if(page)compactEvents=!compactEvents;else folded=!folded;eventsView();$('[data-do="fold"]').focus();break
   case 'tray':return openBox('tray','托盘图标与行为',trayInfo(),null,'bubble')
   case 'max':
    if(host)host.postMessage(k)
@@ -397,6 +398,8 @@ function act(k){
   case 'close':case 'min':
    if(host)return host.postMessage(k)
    return openBox('window',k==='min'||tray?'已模拟最小化':'已模拟关闭窗口',`<p>浏览器演练会保留当前会话，未关闭此标签页。</p><footer>${button('cancel','恢复窗口','primary')}</footer>`)
+  default:
+   try {labAction(k)} catch(err){errorHint(err)}
  }
 }
 document.addEventListener('click',e=>{
@@ -404,6 +407,7 @@ document.addEventListener('click',e=>{
  if(el&&!el.disabled)act(el.dataset.do)
 })
 document.addEventListener('change',e=>{
+ try {onLabChange(e.target)}catch(err){errorHint(err)}
  if(e.target.id==='nic'&&!d.locked){
   $('output').hidden=true
   d.nic=Number(e.target.value);cancelProbe();d.exit=d.measure()
@@ -436,7 +440,7 @@ document.addEventListener('keydown',e=>{
  }
  if(key==='enter'&&e.repeat)e.preventDefault()
  if(key==='tab'){
-  const items=[...modal.querySelectorAll('button:not(:disabled), input:not(:disabled),[tabindex="0"]')]
+  const items=[...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')]
   e.preventDefault()
   if(items.length)items[(items.indexOf(document.activeElement)+(e.shiftKey?-1:1)+items.length)%items.length].focus()
  }
@@ -447,6 +451,5 @@ $('#titlebar').addEventListener('mousedown',e=>{
 record('演练环境已就绪 · 不读取系统配置')
 record('以太网 2 · 网关与有序 DNS 回读一致','OK')
 record('模拟出口探测完成 · 国内直连 / 境外分流','CHECK')
+startLab()
 render()
-
-

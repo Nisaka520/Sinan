@@ -1,30 +1,56 @@
-# 枢径 RouteDeck · 离线交互预览
+# 枢径 RouteDeck
 
-## 打开
+个人网络管理中心，包含独立构建的实机版和离线演练版。测试包只在本地交付，未发布到 GitHub 或网站。
 
-- 双击 RouteDeck.html，或双击源码的 src/index.html。两者均可直接运行，不需要 npm、服务器或联网。
-- 在 Windows x64 上完整解压桌面包，双击 RouteDeck.exe。依赖已安装的 .NET Framework 4.8 和 WebView2 运行时。此测试构建未签名。程序与运行库放在同一目录。
-- 两个入口使用同一套页面。浏览器中的窗口按钮和托盘为模拟操作。Windows 版支持实际的窗口控制、边缘缩放和托盘，默认关闭退出，按本次会话设置可关闭到托盘。双击托盘图标恢复，右键完全退出。
+| 版本 | 入口 | 能做什么 |
+| --- | --- | --- |
+| Live 0.2.0 实机测试版 | RouteDeck.Live.exe | 读取当前默认接口、查看真实收发速率、导入旧版方案、预检、加密保存、经管理员确认后切换 IPv4 网关和有序 DNS |
+| Offline 0.3.0 Windows | RouteDeck.exe | 运行完整演练工作区，独立进程保护模拟配置，支持关闭到托盘 |
+| Offline 0.3.0 HTML | RouteDeck.html 或 src/index.html | 浏览器直接打开，全部资源本地加载，页面内计时 |
 
-## 建议演练顺序
+**实机版可以真实写入 Windows。** 测试只在本机读取状态，写入、异常中断和恢复都使用模拟接口测试。实机变更仍处于未做真实写入验证的阶段。请优先用演练版熟悉流程。首次真实切换要确保能从本机恢复网络，避免影响正在使用的远程连接。
 
-1. 按 Alt+1 预览主路由直连，或按 Alt+2 预览小主机分流。已配置的方案不能重复提交。
-2. 检查旧值、新值、DNS 顺序和不变的 IPv6，按 Enter 模拟写入。20 秒内保留，随后用顶部按钮恢复一次。再次切换可用 Esc 撤销，或等待倒计时结束。
-3. 选择断网、DNS 部分写入或外部出口超时，比较核验状态和默认焦点。超时不会阻止保留，出口只代表示例请求。
-4. 选择网卡消失场景，或在倒计时中勾选撤销时网卡离线再撤销。失败后所有切换被锁定，可查阅 JSON 和离线命令，随后模拟重连并重试恢复。
-5. 用网卡框切换 DHCP、虚拟网卡、VPN，或选择多默认网关场景，验证写入禁用说明。顶栏可切到只读视图。Ctrl+R 刷新，Ctrl+Shift+T 模拟探测。部分浏览器会保留快捷键，可改用界面按钮。
-6. 设备拓扑、共享策略、进程分流、实时流量为结构预览。运维日志显示本次会话内的事件，默认不导出。
+## 使用说明
 
-## 数据和边界
+- [实机版指南](live/使用说明.md) 说明网卡限制、导入、确认、恢复与本地加密文件。实机版使用独立的 C# WinForms 界面，未开放 WebView 或任意命令接口。没有安装后台服务。
+- [演练版指南](desktop/演练说明.md) 覆盖设备拓扑、策略控制、进程分流、流量、诊断、方案文件和 Harness 数据契约。
+- [验收记录](验收记录.md) 列出自动测试、实机只读范围和仍需验证的项目。
 
-本机只读探测也使用示例数据，不枚举真实网卡。所有网关、DNS、出口和在线数均为模拟值。没有外网探测、提权、命令执行、代理进程或远端连接。离线命令针对文档网卡，仅供检查文本，不应粘贴到真实系统执行。恢复证据只在点击复制后写入剪贴板。桌面宿主只接收窗口和托盘消息。
+## 构建
 
-计时与快照在当前页面内，托盘不承担恢复职责。完全退出或重新加载会丢弃状态。WebView2 运行时使用本地 RouteDeckPreview 配置目录。此版本不能恢复实际网络配置。
+Windows x64，.NET Framework 4.8 和系统 C# 编译器。桌面演练版需要 Microsoft Edge WebView2 Runtime。Windows 交付包未代码签名。各命令从仓库根目录执行。
 
-## 源码与验证
+~~~powershell
+.\scripts\bundle.ps1
+.\scripts\desktop.ps1
+.\scripts\live.ps1
+~~~
 
-- src/index.html、styles.css、model.js、app.js 分别负责入口、设计变量和布局、演练状态、交互与视图。desktop/RouteDeck.cs 是 Windows 宿主。
-- scripts/bundle.ps1 将前端内联到 dist/RouteDeck.html。scripts/desktop.ps1 从本地文件生成 Windows x64 包，使用系统 Framework64 的 C# 编译器。无需下载组件。vendor/webview2 包含 Microsoft.Web.WebView2 1.0.2903.40 的必要组件及 LICENSE、NOTICE。
-- Node.js 24 可选执行 node --test tests/model.test.js。浏览器测试需已安装 Python、Playwright 和 Edge，执行 python tests/browser.py --real 可按实际时长验证。测试用替身接收剪贴板文本，不覆盖用户剪贴板。
-- 对导出的桌面程序传入 --self-test 可测试窗口内渲染、切换、撤销、托盘隐藏与还原。返回码 0 为通过。
-- 托盘图标可由本地 SVG 和 scripts/icon.py 重建，现成 ICO 已包含在源码中。
+第一条把演练版内联为单文件。第二条额外编译 WebView2 宿主。第三条单独编译实机程序和模拟测试。实际使用无需 Node、Python、npm 或外网连接。vendor/webview2 中的 SDK 组件来自 Microsoft.Web.WebView2 1.0.2903.40，附原始 LICENSE 与 NOTICE。图标已预生成，修改 assets/mark.svg 后可在装有 Python、Playwright 和 Edge 时运行 scripts/icon.py。
+
+## 验证与打包
+
+~~~powershell
+npm.cmd test
+.\scripts\verify.ps1 -FullTime
+python scripts/package.py
+~~~
+
+- npm test 只运行 JavaScript 模型测试，使用 Node.js 24，无第三方 npm 依赖。
+- 完整验证另外依赖 Python、Playwright 和 Edge。默认不读取真实网卡。加 -ReadOnly 才会读取真实接口、路由和流量计数器，结果只打印数目和测试状态。可选的本地兼容检查 work\LiveChecks.exe --read-only --verify-import 只解析当前用户 _netapp 目录下旧工具源码的三个常量，不会保存或回显地址。
+- -FullTime 会按真实时间等待确认期。浏览器剪贴板测试使用替身。窗口测试用内存网卡，断开的是测试用父进程。模拟测试不会执行生产写入适配器。
+- 打包按白名单取文件。dist/release 中生成两个独立 Windows 压缩包、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+
+## 代码地图
+
+| 目录 | 内容 |
+| --- | --- |
+| live | Windows 只读查询、实机切换事务、加密存储、流量计数、管理员确认与回退 |
+| desktop | WebView2 宿主、窗口和托盘、演练用独立倒计时 |
+| src | 原生 HTML、CSS 与 JavaScript 模型、设备图、分流规则和离线方案 |
+| tests | 纯模型、浏览器、Windows 进程和内存接口故障测试 |
+| scripts | 本地编译、验证与打包 |
+
+## 仍未接入
+
+没有连接小主机、路由器或云端服务。Mihomo、sing-box 与进程规则目前只在演练版做状态模拟。没有安装本机代理内核，没有 TUN、系统代理改写或外部 AI 请求。名称建议使用本地字符匹配，诊断使用显式规则。Harness 仅能手动导出只读 JSON。本项目暂未选择公开发行许可证，第三方组件按随附文件处理。

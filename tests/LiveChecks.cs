@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web.Script.Serialization;
+using System.Text;
+namespace RouteDeckLive {
+class Fake : IAdapter {
+    public State value=Fixture();
+    public int writes,inject=0;
+    public bool separate;
+    public List<string> log=new List<string>();
+    public static State Fixture(){
+        var route=new Route{gateway="192.0.2.1",metric=1};
+        return new State{guid="8a4c2b10-9f11-4e2a-9b01-000000008f3a",index=8,ip="192.0.2.57",prefix=24,addressCount=1,manual=true,hardware=true,
+          staticDns=true,connected=true,registration="primary",active=new[]{route},saved=new[]{route},dns=new[]{"192.0.2.1","192.0.2.2"},
+          v6Dns=new[]{"2001:db8::1"},v6Gateway=new[]{"fe80::1"}};
+    }
+    public State Read(int index){
+        var js=new JavaScriptSerializer();
+        return js.Deserialize<State>(js.Serialize(value));
+    }
+    void Change(string action){
+        log.Add(action);
+        if(++writes==inject)throw new InvalidOperationException("Simulated partial write");
+    }
+    public void Add(int i,string gw,int metric,bool activeOnly){
+        var next=new Route{gateway=gw,metric=metric};
+        if(!activeOnly)value.saved=value.saved.Concat(new[]{next}).ToArray();
+        if((activeOnly||!separate)&&!value.active.Any(r=>r.gateway==gw))value.active=value.active.Concat(new[]{next}).ToArray();
+        Change(activeOnly?"activate":"add");
+    }
+    public void Remove(int i,string gw){
+        value.active=value.active.Where(r=>r.gateway!=gw).ToArray();
+        value.saved=value.saved.Where(r=>r.gateway!=gw).ToArray();
+        if(!value.active.Any())throw new Exception("removed last route");
+        Change("remove");
+    }
+    public void SetDns(int i,string dns,string reg){value.dns=new[]{dns};Change("dns");}
+    public void AppendDns(int i,string dns,int pos){value.dns=value.dns.Concat(new[]{dns}).ToArray();Change("append");}
+}
+class Checks{
+    static int count;
+    static void Check(bool ok,string title){
+        if(!ok)throw new Exception(title);
+        Console.WriteLine("PASS "+title);++count;
+    }
+    static bool Reject(Action action){
+        try{action();return false;}catch(InvalidOperationException){return true;}
+    }
+    static void Main(string[] args){
+        Console.OutputEncoding=Encoding.UTF8;
+        if(args.Contains("--read-only")){
+            try{
+                State a=ReadOnlyProbe.Read(0);
+                State b=ReadOnlyProbe.Read(a.index);
+                Console.WriteLine("READ ONLY | active={0} saved={1} IPv4DNS={2} IPv6GW={3} eligible={4}",a.active.Length,a.saved.Length,a.dns.Length,a.v6Gateway.Length,a.Problem()==null);
+                if(a.Problem()!=null)Console.WriteLine("Reason: "+a.Problem());
+                Check(a.Same(b),"repeatable read; scoped to one interface");
+                var liveSample=Rates.Read(a.guid,1);
+                Check(liveSample.Received>=0&&liveSample.Sent>=0,"read-only counters available; no values saved");
+                var location=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"_netapp","app.cs");
+                if(args.Contains("--verify-import")&&System.IO.File.Exists(location)){
+                    var old=Vault.Import(a,System.IO.File.ReadAllText(location));
+                    Check(old.adapter==a.guid&&!old.direct.Same(old.split),"legacy import compatible (not saved)");
+                    Check(a.Current().Same(old.split)||a.Current().Same(old.direct),"existing adapter matches a legacy profile");
+                }
+            }catch(Exception ex){Console.WriteLine(ex.GetType().Name+" / "+ex.Message);Environment.ExitCode=2;}
+            return;
+        }
+        var plan=Plan.Parse("192.0.2.50","192.0.2.50, 192.0.2.1");
+        var meter=new Rates();
+        meter.Accept(new Reading{Seconds=2,Received=100,Sent=150});
+        meter.Accept(new Reading{Seconds=4,Received=2100,Sent=450});
+        Check(meter.Down.Last()==1000&&meter.Up.Last()==150,"time-normalized rates");
+        meter.Accept(new Reading{Seconds=5,Received=2,Sent=0});
+        Check(!meter.Down.Any(),"no negative rates on reset");
+        for(int i=0;i<90;i++)meter.Accept(new Reading{Seconds=6+i,Received=1000+i*5,Sent=200+i*4});
+        Check(meter.Down.Count==60&&meter.Up.Count==60,"bounded graph sample buffer");
+        var baseline=Fake.Fixture();
+        var req=new Change{before=baseline,target=plan};
+        Check(baseline.Problem()==null,"single static fixture");
+        Check(Data.Decode<Change>(Data.Encode(req)).before.Same(baseline),"current user profile encryption round trip");
+        var fake=new Fake();
+        var tx=new SwitchTransaction(req,fake);
+        tx.Apply();
+        Check(String.Join(",",fake.log)=="add,remove,dns,append"&&fake.value.Current().Same(plan),"add before removal, ordered DNS");
+        tx.Revert();
+        Check(fake.value.Same(baseline),"full rollback");
+        var separate=new Fake{separate=true};
+        tx=new SwitchTransaction(req,separate);
+        tx.Apply();
+        Check(String.Join(",",separate.log)=="add,activate,remove,dns,append","activate a persistent-only route before removing old one");
+        tx.Revert();
+        Check(baseline.Same(separate.value),"dual-store rollback");
+        var half=new Fake{separate=true,inject=1};
+        tx=new SwitchTransaction(req,half);
+        Check(Reject(tx.Apply)&&SwitchTransaction.CanRepair(req,half.value),"failure after adding pending route to persistent store");
+        tx.Revert();
+        Check(half.value.Same(baseline),"undo persistent-only pending route");
+        var closed=new Fake();
+        tx=new SwitchTransaction(req,closed);
+        tx.OwnerPresent=()=>closed.writes==0;
+        Check(Reject(tx.Apply)&&closed.writes==1&&closed.value.active.Length==2,"stop before removing a route when main process closes");
+        tx.Revert();
+        Check(closed.value.Same(baseline),"recovery remains available after main window loss");
+        for(int i=1;i<=4;i++){
+            var f=new Fake{inject=i};
+            tx=new SwitchTransaction(req,f);
+            Check(Reject(tx.Apply)&&tx.Started,"partial failure "+i);
+            Check(SwitchTransaction.CanRepair(req,f.value),"recognize known in-flight state "+i);
+            tx.Revert();
+            Check(f.value.Same(baseline),"compensation "+i);
+        }
+        var invalid=new Action<State>[]{
+            s=>s.hardware=false,s=>s.manual=false,s=>s.otherRoutes=1,s=>s.addressCount=2,
+            s=>s.saved=new Route[0],s=>s.staticDns=false,s=>s.connected=false,s=>s.prefix=31,
+            s=>s.dns=new[]{"192.0.2.1","192.0.2.1"},s=>s.guid=Guid.NewGuid().ToString(),
+            s=>s.splitDefault=true,s=>s.unmanagedLifetime=true,
+            s=>s.v6Dns=new string[0],s=>s.dns=new[]{"192.0.2.3"}};
+        foreach(var change in invalid){
+            var f=new Fake();change(f.value);var t=new SwitchTransaction(req,f);
+            Check(Reject(t.Apply)&&f.writes==0,"reject before write "+count);
+        }
+        foreach(var invalidDns in new[]{"192.0.2.255","192.0.2.0","192.0.2.57","0.0.0.0","127.0.0.1","192.0.2.1,192.0.2.1"}){
+            Check(Reject(()=>baseline.Verify(Plan.Parse("192.0.2.50",invalidDns))),"reject invalid DNS "+count);
+        }
+        foreach(var addr in new[]{"0.0.0.0","192.0.2.0","192.0.2.255","192.0.2.57","198.51.100.8","192.0.2.050","invalid","::1"}){
+            Check(Reject(()=>baseline.Verify(Plan.Parse(addr,"192.0.2.1"))),"reject invalid gateway "+count);
+        }
+        fake=new Fake();tx=new SwitchTransaction(req,fake);
+        tx.Apply();
+        var writes=fake.writes;
+        fake.value.dns=new[]{"192.0.2.33"};
+        Check(Reject(tx.Revert)&&writes==fake.writes,"preserve concurrent admin edits");
+        Check(!SwitchTransaction.CanRepair(req,fake.value),"block emergency overwrite on foreign DNS");
+        Check(!SwitchTransaction.CanRepair(req,baseline),"unchanged state does not need repair");
+        var orphan=new Fake{inject=2};
+        var interrupted=new SwitchTransaction(req,orphan);
+        Reject(interrupted.Apply);
+        var recovered=new SwitchTransaction(Data.Decode<Change>(Data.Encode(req)),orphan);
+        recovered.Revert();
+        Check(orphan.value.Same(baseline),"cold recovery from encrypted pending record");
+        var multi=new Fake();
+        tx=new SwitchTransaction(req,multi);
+        tx.Apply();multi.value.otherRoutes=1;
+        Check(!SwitchTransaction.CanRepair(req,multi.value),"user rescue requires single default route");
+        var stale=new Fake();
+        tx=new SwitchTransaction(req,stale);
+        tx.Apply();stale.value.index++;
+        Check(Reject(tx.Revert)&&stale.writes==4,"block rollback to a recycled interface");
+        var fragile=new Fake();
+        tx=new SwitchTransaction(req,fragile);
+        tx.Apply();fragile.value.v6Gateway=new string[0];
+        Check(Reject(()=>tx.Verify(plan,false)),"changed IPv6 does not pass final verification");
+        var legacy=Vault.Import(baseline,"const string STATIC_IP = \"192.0.2.57\";\nconst string GW_DIRECT = \"192.0.2.1\";\nconst string GW_PROXY = \"192.0.2.50\";");
+        Check(legacy.split.dns.Length==1&&legacy.direct.gateway=="192.0.2.1","legacy source imports fixed keys only");
+        var onlyDns=new Change{before=baseline,target=Plan.Parse("192.0.2.1","192.0.2.2")};
+        fake=new Fake();tx=new SwitchTransaction(onlyDns,fake);tx.Apply();tx.Revert();
+        Check(!fake.log.Contains("remove")&&fake.value.Same(baseline),"DNS-only restore");
+        Console.WriteLine("PASS "+count+" checks. No physical writes.");
+    }
+}
+}

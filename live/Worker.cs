@@ -1,0 +1,181 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+
+namespace RouteDeckLive {
+static class ElevatedWorker {
+    internal const int Kept=0, Cancelled=10, Restored=11, Rejected=12, Rescue=13, Busy=14;
+    static bool SameParent(Change c, Process owner){
+        try{
+            return !owner.HasExited && owner.StartTime.ToUniversalTime().Ticks==c.ownerStarted &&
+                Process.GetCurrentProcess().SessionId==owner.SessionId &&
+                String.Equals(owner.MainModule.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase);
+        }catch{return false;}
+    }
+    internal static bool IsParentAlive(Change c){
+        try{using(var owner=Process.GetProcessById(c.owner))return SameParent(c,owner);}catch{return false;}
+    }
+    const string MutexName=@"Global\RouteDeckLive.StaticIPv4.Transaction.v1";
+    internal static bool Running(){
+        try{using(var gate=Mutex.OpenExisting(MutexName))return true;}
+        catch(WaitHandleCannotBeOpenedException){return false;}
+        catch(UnauthorizedAccessException){return true;}
+    }
+    internal static int Execute(string ticket,bool repair){
+        using(var mutex=new Mutex(false,MutexName)){
+            try{if(!mutex.WaitOne(0))return Busy;}catch(AbandonedMutexException){}
+            try{
+                Change job=Data.Decode<Change>(ticket);
+                if(!IsParentAlive(job))return Rejected;
+                job.Validate();
+                var link=new WindowsLink();
+                var tx=new SwitchTransaction(job,link);
+                var actual=link.Read(job.before.index);
+                if(repair?!SwitchTransaction.CanRepair(job,actual):!job.before.Same(actual))return Rejected;
+                using(var preview=new Confirmation(job,repair?actual:null)){
+                    if(preview.ShowDialog()!=DialogResult.OK)return Cancelled;
+                }
+                if(!IsParentAlive(job))return Rejected;
+                if(repair){
+                    try{tx.Revert();return Kept;}
+                    catch{return Rescue;}
+                }
+                using(var progress=new GuardScreen()){
+                    progress.Execute(job,tx);
+                    return progress.Result;
+                }
+            }catch{return Rejected;}
+            finally{mutex.ReleaseMutex();}
+        }
+    }
+}
+internal sealed class Confirmation : ScreenBase {
+    internal Confirmation(Change job,State repair=null):base("枢径  /  确认实机变更",704,484){
+        var from=repair==null?job.before.Current():new Plan{gateway=String.Join("、",Array.ConvertAll(repair.active,r=>r.gateway)),dns=repair.dns};
+        var dest=repair==null?job.target:job.before.Current();
+        LabelAt("管理员确认    /    实机网络",26,18,640,30,13,Amber,true);
+        LabelAt("仅此网卡的 IPv4 默认网关和 DNS，其他接口及 IPv6 保持不变。",26,58,655,28,10,White);
+        LabelAt(job.before.name+"    ·    "+job.before.ip+"/"+job.before.prefix,26,93,650,30,11,Dim);
+        string[] caps={"当前网关","目标网关","当前 DNS","目标 DNS"};
+        string[] values={from.gateway,dest.gateway,String.Join("   →   ",from.dns),String.Join("   →   ",dest.dns)};
+        for(int i=0;i<caps.Length;i++){
+            LabelAt(caps[i],26,137+42*i,113,39,10,Dim);
+            var val=LabelAt(values[i],140,137+42*i,532,39,10,i%2==0?White:Amber);
+            val.BackColor=PanelColor;
+        }
+        LabelAt(repair==null?"错误的网关可能使远程连接中断。写入完成后请在 20 秒内确认，否则将尝试恢复原配置。":"救援模式只还原上次未完成变更前的网关与 DNS，不会回到异常的中间状态。",26,315,650,48,10,Amber);
+        var notice=new CheckBox{Text="我已核对地址，确认修改这台电脑的网络",ForeColor=White,BackColor=Canvas,AutoSize=false};
+        Place(notice,26,367,620,34);
+        var cancel=ActionAt("取消",356,421,130,40,PanelColor);
+        var submit=ActionAt("确认应用",501,421,175,40,Amber);
+        submit.Enabled=false;
+        notice.CheckedChanged+=delegate{submit.Enabled=notice.Checked;};
+        cancel.DialogResult=DialogResult.Cancel;
+        CancelButton=cancel;
+        submit.Click+=delegate{if(notice.Checked)DialogResult=DialogResult.OK;};
+        Shown+=delegate{cancel.Focus();};
+    }
+}
+internal sealed class GuardScreen : ScreenBase {
+    readonly Label title,detail,clock,foot;
+    readonly Button keep,undo;
+    readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
+    readonly Stopwatch timeout=new Stopwatch();
+    readonly ManualResetEventSlim decision=new ManualResetEventSlim(false);
+    volatile bool retain,waiting,done;
+    internal int Result=ElevatedWorker.Rescue;
+    internal GuardScreen():base("枢径  /  实机保护",630,340){
+        TopMost=true;
+        title=LabelAt("正在核对接口与快照…",24,18,580,40,15,White,true);
+        detail=LabelAt("请勿关闭计算机。写入和恢复均会回读路由及 DNS。",24,70,575,50,10,Dim);
+        clock=LabelAt("准备中",24,125,580,44,19,Amber,true);
+        foot=LabelAt("此窗口独立于主程序，主程序退出时将尝试回退。",24,179,575,52,10,Dim);
+        undo=ActionAt("立即撤销并恢复",24,266,270,43,PanelColor);
+        keep=ActionAt("保留新配置",326,266,275,43,Amber);
+        keep.Enabled=undo.Enabled=false;
+        undo.Click+=delegate{Decide(false);};
+        keep.Click+=delegate{Decide(true);};
+        FormClosing+=delegate(object sender,FormClosingEventArgs e){
+            if(!done){e.Cancel=true;if(waiting)Decide(false);}
+        };
+        KeyPreview=true;
+        KeyDown+=delegate(object o,KeyEventArgs e){if(e.KeyCode==Keys.Escape)Decide(false);};
+        timer.Interval=100;
+        timer.Tick+=delegate{
+            clock.Text=Math.Ceiling((double)Math.Max(0,20000-timeout.ElapsedMilliseconds)/1000)+" 秒后自动回退";
+        };
+    }
+    void Decide(bool save){
+        if(!waiting||decision.IsSet)return;
+        retain=save&&timeout.ElapsedMilliseconds<20000;
+        decision.Set();
+        keep.Enabled=undo.Enabled=false;
+    }
+    void Note(string text){
+        try { BeginInvoke((Action)delegate{
+            timer.Stop();
+            keep.Enabled=undo.Enabled=false;
+            title.Text=text;
+            detail.Text="正在检查 IPv4 默认路由、DNS 顺序与原网卡身份。";
+            clock.Text="正在核验…";
+        }); }catch{}
+    }
+    int ChangeAndGuard(Change job,SwitchTransaction tx){
+        using(var owner=Process.GetProcessById(job.owner)){
+            try{
+                if(!ElevatedWorker.IsParentAlive(job))return ElevatedWorker.Rejected;
+                tx.OwnerPresent=()=>!owner.HasExited;
+                tx.Apply();
+                timeout.Start();
+                waiting=true;
+                BeginInvoke((Action)delegate{
+                    title.Text="配置已回读，连接能正常使用吗？";
+                    detail.Text="网关 "+job.target.gateway+"     DNS  "+String.Join(" → ",job.target.dns);
+                    foot.Text="尚未检测公网可达性。请验证常用应用，若遇到异常请立即撤销。";
+                    keep.Enabled=undo.Enabled=true;
+                    clock.Text="20 秒后自动回退";
+                    timer.Start();
+                    undo.Focus();
+                });
+                while(timeout.ElapsedMilliseconds<20000&&!owner.HasExited&&!decision.Wait(100)){}
+                waiting=false;
+                if(retain&&decision.IsSet&&!owner.HasExited&&timeout.ElapsedMilliseconds<20000){
+                    Note("正在复核保留的配置…");
+                    tx.Verify(job.target,false);
+                    if(!owner.HasExited)return ElevatedWorker.Kept;
+                }
+            }catch{
+                if(!tx.Started)return ElevatedWorker.Rejected;
+            }
+            waiting=false;
+            Note("正在恢复原配置…");
+            for(int i=0;i<2;i++){
+                try{tx.Revert();return ElevatedWorker.Restored;}
+                catch{if(i==0)Thread.Sleep(650);}
+            }
+            return ElevatedWorker.Rescue;
+        }
+    }
+    internal void Execute(Change job,SwitchTransaction tx){
+        Shown+=async delegate{
+            try{Result=await Task.Run(()=>ChangeAndGuard(job,tx));}
+            catch{Result=tx.Started?ElevatedWorker.Rescue:ElevatedWorker.Rejected;}
+            timer.Stop();
+            if(Result==ElevatedWorker.Rescue){
+                MessageBox.Show(this,"回退未能通过核验。请在主窗口打开离线救援，核对原配置。\n\n原网关与 DNS\n"+job.before.Current().Describe(),
+                    Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+            done=true;
+            Close();
+        };
+        ShowDialog();
+        timer.Dispose();
+        decision.Dispose();
+    }
+}
+}

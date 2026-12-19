@@ -1,0 +1,132 @@
+"""Offline interaction checks for every workspace, without touching the clipboard."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import json
+root=Path('work/checks')
+root.mkdir(parents=True,exist_ok=True)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(channel='msedge',headless=True)
+ p=b.new_page(viewport={'width':1280,'height':800})
+ p.set_default_timeout(3300)
+ p.add_init_script("Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}}})")
+ failures=[]
+ p.on('pageerror',lambda e:failures.append(str(e)))
+ p.on('request',lambda r:failures.append(r.url) if not r.url.startswith('file:') else None)
+ def check(key):
+  assert p.evaluate("document.body.scrollWidth<=innerWidth && document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth"),key
+  assert not failures,failures
+ def click(k):
+  p.locator('[data-do="'+k+'"]').first.click()
+  check(k)
+ def close():
+  p.keyboard.press('Escape')
+  assert not p.locator('dialog').is_visible()
+ def get(expr):return p.evaluate(expr)
+ def shot(name):p.screenshot(path=str(root/(name+'.png')))
+ p.goto(Path('dist/RouteDeck.html').resolve().as_uri())
+ for i in range(7):
+  click('nav'+str(i));shot('route-'+str(i))
+ click('nav1')
+ assert p.locator('.node').count()==10
+ click('device-57')
+ for i in [0,1,2,3]:
+  click('topo'+str(i))
+  assert '此电脑' in p.inner_text('.assetDetail')
+ p.fill('#deviceSearch','家庭')
+ assert p.locator('.assetList button').count()==1
+ p.fill('#deviceSearch','')
+ click('newDevice')
+ p.fill('#deviceName','书房电脑')
+ click('suggest-pc')
+ p.select_option('#deviceParent','50')
+ p.select_option('#deviceStatus','up')
+ click('saveDevice')
+ assert '书房电脑' in p.inner_text('.assetDetail')
+ click('edit-60')
+ p.fill('#deviceName','工作电脑')
+ click('saveDevice')
+ click('archive-60')
+ p.select_option('#deviceFilter','archived')
+ click('archive-60')
+ p.select_option('#deviceFilter','all')
+ assert get("inventory.get(60).archived===false")
+ click('exchange');click('copy-devices')
+ assert '工作电脑' not in get('window.copied')
+ p.check('#includeNames')
+ text=p.input_value('#deviceJSON')
+ assert '工作电脑' in text
+ p.fill('#deviceJSON','{}');click('load-devices')
+ assert p.inner_text('#errorHint')
+ p.fill('#deviceJSON',text);click('load-devices');click('replace-devices')
+ click('undo-inventory')
+ click('device-22');click('edit-22');p.select_option('#deviceStatus','up');click('saveDevice')
+ click('inspect-22');click('gotoPolicy')
+ click('strategy-B');p.check('#policyLoss');click('confirm-policy')
+ assert get("policy.group==='AUTO' && !policy.previous")
+ click('strategy-B');click('confirm-policy')
+ assert get("policy.group==='B' && d.config.mode==='split'")
+ click('sharedUndo');click('confirm-policy')
+ assert get("policy.group==='AUTO' && !policy.previous")
+ click('service-50');click('confirm-policy')
+ click('nav0');click('probe');p.wait_for_timeout(720)
+ assert '未知' in p.locator('.signal').last.inner_text()
+ click('nav2');click('sharedUndo');click('confirm-policy')
+ click('nav3');click('addRule')
+ p.fill('#ruleName','player.exe');p.select_option('#ruleTarget','REJECT');click('saveRule')
+ p.fill('#testApp','player.exe')
+ assert '拒绝' in p.inner_text('#testHit')
+ click('raise-3');click('enable-2')
+ assert get("policy.plan('player.exe').target==='DIRECT'")
+ click('rulesIO');click('copy-rules');assert 'player.exe' not in get('window.copied')
+ p.fill('#ruleText','bad: true');click('replaceRules')
+ assert p.inner_text('#errorHint')
+ p.fill('#ruleText','rules:\n  - MATCH,REJECT')
+ click('replaceRules')
+ assert get("policy.plan('music.exe').target==='REJECT'")
+ click('restoreRules')
+ click('toggleClient')
+ assert get("policy.plan('meeting.exe').target==='BYPASS'")
+ click('toggleClient')
+ click('nav4')
+ click('pause')
+ p.select_option('#meterScope','proxy')
+ p.select_option('#meterWindow','30')
+ assert get("windowSec===30 && scopeMeter==='proxy' && policy.paused")
+ click('nav5');click('harness');click('copy-report')
+ r=json.loads(get('window.copied'))
+ assert r['mode']=='simulated' and '工作电脑' not in str(r) and 'player.exe' not in str(r)
+ close()
+ click('env');click('readonly')
+ for idx,button in [(1,'newDevice'),(2,'strategy-B'),(3,'addRule')]:
+  click('nav'+str(idx))
+  assert p.locator('[data-do="'+button+'"]').first.is_disabled()
+ click('env');click('demo')
+ click('nav6');click('file-export')
+ assert '工作电脑' not in p.input_value('#profileJSON')
+ with p.expect_download() as download:
+  click('file-save')
+ downloaded=root/'sample-workspace.json'
+ download.value.save_as(downloaded)
+ profile=json.loads(downloaded.read_text(encoding='utf-8'))
+ assert profile['schema']=='RouteDeck/Workspace/1' and 'log' not in profile
+ close();click('file-load')
+ p.set_input_files('#pickFile',downloaded)
+ for tick in range(20):
+  if p.input_value('#importJSON'):break
+  p.wait_for_timeout(25)
+ click('file-preview');click('file-apply')
+ assert get('workspaceFile.canUndo()')
+ click('file-revert')
+ assert get("inventory.get(60).name==='工作电脑'")
+ for width,height in [(1000,700),(800,560),(1121,700),(1440,900)]:
+  p.set_viewport_size({'width':width,'height':height})
+  for i in range(7):click('nav'+str(i))
+ click('nav0');click('case-lost')
+ for idx,button in [(1,'newDevice'),(2,'strategy-B'),(3,'toggleClient')]:
+  click('nav'+str(idx))
+  assert p.locator('[data-do="'+button+'"]').first.is_disabled()
+ click('retry')
+ p.locator('dialog').wait_for(state='hidden')
+ assert not failures,failures
+ print('Offline workspaces, import validation, command guards and 4 viewport sizes OK')
+ b.close()

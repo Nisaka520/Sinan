@@ -7,11 +7,15 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
+[assembly: AssemblyTitle("枢径 RouteDeck · 离线演练")]
+[assembly: AssemblyProduct("RouteDeck Offline")]
+[assembly: AssemblyVersion("0.3.0.0")]
 
 class RouteDeck : Form {
     readonly WebView2 view = new WebView2();
     readonly NotifyIcon tray = new NotifyIcon();
     readonly bool test;
+    ChangeGuard guard;
     bool minimize, exiting;
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr handle,int msg,IntPtr w,IntPtr l);
@@ -44,7 +48,7 @@ class RouteDeck : Form {
                 Hide();
             }
         };
-        FormClosed+=delegate{ tray.Visible=false;tray.Dispose();menu.Dispose(); };
+        FormClosed+=delegate{ if(guard!=null)guard.Dispose(); tray.Visible=false;tray.Dispose();menu.Dispose(); };
         view.Dock=DockStyle.Fill;
         view.AllowExternalDrop=false;
         view.DefaultBackgroundColor=BackColor;
@@ -93,6 +97,10 @@ class RouteDeck : Form {
         var env=await CoreWebView2Environment.CreateAsync(null,profile);
         await view.EnsureCoreWebView2Async(env);
         var core=view.CoreWebView2;
+        guard=new ChangeGuard(text=>{
+            if(!IsDisposed&&!view.IsDisposed)core.PostWebMessageAsString(text);
+        });
+        await core.AddScriptToExecuteOnDocumentCreatedAsync("window.routeDeckNative=1");
         core.Settings.AreDevToolsEnabled=false;
         core.Settings.AreDefaultContextMenusEnabled=false;
         core.Settings.AreHostObjectsAllowed=false;
@@ -104,14 +112,20 @@ class RouteDeck : Form {
             initial=false;
         };
         core.WebMessageReceived+=delegate(object o,CoreWebView2WebMessageReceivedEventArgs e){
-            if(e.Source=="about:blank")WindowCommand(e.TryGetWebMessageAsString());
+            if(e.Source!="about:blank")return;
+            var msg=e.TryGetWebMessageAsString();
+            if(msg.StartsWith("guard:",StringComparison.Ordinal))guard.Dispatch(msg);
+            else WindowCommand(msg);
         };
         if(test)core.NavigationCompleted+=async delegate(object sender,CoreWebView2NavigationCompletedEventArgs args){
             try{
                 if(!args.IsSuccess)throw new Exception("navigation");
                 if(await core.ExecuteScriptAsync("document.querySelectorAll('.signal').length")!="4")throw new Exception("render");
                 await core.ExecuteScriptAsync("act('plan-direct');act('commit-direct')");
-                await Task.Delay(950);
+                for(int i=0;i<50;i++){
+                    await Task.Delay(100);
+                    if(await core.ExecuteScriptAsync("independent && d.phase==='guard'")=="true")break;
+                }
                 if(await core.ExecuteScriptAsync("d.phase")!="\"guard\"")throw new Exception("guard");
                 await core.ExecuteScriptAsync("act('undo')");
                 await Task.Delay(1400);
@@ -132,6 +146,10 @@ class RouteDeck : Form {
             core.NavigateToString(reader.ReadToEnd());
     }
     [STAThread] static void Main(string[] args) {
+        if(args.Length==1&&args[0]=="--guard-worker"){
+            Environment.ExitCode=ChangeGuard.RunWorker();
+            return;
+        }
         try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch(EntryPointNotFoundException){}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

@@ -1,0 +1,206 @@
+using System;
+using System.Linq;
+using System.IO;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using System.Web.Script.Serialization;
+
+namespace RouteDeckLive {
+public sealed class Route {
+    public string gateway;
+    public int metric;
+    public bool published;
+}
+public sealed class Plan {
+    public string gateway;
+    public string[] dns;
+    public string Describe(){return gateway+"   /   "+String.Join(" → ",dns);}
+    public bool Same(Plan p){return gateway==p.gateway && dns.SequenceEqual(p.dns);}
+    public static Plan Parse(string gw,string servers){
+        return new Plan{gateway=gw.Trim(),dns=Regex.Split(servers.Trim(),@"[\s,，;；]+")};
+    }
+}
+public sealed class State {
+    public string guid,name,ip,registration;
+    public int index,prefix,addressCount,otherRoutes;
+    public bool hardware,connected,manual,staticDns;
+    public bool unmanagedLifetime,splitDefault;
+    public string[] dns,v6Gateway,v6Dns;
+    public Route[] active,saved;
+    public Plan Current(){return new Plan{gateway=active.Single().gateway,dns=dns.ToArray()};}
+    public string Problem(){
+        Guid g;
+        if(!Guid.TryParse(guid,out g)||index<1||!connected)return "网卡未就绪或标识不可用";
+        if(!hardware)return "虚拟接口或 VPN 仅可查看";
+        if(!manual||addressCount!=1)return "仅支持单个手动 IPv4 地址，不修改 DHCP 网卡";
+        if(prefix<8||prefix>30||!Addr.Valid(ip))return "此 IPv4 地址或前缀不支持静态切换";
+        if(otherRoutes!=0||active.Length!=1||splitDefault)return "存在多个活动默认路由、缺少默认路由或有分段接管";
+        if(unmanagedLifetime)return "有临时、动态或策略下发的默认路由，仅可查看";
+        if(saved.Length!=1||active[0].gateway!=saved[0].gateway||active[0].metric!=saved[0].metric)
+            return "活动与持久默认路由不一致，请先核实";
+        if(active[0].published||saved[0].published||active[0].metric<1||active[0].metric>9999)
+            return "不支持已发布的路由或当前跃点数";
+        if(!staticDns||!new[]{"none","primary","both"}.Contains(registration))return "DNS 来源不明、自动或受策略托管";
+        try{Verify(Current());}catch(Exception ex){return "原配置不能无损恢复 · "+ex.Message;}
+        return null;
+    }
+    public void Verify(Plan dest){
+        if(dest==null||!Addr.InLan(ip,prefix,dest.gateway))throw new InvalidOperationException("网关必须是同网段的有效主机地址");
+        if(dest.dns==null||dest.dns.Length<1||dest.dns.Length>4||dest.dns.Distinct().Count()!=dest.dns.Length||
+            dest.dns.Any(x=>!Addr.Server(ip,prefix,x)))throw new InvalidOperationException("请填写 1 至 4 个不同的有效 IPv4 DNS 地址");
+    }
+    public bool Bound(State s){
+        return s.guid==guid&&s.index==index&&s.ip==ip&&s.prefix==prefix&&s.addressCount==1&&s.name==name&&
+            s.connected&&s.hardware&&s.manual&&registration==s.registration;
+    }
+    public bool V6Same(State s){
+        return v6Dns.SequenceEqual(s.v6Dns)&&v6Gateway.SequenceEqual(s.v6Gateway);
+    }
+    public bool Same(State s){
+        return Bound(s)&&s.Problem()==null&&V6Same(s)&&active[0].metric==s.active[0].metric&&Current().Same(s.Current());
+    }
+}
+static class Addr{
+    public static bool Valid(string value){
+        if(String.IsNullOrEmpty(value))return false;
+        var parts=value.Split('.');
+        byte b;
+        return parts.Length==4&&parts.All(s=>Byte.TryParse(s,NumberStyles.None,CultureInfo.InvariantCulture,out b)&&b.ToString()==s)&&
+             parts[0]!="0"&&parts[0]!="127"&&Int32.Parse(parts[0])<224;
+    }
+    static uint Number(string value){
+        return value.Split('.').Aggregate(0u,(x,v)=>(x<<8)+uint.Parse(v));
+    }
+    public static bool InLan(string ip,int prefix,string gateway){
+        if(!Valid(ip)||!Valid(gateway)||ip==gateway||prefix<8||prefix>30)return false;
+        uint mask=uint.MaxValue<<(32-prefix),n=Number(ip),g=Number(gateway);
+        return (n&mask)==(g&mask)&&(g&~mask)!=0&&(g&~mask)!=~mask;
+    }
+    public static bool Server(string ip,int prefix,string address){
+        if(!Valid(ip)||!Valid(address)||address==ip||prefix<8||prefix>30)return false;
+        var mask=uint.MaxValue<<(32-prefix);
+        return (Number(address)&mask)!=(Number(ip)&mask)||InLan(ip,prefix,address);
+    }
+}
+public sealed class Change {
+    public State before;
+    public Plan target;
+    public int owner;
+    public long ownerStarted;
+    public void Validate(){
+        var err=before.Problem();
+        if(err!=null)throw new InvalidOperationException(err);
+        before.Verify(target);
+        if(before.Current().Same(target))throw new InvalidOperationException("目标配置已生效，无需重复提交");
+    }
+}
+public interface IAdapter {
+    State Read(int index);
+    void Add(int index,string gw,int metric,bool activeOnly);
+    void Remove(int index,string gw);
+    void SetDns(int index,string dns,string registration);
+    void AppendDns(int index,string dns,int order);
+}
+// The UI never constructs a shell command. Both fake and native adapters exercise
+// these same transitions, including compensation after partial writes.
+public sealed class SwitchTransaction {
+    readonly Change request;
+    readonly IAdapter io;
+    readonly State baseline;
+    readonly Plan target,source;
+    readonly int index,metric;
+    public bool Started { get; private set; }
+    public Func<bool> OwnerPresent=()=>true;
+    public SwitchTransaction(Change data,IAdapter link){
+        data.Validate();
+        request=data; io=link; baseline=data.before; target=data.target;source=baseline.Current();
+        index=baseline.index;metric=baseline.active[0].metric;
+    }
+    static void ValidateKnown(State baseline,Plan target,State s,bool recovery){
+        var metric=baseline.active[0].metric;
+        var source=baseline.Current();
+        if(!baseline.Bound(s))throw new InvalidOperationException("接口标识、地址、来源或注册方式已改变，停止写入");
+        if(!recovery&&(s.otherRoutes>0||s.splitDefault||s.unmanagedLifetime||!baseline.V6Same(s)))throw new InvalidOperationException("其他路由或 IPv6 状态已改变");
+        foreach(var r in s.active.Concat(s.saved)){
+            if(r.published||r.metric!=metric||(r.gateway!=source.gateway&&r.gateway!=target.gateway))
+                throw new InvalidOperationException("检测到未预期的第三方路由，不覆盖外部修改");
+        }
+        bool known=new[]{source,target}.Any(p=>s.dns.Length>0&&s.dns.SequenceEqual(p.dns.Take(s.dns.Length)));
+        if(!known||!s.staticDns)throw new InvalidOperationException("DNS 已被外部更改，停止覆盖");
+    }
+    public static bool CanRepair(Change request,State current){
+        try{
+            request.Validate();
+            ValidateKnown(request.before,request.target,current,true);
+            return current.otherRoutes==0&&!current.splitDefault&&!current.unmanagedLifetime&&request.before.V6Same(current)&&!request.before.Same(current);
+        }catch{return false;}
+    }
+    State Inspect(bool recovery){
+        var s=io.Read(index);
+        ValidateKnown(baseline,target,s,recovery);
+        return s;
+    }
+    static bool Has(Route[] list,string gw){return list.Any(r=>r.gateway==gw);}
+    static bool HasBoth(State s,string gw){return Has(s.active,gw)&&Has(s.saved,gw);}
+    void BeforeWrite(bool recovery){
+        if(!recovery&&!OwnerPresent())throw new InvalidOperationException("发起窗口已退出，停止写入");
+        Started=true;
+    }
+    void Move(Plan from,Plan to,bool recovery,State s){
+        if(!Has(s.saved,to.gateway)){
+            BeforeWrite(recovery);
+            io.Add(index,to.gateway,metric,false);
+            s=Inspect(recovery);
+        }
+        if(Has(s.saved,to.gateway)&&!Has(s.active,to.gateway)){
+            BeforeWrite(recovery);
+            io.Add(index,to.gateway,metric,true);
+            s=Inspect(recovery);
+        }
+        if(!HasBoth(s,to.gateway))throw new InvalidOperationException("新路由尚未在两个路由表生效");
+        if(from.gateway!=to.gateway&&(Has(s.active,from.gateway)||Has(s.saved,from.gateway))){
+            BeforeWrite(recovery);
+            io.Remove(index,from.gateway);
+            s=Inspect(recovery);
+        }
+        if(!HasBoth(s,to.gateway)||s.saved.Length!=1||s.active.Length!=1)throw new InvalidOperationException("路由切换后回读失败");
+        if(!s.dns.SequenceEqual(to.dns)){
+            BeforeWrite(recovery);
+            io.SetDns(index,to.dns[0],baseline.registration);
+            for(int i=1;i<to.dns.Length;i++){
+                if(!Inspect(recovery).dns.SequenceEqual(to.dns.Take(i)))throw new InvalidOperationException("DNS 列表与本次写入顺序不符");
+                BeforeWrite(recovery);
+                io.AppendDns(index,to.dns[i],i+1);
+            }
+        }
+        Verify(to,recovery);
+    }
+    public void Verify(Plan desired,bool recovery){
+        var actual=Inspect(recovery);
+        if(!HasBoth(actual,desired.gateway)||actual.saved.Length!=1||actual.active.Length!=1||
+           !actual.dns.SequenceEqual(desired.dns))throw new InvalidOperationException("网关或 DNS 顺序回读不一致");
+        if(!baseline.V6Same(actual))throw new InvalidOperationException("IPv6 状态有变化，请另外核验");
+    }
+    public void Apply(){
+        request.Validate();
+        var actual=io.Read(index);
+        if(!baseline.Same(actual))throw new InvalidOperationException("预览后网络配置已变化，请刷新并重新确认");
+        Move(source,target,false,actual);
+    }
+    public void Revert(){
+        Move(target,source,true,Inspect(true));
+    }
+}
+static class Data {
+    public static string Encode(object item){
+        var json=new JavaScriptSerializer().Serialize(item);
+        return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(json),null,DataProtectionScope.CurrentUser));
+    }
+    public static T Decode<T>(string content){
+        var bytes=ProtectedData.Unprotect(Convert.FromBase64String(content),null,DataProtectionScope.CurrentUser);
+        return new JavaScriptSerializer().Deserialize<T>(Encoding.UTF8.GetString(bytes));
+    }
+}
+}

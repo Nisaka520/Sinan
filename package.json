@@ -1,6 +1,12 @@
 {
  "name":"routedeck",
  "private":true,
- "version":"0.1.0",
- "scripts":{"test":"node --test tests/model.test.js","build":"powershell.exe -NoProfile -File scripts/bundle.ps1"}
+ "version":"0.3.0",
+ "scripts":{
+   "test":"node --test tests/model.test.js tests/workspace.test.js",
+   "build":"powershell.exe -NoProfile -File scripts/bundle.ps1",
+   "verify":"powershell.exe -NoProfile -File scripts/verify.ps1",
+   "verify:full":"powershell.exe -NoProfile -File scripts/verify.ps1 -FullTime",
+   "pack:local":"python scripts/package.py"
+ }
 }
