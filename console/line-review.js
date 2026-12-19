@@ -220,13 +220,13 @@ function lineCoreTable({draft,core,wire}){
   const label=divergence?'存在偏差':gap||'均为代理'
   return `<tr data-core="${i}"><th scope="row">${proxyApps[i]}</th>
    <td class="${target==='PROXY'?'':'red'}">${routesByName[target]||'未知'}</td>
-   <td class="${divergence?'red':''}">${observed}</td>
+   <td class="${divergence?'red':''}">${observed}${proxyEvidence(counts)}</td>
    <td>${tag(label,divergence?'red':gap?'amber':'teal')}${divergence&&gap?' '+gap:''}</td></tr>`
  }).join('')
  return `<section class="lineCore"><h3>核心应用 · 均需代理</h3><p>${name} · ${scope}${changed}</p>
   <table><thead><tr><th>应用</th><th>草稿试算</th><th>联查出口 · TCP</th><th>样本核对</th></tr></thead>
   <tbody>${rows}</tbody></table>
-  <p>联查不提供应用与策略组的对应关系，无法预测切换后的出口。</p></section>`
+  <p>组号仅表示本次连接链中的记录，嵌套组可重复计数，无法预测切换后的出口。</p></section>`
 }
 function openLineReview(groupId,candidateId){
  const sample=proxyView.current

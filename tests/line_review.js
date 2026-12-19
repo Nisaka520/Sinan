@@ -221,7 +221,7 @@ test('the modal renders aliases and blocks rehearsal when no draft is readable',
   trialCore:['ChatGPT.exe','Codex.exe','codex-app-server.exe'],proxyApps:['ChatGPT','Codex','codex-app-server'],
   proxyDraftContext:()=>({draft:null,linked:false}),routesByName:{},setInterval:()=>1,
   lineCoreAssessment,lineDrillPlan,lineDrillStep,
-  proxyAlias:id=>({'g1':'策略组 01','n1':'节点 01','n2':'节点 02'}[id]||'未读取'),
+  proxyEvidence:()=>"",proxyAlias:id=>({'g1':'策略组 01','n1':'节点 01','n2':'节点 02'}[id]||'未读取'),
   esc:String,tag:title=>title,button:(key,label)=>`${key} ${label}`,
   dialog:(kind,title,body,actions)=>{browser.modalKind=kind;calls.push({kind,title,body,actions})},
   close:()=>calls.push('close'),go:page=>calls.push(page)

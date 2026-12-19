@@ -19,7 +19,7 @@ internal sealed partial class ConsoleHost {
         var serializer=new JavaScriptSerializer();
         var projected=serializer.DeserializeObject(serializer.Serialize(apps)) as object[];
         RequireTest(projected!=null&&projected.Length==3&&
-            ((System.Collections.Generic.Dictionary<string,object>)projected[0]).Count==12,"aggregate-only WebView projection");
+            ((System.Collections.Generic.Dictionary<string,object>)projected[0]).Count==14,"aggregate-only WebView projection");
 
         var one=ParseAppRoutes("1","apps=m",new[]{0,0,0,0,1,0,0,0,0,0});
         RequireTest(one.Length==3&&one[0].missing==0&&one[1].missing==1&&one[2].missing==0,"zero counts for absent applications");

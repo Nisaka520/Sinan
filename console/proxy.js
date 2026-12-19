@@ -23,7 +23,7 @@ function proxyUpdate(sample,reset=false){
  v.filter=0;v.sort=false
  if(!sample)return
  v.previous=true
- v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps||null})
+ v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps?.map(({groupHits,linked,...counts})=>counts)||null})
  v.history.length=Math.min(60,v.history.length)
  if((!sample.proxy&&!sample.apps)||proxyStale())return
  // Re-evaluate freshness as each existing reading crosses the limit. Never poll the controller.
@@ -192,6 +192,13 @@ function proxyDraftContext(){
  const draft=profiles.list.includes(proxyView.draft)?proxyView.draft:linked||currentProfile()
  return {draft,linked:draft===linked}
 }
+function proxyEvidence(a){
+ if(!a?.groupHits||proxyStale())return ''
+ const hits=a.groupHits.flatMap((n,i)=>n?[proxyAlias('g'+(i+1))+' × '+n]:[])
+ const rest=a.proxy+a.direct+a.reject+a.unknown+a.missing-a.linked
+ if(rest)hits.push('未关联 '+rest)
+ return hits.length?'<small style="white-space:normal">'+hits.join(' · ')+'</small>':''
+}
 function proxyCompare(){
  const {draft,linked}=proxyDraftContext()
  if(!draft)return '<section class="panel blank">本机草稿不可读取，无法核对。</section>'
@@ -206,7 +213,7 @@ function proxyCompare(){
   const details=a?['代理 '+a.proxy,`<span class="${a.direct?'red':''}">直连 ${a.direct}</span>`,`<span class="${a.reject?'red':''}">拒绝 ${a.reject}</span>`,'未定 '+(a.unknown+a.missing)].join('　'):'—'
   return `<div class="proxyDiff" data-compare="${i}">
    <b>${app}</b><span>${routesByName[expected.target]}<small>${expected.index<0?'默认路径':'规则 '+(expected.index+1)}</small></span>
-   <span>${details}</span><span>${tag(label,tone)}</span></div>`
+   <span>${details}${proxyEvidence(a)}</span><span>${tag(label,tone)}</span></div>`
  }).join('')
  const scope=linked?'已关联当前网关':'仅供对照，未核实网关关联'
  const changed=ruleWire(draft.base)!==ruleWire(draft.model)
@@ -214,7 +221,7 @@ function proxyCompare(){
   ${panelHead('草稿与出口',choice,scope+(changed?' · 含未保存修改':''))}
   <div class="proxyDiff proxyColumns"><span>应用</span><span>草稿试算</span><span>最新联查 · ${sample?date(sample.at):'尚无记录'}</span><span>核对结果</span></div>
   ${rows}
-  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 点击选单切换对照草稿，不修改已选方案。</div>
+  <div class="proxyNote">${!sample?'请先读取线路。':!fresh?'快照已过期，请重新联查。':!sample.apps?'本次没有可比对的应用样本。':`本次另有 ${sample.skipped} 条连接未纳入。「未定」含待核实和未匹配。`} 组号仅限本次快照。一条 TCP 可经过多个组，次数不能相加。未关联含未匹配和组未展示。</div>
  </section><div class="hint">${icon('info',15)}<span>试算依据本地进程名规则。样本相符不能证明草稿已下发或实际命中。红色出口数字表示观察到直连或拒绝，即使符合草稿也请核对。</span></div>`
 }
 document.addEventListener('change',event=>{

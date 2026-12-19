@@ -52,7 +52,7 @@ with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'):
         with contextlib.redirect_stdout(stdout),patch.object(c,'read',return_value='0'),patch.object(c,'disk',return_value=12),patch.object(c.os,'cpu_count',return_value=4):
             c.main()
         assert stdout.getvalue()==('metrics=0|0|0|4|-|12|-\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
-            'proxy=1,3|selector,,0|hysteria2,-,-,-;direct,-,-,-;reject,-,-,-\napps=PdruuuPmp\n'
+            'proxy=1,3|selector,,0|hysteria2,-,-,-;direct,-,-,-;reject,-,-,-\napps=PdruuuPmp|1,1,1,1,0,1,1,0,1\n'
             'bytes='+traffic+'\nudp=1,1,1,1\n')
         assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']
     with patch.object(c,'get_json',side_effect=[{'connections':rows},PermissionError()]):

@@ -7,6 +7,8 @@ internal sealed class AppRoute {
     public int app,proxy,direct,reject,unknown,missing,related,relatedProxy,relatedDirect;
     public long upload,download;
     public int measured;
+    public int[] groupHits;
+    public int linked;
 }
 
 internal sealed partial class ConsoleHost {
@@ -26,7 +28,7 @@ internal sealed partial class ConsoleHost {
             owners.All(c=>c>='0'&&c<='2'),AppRouteError);
     }
 
-    internal static AppRoute[] ParseAppRoutes(string owners,string line,int[] totals,string traffic=null){
+    internal static AppRoute[] ParseAppRoutes(string owners,string line,int[] totals,string traffic=null,int groupCount=-1){
         ValidateAppRouteOwners(owners,owners==null?-1:owners.Length);
         if(line==null)return null;
         const string prefix="apps=";
@@ -37,13 +39,25 @@ internal sealed partial class ConsoleHost {
             Catalog.Check(line.Length==prefix.Length&&(traffic==null||traffic.Length==bytesPrefix.Length),AppRouteError);
             return null;
         }
+        var parts=line.Split('|');
+        Catalog.Check(parts.Length<=2,AppRouteError);
+        line=parts[0];
+        var masks=parts.Length==2?parts[1].Split(','):null;
+        Catalog.Check(masks==null||(groupCount>=0&&groupCount<=12&&masks.Length==owners.Length),AppRouteError);
         Catalog.Check(totals.Length==10&&line.Length==prefix.Length+owners.Length,AppRouteError);
         var counters=traffic==null?null:traffic.Substring(bytesPrefix.Length).Split(';');
         Catalog.Check(counters==null||counters.Length==owners.Length,AppRouteError);
         var apps=new[]{new AppRoute{app=0},new AppRoute{app=1},new AppRoute{app=2}};
+        if(masks!=null)foreach(var item in apps)item.groupHits=new int[groupCount];
         for(int i=0;i<owners.Length;i++){
             AppRoute app=apps[owners[i]-'0'];
             char result=line[prefix.Length+i];
+            if(masks!=null){
+                int mask=NumberField(masks[i],(1<<groupCount)-1);
+                Catalog.Check(mask>=0&&(mask==0||result!='m'),AppRouteError);
+                if(mask!=0)app.linked++;
+                for(int j=0;j<groupCount;j++)if((mask&(1<<j))!=0)app.groupHits[j]++;
+            }
             switch(result){
                 case 'P':app.related++;app.relatedProxy++;app.proxy++;break;
                 case 'D':app.related++;app.relatedDirect++;app.direct++;break;

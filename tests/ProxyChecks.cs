@@ -9,6 +9,9 @@ internal sealed partial class ConsoleHost {
         RequireTest(GatewayResult(sys+report,3,1,"012").apps[2].missing==1,"wire classification");
         RequireTest(GatewayResult(sys+"audit=empty\nproxy=0,0||\napps=",0,1,"").proxy!=null,"no TCP with proxy state");
         RequireTest(GatewayResult(sys+"audit=missing\nproxy=-\napps=",1,1,"1").apps==null,"missing Python");
+        var linked=GatewayResult(sys+report+"|1,1,0",3,1,"002").apps;
+        RequireTest(linked[0].groupHits[0]==2&&linked[0].linked==2&&linked[2].linked==0,"group evidence");
+        foreach(var bad in new[]{"|2,0,0","|1,1,1","|1,0","|1,0,0|0"})Reject(()=>GatewayResult(sys+report+bad,3,1,"012"));
         Reject(()=>GatewayResult(sys+report,3,1,"00"));
         Reject(()=>GatewayResult(sys+report.Replace("Ppm","ppm"),3,1,"012"));
         Reject(()=>GatewayResult(sys+report.Replace("1,1|selector,n1,1,n1|hysteria2,1,66,29","-"),3,1,"012"));

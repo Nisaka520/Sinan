@@ -51,7 +51,7 @@ def route_flag(kind):
     return 'p' if kind in PROXY else {'direct': 'd', 'reject': 'r', 'rejectdrop': 'r', 'reject-drop': 'r'}.get(kind, 'u')
 
 
-def classify(ip, pairs, rows, proxies):
+def classify(ip, pairs, rows, proxies, chains=None):
     keys = set(pairs)
     matches = {}
     udp = dict.fromkeys('pdru', 0)
@@ -68,6 +68,10 @@ def classify(ip, pairs, rows, proxies):
         key = '%s:%s' % (meta.get('sourcePort'), meta.get('destinationPort'))
         if key in keys:
             matches[key] = None if key in matches else row
+    if chains is not None:
+        for pair in pairs:
+            chain = (matches.get(pair) or {}).get('chains')
+            chains.append(set(chain) if isinstance(chain, list) and all(isinstance(x, str) for x in chain) else set())
     flags = []
     traffic = ['-'] * len(pairs)
     hy2 = ruled = 0
@@ -111,7 +115,7 @@ def proxy_table():
     return 'invalid', None
 
 
-def audit():
+def audit(chains=None):
     if not PAIRS:
         state, proxies = proxy_table()
         return ('empty' if state == 'ok' else state), proxies, '', '', '-'
@@ -124,7 +128,7 @@ def audit():
         # Keep the match counts when adapter metadata is unavailable.
         _, proxies = proxy_table()
         state = 'partial' if proxies is None else 'ok'
-        counts, flags, traffic, udp = classify(ip, PAIRS.split(','), rows, proxies or {})
+        counts, flags, traffic, udp = classify(ip, PAIRS.split(','), rows, proxies or {}, chains)
         return state + '|' + '|'.join(map(str, counts)), proxies, flags, traffic, udp
     except PermissionError:
         return 'auth', proxies, '', '', '-'
@@ -160,7 +164,7 @@ def history_fields(adapter, now):
     return flag, delay, age
 
 
-def proxy_snapshot(adapters):
+def proxy_snapshot(adapters, aliases=None):
     if adapters is None:
         return '-'
     groups, nodes = {}, {}
@@ -203,6 +207,8 @@ def proxy_snapshot(adapters):
             break
         if name not in chosen_nodes:
             chosen_nodes[name] = 'n%d' % (len(chosen_nodes) + 1)
+    if aliases is not None:
+        aliases.extend(chosen_groups)
     ids = {**chosen_groups, **chosen_nodes}
     group_rows = []
     for name in chosen_groups:
@@ -263,14 +269,18 @@ def cpu():
 
 
 def main():
-    result, proxies, flags, traffic, udp = audit()
+    chains, aliases = [], []
+    result, proxies, flags, traffic, udp = audit(chains)
     stats = [lambda: read('sys/net/ipv4/ip_forward'),
              lambda: read('sys/net/ipv6/conf/all/forwarding'),
              lambda: round(float(read('loadavg').split()[0]) * 100),
              os.cpu_count, memory, disk, cpu]
     print('metrics=' + '|'.join(map(metric, stats)))
     print('audit=' + result)
-    print('proxy=' + proxy_snapshot(proxies))
+    print('proxy=' + proxy_snapshot(proxies, aliases))
+    if flags and proxies is not None:
+        masks = [sum(1 << i for i, name in enumerate(aliases) if name in chain) for chain in chains]
+        flags += '|' + ','.join(map(str, masks))
     print('apps=' + flags)
     print('bytes=' + traffic)
     print('udp=' + udp)

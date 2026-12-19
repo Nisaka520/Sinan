@@ -74,7 +74,7 @@ internal sealed partial class ConsoleHost {
         if(owners!=null){
             ValidateAppRouteOwners(owners,size);
             proxy=ParseProxySnapshot(lines[8]);
-            apps=ParseAppRoutes(owners,lines[9],counts,hasTraffic?lines[10]:null);
+            apps=ParseAppRoutes(owners,lines[9],counts,hasTraffic?lines[10]:null,proxy==null?-1:proxy.groups.Length);
             Catalog.Check(status!="ok"||proxy!=null,error);
             Catalog.Check(status!="partial"||proxy==null,error);
         }

@@ -52,7 +52,9 @@ function inspectLineSafety({context,core,sample,local,preflight,returnTypeKnown}
   add('original','原线路回退条件',!fresh?'unknown':bad?'blocked':history?'ok':'unknown',!fresh?'当前快照不可用':
    bad?'原出口失活、直连或拒绝，不能作为可靠回退目标':history?'原出口有近期代理记录，实际回退未验证':'原出口、可用状态或近 5 分钟的延迟记录未核实')
  }
- add('mapping','应用与策略组','unknown','当前样本不含应用与策略组的对应关系，无法预测候选出口')
+ const mapped=captured&&sample.apps?.every(a=>a.groupHits)?sample.apps.reduce((n,a)=>n+a.linked,0):null
+ add('mapping','应用与策略组','unknown',mapped==null?'暂无有效连接链记录，无法预测候选出口':
+  `本次 ${sample.size} 条 TCP 中有 ${mapped} 条关联到展示组，详见草稿核对。候选出口仍待验证`)
  add('protocols','DNS、IPv6 与 UDP','unknown',fresh&&context.udpDirect>0?'同一来源出现 UDP 直连，无法归属应用':'缺少 DNS、IPv6 和 UDP 的端到端路径证据')
  add('rollback','独立回退','unknown','未验证远端回退和失联恢复，离线确认不能替代实测')
  return rows
