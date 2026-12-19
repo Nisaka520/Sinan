@@ -161,7 +161,7 @@ internal sealed partial class ConsoleHost {
                 (p.add.Length>6?"\n…":"")+"\n\n仅新增资料，不覆盖现有记录，不恢复 SSH 身份。确认导入？";
             if(!Ask(notice,"枢径  /  确认合并备份"))return;
             c.Merge(p);
-            Emit(View(c.Read(),"已导入 "+p.add.Length+" 台，跳过 "+p.skipped+" 台",p.add[0].id));
+            EmitInventory(c.Read(),"已导入 "+p.add.Length+" 台，跳过 "+p.skipped+" 台",p.add[0].id);
         }
     }
 #endif

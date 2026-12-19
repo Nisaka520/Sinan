@@ -32,6 +32,8 @@ internal sealed partial class ConsoleHost {
 #else
         await Expect("!demo && state && plans[1] && which()===0 && !loading");
         TestCatalog();
+        CloudChecks.Run();
+        await CheckHealthWatch();
         await TestAssetPage();
         await TestSafetyFeatures();
         await TestSettings();

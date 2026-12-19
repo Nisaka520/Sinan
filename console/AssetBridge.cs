@@ -87,7 +87,7 @@ internal sealed partial class ConsoleHost {
         bool initial=command=="inv:read";
         try{
             using(var catalog=new Catalog(catalogFile)){
-                if(initial){Emit(View(catalog.Read(),"",""));return;}
+                if(initial){EmitInventory(catalog.Read(),"","");return;}
                 var action=command.Substring(4).Split(new[]{'|'},3);
                 int version;
                 if(action.Length!=3||!Int32.TryParse(action[1],NumberStyles.None,CultureInfo.InvariantCulture,out version))return;
@@ -145,14 +145,58 @@ internal sealed partial class ConsoleHost {
                             }
 #endif
                             return;
+                        case "cloud":
+#if !DECKTEST
+                            QueryCloud(a,version,b.credentials.Contains(id),catalog);
+#endif
+                            return;
                         default:return;
                     }
                 }
-                Emit(View(catalog.Read(),message,id));
+                EmitInventory(catalog.Read(),message,id);
             }
         }catch(InventoryIssue issue){Emit(new{kind="inventoryError",initial,text=issue.Message});}
          catch(Exception){Emit(new{kind="inventoryError",initial,text="设备库读写失败。请核对当前 Windows 用户、数据库文件和系统 SQLite 组件。"});}
         finally{inDialog=false;}
     }
+#if !DECKTEST
+    void QueryCloud(Asset asset,int version,bool bound,Catalog catalog){
+        var selected=state;
+        int requested=revision;
+        CloudStatus result=null;
+        string error="";
+        try{
+            CloudStatus.Target(asset,bound);
+            Catalog.Check(!loading&&!probing&&!observing&&selected!=null&&CloudStatus.PathMatches(ReferenceFile,selected),
+                "请先核对当前网卡并匹配本机保护路径基准。");
+            var login=catalog.Identity(asset);
+            Catalog.Check(login!=null,"请先为此设备绑定 OpenSSH 身份。");
+            string reference=ReferenceFile;
+            using(var form=new CloudWindow(asset,login.port,()=>{
+                using(var current=new Catalog(catalogFile)){
+                    var book=current.Read();
+                    Catalog.Check(book.revision==version,"设备库已更新，请关闭窗口并重新核对。");
+                    var device=book.Require(asset.id);
+                    CloudStatus.Target(device,book.credentials.Contains(asset.id));
+                    var identity=current.Identity(device);
+                    Catalog.Check(identity!=null&&identity.address==login.address&&identity.user==login.user&&
+                        identity.port==login.port&&identity.identity==login.identity,"SSH 绑定已变化，请重新核对。");
+                }
+                return CloudStatus.Query(selected,reference,login);
+            })){
+                if(form.ShowDialog(this)==DialogResult.OK)result=form.Result;
+            }
+            if(result!=null){
+                using(var current=new Catalog(catalogFile)){
+                    Catalog.Check(current.Read().revision==version,"查询期间设备库已更新，结果已丢弃。");
+                }
+            }
+        }catch(InventoryIssue issue){error=issue.Message;result=null;}
+         catch(Exception){error="未能确认云资产或登录身份。";result=null;}
+        Emit(new{kind="cloudStatus",id=asset.id,version,revision=requested,error,result=result==null?null:new{
+            when=Ms(DateTime.UtcNow),result.kernel,result.seconds,result.load,result.memoryKiB,result.availableKiB,
+            result.diskKiB,result.diskAvailableKiB}});
+    }
+#endif
 }
 }

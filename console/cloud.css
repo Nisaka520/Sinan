@@ -1,0 +1,5 @@
+.cloudPanel{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:.65rem 0}
+.cloudPanel small,.cloudExplanation{color:var(--text-muted);line-height:1.55}
+.cloudPanel button{flex-shrink:0}
+.cloudStatus .kv b{overflow-wrap:anywhere;text-align:right}
+.cloudExplanation{margin:.85rem 0 .2rem;font-size:.86rem}

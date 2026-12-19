@@ -1,6 +1,6 @@
 'use strict'
 let gatewaySample=null,gatewayBusy=false
-const gatewayReady=()=>reference[0]==='match'&&!!state&&!loading&&!observing&&!probing&&!hide&&!gatewayBusy
+const gatewayReady=()=>reference[0]==='match'&&!!state&&!loading&&!observing&&!probing&&!hide&&!gatewayBusy&&!watch.gateway.active&&!watch.gateway.pending
 function gatewayStatus(g){
  if(!g)return ['等待采样','muted']
  const failures={empty:'没有可比对的连接',auth:'接口需要认证',missing:'网关缺少 Python 3',invalid:'接口格式异常',unavailable:'接口不可达',partial:'出口类型不可读'}
@@ -44,9 +44,10 @@ function gatewayMetrics(g){
  const [v4,v6,load,cores,mem,disk]=g?.stats||[]
  const flag=n=>n==null?tag('未读取'):n?tag('已开启','teal'):tag('已关闭')
  const data=[['1 分钟负载',load==null?'—':(load/100).toFixed(2),cores?' / '+cores+' 核':''],['内存占用',mem,'%',mem],['根分区占用',disk,'%',disk]]
- return `<section class="panel content gwHealth">${panelHead('资源与转发',g?tag(date(g.at)):'')}
+ return `<section class="panel content gwHealth">${panelHead('资源与转发',button('page11','健康中心','pulse','textBtn'),g?date(g.at):'')}
   <div class="gwMetrics">${data.map(([title,n,unit,x])=>`<div><small>${title}</small><b>${n??'—'}<em>${n==null?'':unit}</em></b>${x!=null?`<div class="gwBar"><i class="${x>=90?'amber':'teal'}" style="width:${x}%"></i></div>`:''}</div>`).join('')}</div>
   ${kv('IPv4 转发',flag(v4))}${kv('IPv6 转发',flag(v6))}
+  ${kv('CPU 占用',g?.cpu==null?'—':g.cpu+'%')}
   ${kv('本机 IPv6 路径',button('page5','前往核对','right','textBtn'))}</section>`
 }
 function gatewayServices(s,title){
@@ -62,7 +63,7 @@ function gatewayServices(s,title){
 function linux(){
  const g=gatewaySample
  return `<section class="panel content gwAudit" id="gatewayAudit">
- ${panelHead('Mihomo 分流核对',button('gateway',gatewayBusy?'查询中…':demo?'查看联查示例':'网关联查…','radar','primary',!gatewayReady()),tag(...gatewayStatus(g)))}
+ ${panelHead('Mihomo 分流核对',button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'查询中…':demo?'查看联查示例':'网关联查…','radar','primary',!gatewayReady()),tag(...gatewayStatus(g)))}
  <div class="gwSource">${icon('linux',16)}<span>保护网关　<b class="number">${reference[0]==='match'?ip(state?.active[0]?.gateway):'—'}</b></span>${tag(pinText[reference[0]],reference[0]==='match'?'teal':'amber')}<span class="flex"></span>${demo?'内置示例':'SSH 只读'}</div>
  ${gatewayEvidence(g)}</section>
  <div class="gwGrid">${gatewayMetrics(g)}${gatewayServices(g,'网关服务')}</div>

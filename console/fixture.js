@@ -36,6 +36,8 @@ window.sampleDeck=(()=>{
  }
  const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
  return {receive(cmd,emit){
+  if(cmd==='presence')return window.assetSample(cmd,emit,revision)
+  if(cmd.startsWith('watch|'))return window.sampleWatch(cmd,emit,revision)
   if(cmd.startsWith('prefs|'))return emit({kind:'preferences',value:cmd.slice(6),locked:false,initial:false})
   if(cmd==='tray0'||cmd==='tray1')return emit({kind:'tray',enabled:cmd==='tray1'})
   if(cmd.startsWith('draft|')){
@@ -77,7 +79,7 @@ window.sampleDeck=(()=>{
    meter();setInterval(()=>{measure();meter()},1000)
   }else if(op==='observe')emit({kind:'connections',revision,summary:{counts:[6,0,1,0,0],more:0,peer:'different',ipv6:[1,0,0,2,1]}})
   else if(op==='refresh')setTimeout(()=>config(false),350)
-  else if(op==='gateway')emit({kind:'gateway',revision,result:{kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
+  else if(op==='gateway')emit({kind:'gateway',revision,result:{kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],cpu:32,stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
   else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
   else if(op==='probeChat'||op==='probeApi')setTimeout(()=>emit({kind:'health',revision,result:'模拟可达',ok:true}),420)
   else if(op==='evidence')emit({kind:'evidence',name:'以太网 2',gateway:'192.0.2.1',dns:['192.0.2.1']})

@@ -9,6 +9,16 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace RouteDeckLive {
+internal sealed class GatewayReadingData {
+    public string status,kernel;
+    public int size,skipped;
+    public int[] counts;
+    public int?[] stats;
+    public int? cpu;
+    public long seconds;
+    public string[] states;
+}
+
 internal sealed partial class ConsoleHost {
     static string Collector(string name){
         using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name)))
@@ -28,7 +38,7 @@ internal sealed partial class ConsoleHost {
             Collector("ProbeGateway.py").Replace("__RD_PAIRS__",pairs)+
             "\nRD_COLLECT\nelse\nprintf 'metrics=-|-|-|-|-|-\\naudit=missing\\n'\nfi\n";
     }
-    internal static object GatewayResult(string raw,int size,int skipped){
+    internal static GatewayReadingData GatewayResult(string raw,int size,int skipped){
         const string error="小主机数据格式无效，未保留结果。";
         var lines=raw.Replace("\r\n","\n").TrimEnd('\n').Split('\n');
         Catalog.Check(size>=0&&size<=64&&skipped>=0&&raw.Length<=2048&&lines.Length==8&&
@@ -36,8 +46,9 @@ internal sealed partial class ConsoleHost {
         var sys=LinuxSnapshot.Parse(String.Join("\n",lines.Take(6)));
         var limits=new[]{1,1,100000000,100000,100,100};
         var fields=lines[6].Substring(8).Split('|');
-        Catalog.Check(fields.Length==6,error);
-        var stats=fields.Select((v,i)=>v=="-"?(int?)null:NumberField(v,limits[i])).ToArray();
+        Catalog.Check(fields.Length==6||fields.Length==7,error);
+        var stats=fields.Take(6).Select((v,i)=>v=="-"?(int?)null:NumberField(v,limits[i])).ToArray();
+        int? cpu=fields.Length==6||fields[6]=="-"?(int?)null:NumberField(fields[6],100);
         var tokens=lines[7].Substring(6).Split('|');
         var status=tokens[0];
         int[] counts=null;
@@ -53,7 +64,8 @@ internal sealed partial class ConsoleHost {
                 (status!="partial"||classified==0),error);
         }else Catalog.Check(tokens.Length==1&&new[]{"auth","unavailable","invalid","missing","empty"}.Contains(status)&&
             (status!="empty"||size==0),error);
-        return new{status,size,skipped,counts,stats,sys.kernel,sys.seconds,
+        return new GatewayReadingData{status=status,size=size,skipped=skipped,counts=counts,stats=stats,cpu=cpu,
+            kernel=sys.kernel,seconds=sys.seconds,
             states=sys.states.Select(x=>LinuxSnapshot.States[x]).ToArray()};
     }
     static string SessionError(int code,string ignored){
@@ -73,34 +85,68 @@ internal sealed partial class ConsoleHost {
         Catalog.Check(!code.Contains("\""),"内置会话不可用。");
         return new ProcessStartInfo(python,"-I -B -c \""+code+"\"");
     }
-    internal static object QueryGateway(State original,string file,LinuxProfile login,string password){
+    internal static GatewayReadingData QueryGateway(State original,string file,LinuxProfile login,string password,
+        GatewayWatchSession watch=null){
         login.Validate(original);
-        var current=ReadOnlyProbe.Read(0);
-        Catalog.Check(original.Same(current)&&login.address==current.active[0].gateway&&
-            PathReference.Inspect(file,current,new Plan[2])[0]=="match","保护路径已变化，请刷新后核对。");
+        var current=GatewayPath(original,file,login,watch,"保护路径已变化，请刷新后核对。");
         var data=ConnectionText(current,true).Split('|');
         Catalog.Check(data.Length==2,"未取得本机连接。");
         int skipped=NumberField(data[0],1000000),size;
         string body=GatewayScript(data[1],out size);
         ProcessStartInfo start;
         Func<int,string,string> error;
-        if(String.IsNullOrEmpty(password)){
+        bool withPassword=watch==null?!String.IsNullOrEmpty(password):watch.UsesPassword;
+        if(!withPassword){
             var client=HostProbe.Client();
+            if(watch!=null&&client==null)throw new GatewayWatchError("unsupported","未找到 OpenSSH。");
             Catalog.Check(client!=null,"未找到 OpenSSH。");
             start=new ProcessStartInfo(client,HostProbe.Arguments(current,login));
             error=HostProbe.Failure;
         }else{
-            start=SessionStart();
-            body=new JavaScriptSerializer().Serialize(new{source=current.ip,login.address,login.port,login.user,password})+"\n"+body;
+            try{start=SessionStart();}
+            catch(InventoryIssue e){if(watch==null)throw;throw new GatewayWatchError("unsupported",e.Message);}
+            if(watch==null)
+                body=new JavaScriptSerializer().Serialize(new{source=current.ip,login.address,login.port,login.user,password})+"\n"+body;
             error=SessionError;
         }
-        var bytes=Encoding.UTF8.GetBytes(body);
+        string reason="connection";
+        var bytes=watch!=null&&withPassword?watch.Input(current.ip,login,body):Encoding.UTF8.GetBytes(body);
         string raw;
-        try{raw=HostProbe.ExchangeText(start,20000,bytes,error);}
+        try{
+            if(watch==null)raw=HostProbe.ExchangeText(start,20000,bytes,error);
+            else raw=HostProbe.ExchangeText(start,20000,bytes,(code,stderr)=>{
+                reason=GatewayTransportReason(withPassword,code,stderr);
+                return error(code,stderr);
+            },watch.Launch,withPassword);
+        }catch(InvalidOperationException e){if(watch==null)throw;throw new GatewayWatchError(reason,e.Message);}
         finally{Array.Clear(bytes,0,bytes.Length);}
-        Catalog.Check(original.Same(ReadOnlyProbe.Read(0))&&PathReference.Inspect(file,current,new Plan[2])[0]=="match",
-            "采样期间配置已变化，结果已丢弃。请刷新网卡。");
-        return GatewayResult(raw,size,skipped);
+        GatewayPath(original,file,login,watch,"采样期间配置已变化，结果已丢弃。请刷新网卡。");
+        try{return GatewayResult(raw,size,skipped);}
+        catch{if(watch==null)throw;throw new GatewayWatchError("data","网关返回无效数据，已丢弃本次结果。");}
+    }
+    static State GatewayPath(State original,string file,LinuxProfile login,GatewayWatchSession watch,string error){
+        try{
+            var current=ReadOnlyProbe.Read(0);
+            Catalog.Check(original.Same(current)&&login.address==current.active[0].gateway&&
+                PathReference.Inspect(file,current,new Plan[2])[0]=="match",error);
+            return current;
+        }catch{if(watch==null)throw;throw new GatewayWatchError("path",error);}
+    }
+    internal static string GatewayTransportReason(bool withPassword,int code,string stderr){
+        if(withPassword){
+            switch(code){
+                case 51:return "unsupported";
+                case 52:return "identity";
+                case 53:return "auth";
+                case 54:return "data";
+                default:return "connection";
+            }
+        }
+        string message=(stderr??"").ToLowerInvariant();
+        if(message.Contains("identification has changed")||message.Contains("host key verification failed")||message.Contains("strict checking"))return "identity";
+        if(message.Contains("permission denied")||message.Contains("load key")||message.Contains("bad permissions"))return "auth";
+        if(message.Contains("timed out"))return "timeout";
+        return code==42||code==43?"data":"connection";
     }
     void OpenGateway(){
         int requested=revision;

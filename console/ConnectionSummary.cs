@@ -6,9 +6,14 @@ using System.Linq;
 using System.Threading.Tasks;
 
 namespace RouteDeckLive {
+internal sealed class RouteSample {
+    public int[] counts,ipv6;
+    public int more;
+    public string peer;
+}
 internal sealed partial class ConsoleHost {
     bool observing;
-    internal static object ParseSummary(string line){
+    internal static RouteSample ParseSummary(string line){
         string[] fields=(line??"").Split('|');
         Catalog.Check(fields.Length==12&&new[]{"same","different","none","unknown"}.Contains(fields[6]),"路径统计格式无效。");
         int[] counts=fields.Take(5).Select(x=>NumberField(x,32)).ToArray();
@@ -16,7 +21,7 @@ internal sealed partial class ConsoleHost {
         Catalog.Check(counts.Sum()<=32&&(more==0||counts.Sum()==32),"路径统计数量无效。");
         var ipv6=fields.Skip(7).All(x=>x=="-")?null:fields.Skip(7).Select(x=>NumberField(x,1000000)).ToArray();
         Catalog.Check(ipv6==null?fields[6]=="unknown":ipv6[1]<=ipv6[0]&&ipv6[4]>=counts[2],"IPv6 统计无效。");
-        return new{counts,more,peer=fields[6],ipv6};
+        return new RouteSample{counts=counts,more=more,peer=fields[6],ipv6=ipv6};
     }
     internal static string ConnectionText(State source,bool pairs){
         if(source==null||source.Problem()!=null)throw new InvalidOperationException();
@@ -42,7 +47,7 @@ internal sealed partial class ConsoleHost {
             }finally{if(!child.HasExited)child.Kill();}
         }
     }
-    internal static object ReadConnections(State source){return ParseSummary(ConnectionText(source,false));}
+    internal static RouteSample ReadConnections(State source){return ParseSummary(ConnectionText(source,false));}
     async Task Observe(){
         if(observing)return;
         int requested=revision;var current=state;

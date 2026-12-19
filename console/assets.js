@@ -1,6 +1,82 @@
 'use strict'
 const assetKinds={router:['路由器','router'],windows:['Windows','pc'],linux:['Linux','linux'],switch:['交换机','port'],nas:['网络存储','dns'],cloud:['云服务器','globe'],mobile:['移动设备','radar'],other:['其他设备','overview']}
 const book={version:-1,devices:[],error:'',pick:'',mode:0,bin:false,query:'',group:'',kind:'',tag:'',status:new Map()}
+const presence={items:null,at:0,when:0,next:0,busy:false,auto:false,error:false,expired:false}
+const presenceInterval=60000,presenceLifetime=120000
+const presenceLabels={recent:'近期可达',cached:'存在缓存',unknown:'未知',expired:'已过期'}
+
+function presenceReady(){return !hide&&!loading&&!!state&&(demo||state.connected)&&book.version>=0}
+function presenceLevel(d){
+ if(!presence.items?.has(d.id))return 'unknown'
+ return performance.now()-presence.at>=presenceLifetime?'expired':presence.items.get(d.id)
+}
+function presenceMark(level,compact=false){
+ const label=presenceLabels[level]
+ return `<span class="presenceBadge ${level}" ${compact?'aria-hidden="true"':''}><i></i>${compact?'':label}</span>`
+}
+function presenceBadge(d,compact=false){
+ return hide||d.archived?'':presenceMark(presenceLevel(d),compact)
+}
+function presenceKnown(address){
+ if(hide||!address)return ''
+ const ds=book.devices.filter(d=>!d.archived&&d.host===address)
+ return ds.length===1?presenceBadge(ds[0]):''
+}
+function presenceBar(){
+ if(hide)return ''
+ const detail=presence.busy?'正在读取…':presence.error?'读取失败，请核对当前网卡后重试。':!presence.items?'仅查看当前网卡的本机邻居缓存。':
+  '读取于 '+date(presence.when)+(presence.expired?' · 缓存快照已过期':' · 未知不代表离线。')
+ return `<div class="presenceControls"><span role="status">${detail}</span><div>
+  <button type="button" data-act="asset:presenceAuto" aria-pressed="${presence.auto}" title="每分钟自动同步">自动同步 · ${presence.auto?'开':'关'}</button>
+  ${button('asset:presence','同步状态','reload','',!presenceReady()||presence.busy)}
+  ${button('asset:presenceHelp','','info','iconOnly',false,'设备状态说明')}</div></div>`
+}
+function invalidatePresence(){
+ presence.items=null;presence.error=false;presence.expired=false
+}
+function refreshPresenceView(){
+ if(page===1){if(!modalKind)draw();return}
+ if(page!==7||book.bin||hide)return
+ const container=$('assetPresence')
+ if(container){
+  const focus=document.activeElement?.dataset.act
+  container.innerHTML=presenceBar()
+  if(focus?.startsWith('asset:presence')){
+   const replaced=container.querySelector(`[data-act="${focus}"]`)
+   if(replaced&&!replaced.disabled)replaced.focus({preventScroll:true})
+  }
+ }
+ if(!$('assetResults'))return
+ const focus=document.activeElement?.dataset.act
+ const scroll=document.querySelector('.assetScroll'),left=scroll?.scrollLeft,top=scroll?.scrollTop
+ assetResults()
+ if(scroll)document.querySelector('.assetScroll')?.scrollTo(left,top)
+ if(focus&&/^asset:[\w:]+$/.test(focus))$('assetResults').querySelector(`[data-act="${focus}"]`)?.focus({preventScroll:true})
+}
+function syncPresence(){
+ if(!presenceReady()||presence.busy||modalKind)return
+ presence.busy=true;presence.error=false;presence.next=performance.now()+presenceInterval
+ refreshPresenceView();send('presence')
+}
+function receivePresence(m){
+ if(!presence.busy)return
+ presence.busy=false
+ if(m.revision===revision&&m.version===book.version&&presenceReady()){
+  const records=Array.isArray(m.items)?new Map():null
+  if(records)for(const row of m.items){
+   const d=assetFind(row?.id)
+   if(d&&!d.archived&&['recent','cached'].includes(row.status))records.set(d.id,row.status)
+  }
+  presence.items=records;presence.error=!records;presence.expired=false
+  presence.at=performance.now();presence.when=Date.now()
+ }
+ refreshPresenceView()
+}
+setInterval(()=>{
+ const now=performance.now()
+ if(presence.items&&!presence.expired&&now-presence.at>=presenceLifetime){presence.expired=true;refreshPresenceView()}
+ if(presence.auto&&page===7&&!book.bin&&!document.hidden&&now>=presence.next)syncPresence()
+},1000)
 const assetFind=id=>book.devices.find(d=>d.id===id)
 const assetName=d=>hide?'设备 '+String(book.devices.indexOf(d)+1).padStart(2,'0'):esc(d.name)
 const assetLabel=d=>assetKinds[d.kind][0]
@@ -34,6 +110,7 @@ function assetPage(){
  ${menu('aKindFilter','全部类型',assetKindsList(),book.kind)}
  ${hide?'':menu('aTagFilter','全部标签',pairs(tags),book.tag)}
  ${button('asset:reset','重置','','textBtn')}</div>
+ ${!credentials&&!book.bin?`<div id="assetPresence">${presenceBar()}</div>`:''}
  <div id="assetResults"></div>
  <div class="hint">${icon('lock',15)}${hide?'已遮罩名称、地址、分组、标签与备注。关闭遮罩后可编辑资料。':credentials?'凭据只关联当前设备。更换地址、类型或分组前需解除绑定。':'连接关系由你登记，未扫描网络。'}　${demo?'示例更改仅在本页保留。':'仅保存在当前 Windows 用户的本机设备库。'}</div>`
 }
@@ -74,13 +151,14 @@ function assetResults(){
   root.innerHTML=`<div class="assetSplit ${mode===3?'':'withGraph'}"><section class="panel">${mode===3?assetTree(ds):assetGraph(ds,d,mode)}</section>${assetDetail(d)}</div>`
  }
 }
-function assetTitle(d){
- return `${assetIcon(d)}<span class="assetTitle"><b>${assetName(d)}</b><small>${assetLabel(d)}${d.archived?' · 已归档':''}</small></span>`
+function assetTitle(d,withPresence=false){
+ const status=withPresence?presenceBadge(d):''
+ return `${assetIcon(d)}<span class="assetTitle"><b>${assetName(d)}</b><small>${assetLabel(d)}${d.archived?' · 已归档':''}${status?' <span class="presenceSep">·</span> '+status:''}</small></span>`
 }
 function assetList(ds,credentials){
  const rows=ds.map(d=>{
   const mark=d.bound?tag(icon('lock',12)+'已绑定','teal'):tag('未绑定')
-  const fields=`<span class="assetCell">${assetTitle(d)}</span><span class="assetAddr">${ip(d.host)}</span><span>${hide?'•••':esc(d.group)}</span><span>${mark}</span>`
+  const fields=`<span class="assetCell">${assetTitle(d,!credentials)}</span><span class="assetAddr">${ip(d.host)}</span><span>${hide?'•••':esc(d.group)}</span><span>${mark}</span>`
   if(credentials)return `<div class="assetRow">${fields}<span>${button('asset:key:'+d.id,d.bound?'管理身份':'绑定身份','lock','',hide||d.archived&&!d.bound)}</span></div>`
   return `<button class="assetRow" data-act="asset:select:${d.id}" aria-pressed="${d.id===book.pick}">${fields}</button>`
  }).join('')
@@ -97,12 +175,14 @@ function assetDetail(d){
  return `<section class="panel inspector"><div class="assetHero">${assetTitle(d)}${query}</div>
  <div class="assetMeta">${kv('地址',`<span class="number">${ip(d.host)}</span>`)}
  ${kv('分组',hide?'已隐藏':esc(d.group))}
+ ${!hide&&!d.archived?kv('被动状态',presenceBadge(d)):''}
  ${assetPolicyRow(d)}
  ${kv('SSH 身份',button('asset:key:'+d.id,d.bound?'已绑定 · 管理':'绑定身份','lock','textBtn',hide||d.archived&&!d.bound))}
  ${d.archived?'':kv('上级设备',parent?related(parent):'无')+count(children,'下级设备')+count(d.links.map(assetFind),'额外连接')}
  ${hide?'':`<div class="assetTags">${d.tags.map(t=>tag(esc(t))).join('')||'<small>暂无标签</small>'}</div>
  <p class="assetNote">${esc(d.note)||'暂无备注'}</p>`}
  ${status?button('asset:result','最近查询 · '+date(status.when),'clock','textBtn'):''}
+ ${typeof cloudPanel==='function'?cloudPanel(d):''}
  </div><div class="assetEnd">${actions}</div></section>`
 }
 function assetTree(ds){
@@ -110,7 +190,7 @@ function assetTree(ds){
  const branch=d=>{
   const children=ds.filter(x=>x.parent===d.id)
   return `<li><button class="assetBranch" data-act="asset:select:${d.id}" aria-pressed="${book.pick===d.id}">${assetIcon(d)}
-   <b>${assetName(d)}</b><span>${assetLabel(d)}</span><small>${ip(d.host)}</small></button>
+   <b>${assetName(d)}</b><span>${assetLabel(d)}</span>${presenceBadge(d)}<small>${ip(d.host)}</small></button>
    ${children.length?'<ul>'+children.map(branch).join('')+'</ul>':''}</li>`
  }
  return `<div class="graphHead"><b>层级关系 · ${ds.length}</b><small>只显示筛选内的上下级</small></div><div class="assetScroll forest"><ul>${ds.filter(d=>!ids.has(d.parent)).map(branch).join('')}</ul></div>`
@@ -159,11 +239,15 @@ function assetGraph(ds,center,mode){
   edges+=`<line ${line} stroke="${peer?'#39b7a4':'#e29b48'}" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity="${lit?1:0.48}" ${peer?'stroke-dasharray="5 5"':''}/>`
   count++
  }))
- const buttons=points.map(({d,x,y})=>`<button class="graphNode" style="left:${x/wide*100}%;top:${y/high*100}%" aria-pressed="${d===center}" data-act="asset:select:${d.id}" title="${assetName(d)}">
-  ${assetIcon(d)}<b>${assetName(d)}</b></button>`).join('')
+ const buttons=points.map(({d,x,y})=>{
+  const label=assetName(d)+(hide?'':' · '+presenceLabels[presenceLevel(d)])
+  return `<button class="graphNode" style="left:${x/wide*100}%;top:${y/high*100}%" aria-pressed="${d===center}" data-act="asset:select:${d.id}" title="${label}" aria-label="${label}">
+   ${assetIcon(d)}<b>${assetName(d)}</b>${presenceBadge(d,true)}</button>`
+ }).join('')
  return `<div class="graphHead"><b>${star?'直接相连':'全网关系'} · ${count} 条</b><small><i></i>上下级　<i></i>额外连接</small></div>
  <div class="assetScroll graphScroll"><div class="assetMap" style="min-width:${wide}px;min-height:${high}px">
  <svg viewBox="0 0 ${wide} ${high}" preserveAspectRatio="none" aria-hidden="true">${edges}</svg>${buttons}</div></div>
+ ${hide?'':`<div class="graphPresence">${Object.keys(presenceLabels).map(level=>presenceMark(level)).join('')}</div>`}
  ${star?`<div class="graphFoot"><label for="aCenter">中心设备</label><select id="aCenter">${assetOptions(ds.map(a=>[a.id,hide?assetName(a):a.name+' · '+a.host]),center.id)}</select></div>`:''}`
 }
 document.addEventListener('change',e=>{
@@ -213,13 +297,27 @@ function assetStatus(d){
  const s=book.status.get(d.id)
  if(!s)return
  const unitNames=['mihomo','sing-box','AdGuardHome','hostapd']
- dialog('assetStatus',demo?'示例状态':'最近一次查询',kv('设备',assetName(d))+kv('查询时间',date(s.when))+kv('内核',esc(s.kernel))+kv('运行时间',Math.floor(s.seconds/3600)+' 小时')+s.states.map((v,i)=>kv(unitNames[i],esc(v))).join(''))
+ dialog('assetStatus',demo?'示例状态':'最近一次查询',kv('设备',assetName(d))+kv('查询时间',date(s.when))+kv('内核',esc(s.kernel))+kv('运行时间',Math.floor(s.seconds/3600)+' 小时')+s.states.map((v,i)=>kv(unitNames[i],esc(v))).join(''),
+  !hide?button('asset:presenceAfterQuery','同步本机缓存','reload','',!presenceReady()||presence.busy):'')
 }
 function assetAction(k){
  const [,action,arg]=k.split(':'),d=assetFind(book.pick)
  const post=(op,id=d?.id)=>{if(id)send(`inv:${op}|${book.version}|${id}`)}
  switch(action){
  case 'reload':send('inv:read');break
+ case 'presenceOpen':book.bin=false;book.mode=0;assetReset();go(7);break
+ case 'presence':syncPresence();break
+ case 'presenceAfterQuery':if(modalKind==='assetStatus'){close();syncPresence()}break
+ case 'presenceAuto':
+  presence.auto=!presence.auto
+  if(presence.auto){presence.next=0;syncPresence()}
+  refreshPresenceView();break
+ case 'presenceHelp':
+  dialog('assetPresenceHelp','设备状态说明',kv('近期可达','Windows 将此邻居标记为 Reachable。')+
+   kv('存在缓存','Windows 保存了邻居记录，当前可达性未确认。')+
+   kv('未知','暂无可靠的本地证据。可能是其他网卡的地址、主机名或云服务器。')+
+   kv('已过期','两分钟前读取的结果。')+
+   '<p>同步只读取当前网卡的本机邻居缓存。未知不代表离线。自动同步只在本次会话的设备资产页运行，每分钟一次。</p>');break
  case 'mode':book.mode=Number(arg);draw();assetReveal();break
  case 'reset':assetReset();draw();break
  case 'select':{
@@ -256,16 +354,19 @@ function assetAction(k){
 }
 function assetMessage(m){
  if(m.kind==='inventoryError'){
-  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=10)draw()}
+  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();invalidatePresence();if(page>=7&&page<=10)draw()}
   if(modalKind.startsWith('asset')||modalKind==='report')$('feedback').textContent=m.text
   else toast(m.text)
   return
  }
  if(m.kind==='deviceStatus'){
-  if(m.version===book.version&&assetFind(m.id)){book.status.set(m.id,m);assetStatus(assetFind(m.id));assetResults()}
+  if(m.version===book.version&&assetFind(m.id)){
+   book.status.set(m.id,m);assetStatus(assetFind(m.id));assetResults()
+   if(presence.auto)presence.next=0
+  }
   return
  }
- if(m.version!==book.version)book.status.clear()
+ if(m.version!==book.version){book.status.clear();invalidatePresence()}
  if(m.message&&modalKind.startsWith('asset'))close()
  book.devices=m.devices;book.version=m.version;book.error=''
  if(m.selected)book.pick=m.selected

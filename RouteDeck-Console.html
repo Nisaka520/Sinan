@@ -372,6 +372,20 @@ button{appearance:none}
 .assetTitle small{font-size:11px}
 .assetAddr{font:13px var(--font-mono);color:#c3cad3;user-select:text}
 .assetRow .tag{min-width:59px;justify-content:center}
+.presenceControls{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary);font-size:12px}
+.presenceControls>div{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.presenceControls button{padding-inline:9px;min-height:32px;font-size:12px}
+.presenceBadge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#aab4c0;font-size:11px;font-weight:500}
+.presenceBadge i{width:7px;height:7px;flex:none;border:1px solid currentColor;border-radius:50%}
+.presenceBadge.recent,.assetBranch .presenceBadge.recent{color:#76d7b6}
+.presenceBadge.recent i{background:currentColor}
+.presenceBadge.cached,.assetBranch .presenceBadge.cached{color:#e3b66c}
+.presenceBadge.cached i{background:linear-gradient(to right, currentColor 50%, transparent 50%)}
+.presenceBadge.expired i{border-radius:1px}
+.assetTitle small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.presenceSep{color:var(--text-muted)}
+.graphNode .presenceBadge{position:absolute;top:7px;right:8px}
+.graphPresence{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;padding:8px 12px;border-top:1px solid var(--line)}
 .identityList .assetRow{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.65fr) 108px}
 .identityList .assetScroll{max-height:max(306px,calc(100vh - 412px))}
 .identityList .assetRow>span:last-child{text-align:right}
@@ -449,6 +463,8 @@ dialog:has(.assetForm) .dialogEnd{position:sticky;bottom:0}
  .assetRow:not(.colNames){min-height:52px}
 }
 @media(max-width:860px){
+ .assetTitle .presenceSep{display:none}
+ .assetTitle .presenceBadge{display:flex}
  .graphNode{min-width:76px;max-width:95px;padding:5px}
  .graphNode b{max-width:82px}
  .assetSplit{grid-template-columns:minmax(0,1fr) 230px}
@@ -799,6 +815,78 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
  .gwSource .tag{display:none}
  #ipv6Evidence .obsCards small{font-size:10px}
 }
+
+.nav>.dot{position:absolute;right:14px;top:calc(50% - 3px)}
+.p11{gap:14px}
+.watchPair{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.watchChannel{padding:12px var(--pad) 14px}
+.watchTitle,.watchHeadline,.watchControls,.watchCaption,.watchChart>div,.watchRow,.watchDemo{display:flex;align-items:center;gap:10px}
+.watchTitle{color:var(--text-secondary)}
+.watchTitle h2{color:var(--text-primary)}
+.watchHeadline{margin:14px 0 4px;min-height:28px}
+.watchHeadline strong{font-size:17px;color:var(--text-primary);font-weight:600;overflow-wrap:anywhere}
+.watchHeadline.red strong,.watchHeadline.amber strong{color:var(--accent)}
+.watchHeadline i{height:8px;width:8px;box-shadow:0 0 0 4px var(--tint);margin:0 4px;flex:none}
+.watchChannel p,.watchControls,.watchCaption,.watchPlaceholder,.watchDemo{color:var(--text-secondary);font-size:12px}
+.watchChannel p{min-height:24px;line-height:1.8;margin:0 0 10px}
+.watchControls{border-top:1px solid var(--line);padding-top:12px}
+.watchControls select{cursor:pointer;font:13px var(--font-sans);height:32px;min-width:116px;width:auto;padding:4px 9px;border-radius:5px;background:var(--section);border:1px solid var(--border-strong);color:var(--text-primary)}
+.watchControls button{min-width:100px}
+.watchBlue{--accent:#83aaf3}
+.watchCharts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:6px;outline-offset:3px;background:var(--section);padding:14px 0}
+.watchCharts:focus-visible{outline:2px solid var(--focus-ring)}
+.watchChart{min-width:0;padding:0 clamp(12px,1.4vw,24px);cursor:crosshair}
+.watchChart+.watchChart{border-left:1px solid var(--line)}
+.watchChart>div{justify-content:space-between}
+.watchChart svg{display:block;color:var(--accent);width:100%;height:72px;margin:5px 0}
+.watchChart strong{font-weight:500;color:var(--text-secondary)}
+.watchChart b{font:600 22px var(--font-mono);color:var(--accent)}
+.watchChart small{font-size:11px}
+.watchCaption{padding-top:11px;gap:6px}
+.watchCaption time{white-space:nowrap}
+.watchList{max-height:212px;overflow:auto}
+.watchRow{border-top:1px solid var(--line);min-height:38px;line-height:1.6;padding:7px 0;gap:16px}
+.watchRow .tag{width:68px;justify-content:center;flex:none}
+.watchRow time{font-size:12px;color:var(--text-muted)}
+.watchPlaceholder{padding:16px 0 7px;border-top:1px solid var(--line)}
+.notifyOn{color:#3ac3b0}
+.watchDemo{justify-content:flex-end}
+@media(max-width:1024px){
+ .nav>.dot{right:7px;top:6px}
+ .watchHeadline strong{font-size:15px}
+ .watchChannel p{font-size:11px}
+}
+@media(max-height:780px){
+ .nav{height:39px;margin-block:1px}
+ nav label{padding-block:12px 6px}
+ nav hr{margin-top:12px}
+ .watchChannel{padding-block:9px}
+ .watchHeadline{margin-top:7px}
+ .p11 .panelHead{padding-block:8px}
+ .watchChart svg{height:53px}
+}
+@media(max-height:680px){
+ .nav{height:35px}
+ .railEnd .safeCard{display:none}
+}
+@media(max-height:590px){
+ .nav{height:32px}
+ nav label{padding-block:5px 2px}
+ nav hr+label{padding-top:4px}
+}
+@media(max-width:850px){
+ .watchControls{gap:3px}
+ .watchControls button{min-width:84px}
+ .watchTitle{gap:6px}
+ .watchCaption time{display:none}
+ .watchHeadline strong{font-size:14px}
+}
+
+.cloudPanel{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:.65rem 0}
+.cloudPanel small,.cloudExplanation{color:var(--text-muted);line-height:1.55}
+.cloudPanel button{flex-shrink:0}
+.cloudStatus .kv b{overflow-wrap:anywhere;text-align:right}
+.cloudExplanation{margin:.85rem 0 .2rem;font-size:.86rem}
 </style>
 </head>
 <body>
@@ -815,7 +903,51 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 <footer id="foot"></footer>
 <dialog id="modal" aria-labelledby="dtitle"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script>'use strict'
+<script>// The shipping executable contains neither these simulated timers nor the scenario controls.
+window.sampleWatch=(()=>{
+ const jobs={local:0,gateway:0},periods={local:0,gateway:0}
+ let enabled=false,count=0
+ function stop(key){
+  clearInterval(jobs[key]);jobs[key]=0;periods[key]=0
+ }
+ window.resetWatchDemo=()=>{stop('local');stop('gateway')}
+ return (cmd,emit,revision)=>{
+  const [,key,n]=cmd.split('|')
+  const send=(source,stage,finding,sample,when=Date.now())=>emit({kind:'watch',revision,stage,source,interval:periods[source],notify:enabled,finding,sample,when})
+  const end=source=>{
+   if(jobs[source]||watch[source].finding){stop(source);send(source,'stopped',null,null)}
+  }
+  const gateway=(stage,when,direct=false)=>{
+   const v=++count
+   const sample={kernel:'6.6.32-amd64',seconds:1146300+v*120,states:['运行中','未找到服务','运行中','未运行'],
+    cpu:Math.round(26+Math.sin(v*.73)*10+Math.cos(v*3.5)*6+(v%7?0:27)),stats:[1,0,32,4,Math.round(38+Math.sin(v*.41)*4),41+v%3],
+    size:12,skipped:0,status:'ok',counts:direct?[10,2,0,0,0,9,8,12,7,2]:[12,0,0,0,0,9,11,12,9,0]}
+   send('gateway',stage,direct?{code:'domain',level:'bad',title:'OpenAI 相关域名出现直连'}:{code:'proxy',level:'ok',title:'本次样本均匹配代理'},sample,when)
+  }
+  if(key==='stop'){end('local');end('gateway');return}
+  if(key==='notify'){enabled=n==='1';emit({kind:'watchNotify',enabled});return}
+  if(key==='demo'&&jobs.gateway){
+   if(n==='break'){stop('gateway');send('gateway','failed',{level:'bad',code:'timeout',title:'联查超时，定时联查已停止。'},null)}
+   else gateway('sample',Date.now(),n==='incident')
+   return
+  }
+  if(!['local','gateway'].includes(key))return
+  if(n==='0'){end(key);return}
+  if(jobs[key])return
+  periods[key]=Number(n)
+  const readLocal=()=>send('local','sample',{code:'same',level:'ok',title:'样本下一跳与基准一致'},{counts:[6,0,0,0,0],more:0,peer:'different',ipv6:[1,0,0,0,0]})
+  if(key==='local'){send(key,'started',null,null);readLocal()}
+  else{
+   if(!watch.history.length){
+    for(let i=22;i>=1;i--)recordHealth({cpu:Math.round(29+Math.sin(i*.83)*10+Math.cos(i*3.5)*6+(i%7?0:29)),stats:[1,0,32,4,Math.round(38+Math.sin(i*.41)*4),41+i%3]},Date.now()-i*Number(n)*1000)
+   }
+   gateway('started',Date.now())
+  }
+  jobs[key]=setInterval(key==='local'?readLocal:()=>gateway('sample',Date.now()),Number(n)*1000)
+ }
+})()
+
+'use strict'
 // Loaded only in the standalone demonstration. No storage or external requests.
 window.assetSample=(()=>{
  let version=1,serial=100,backup=null
@@ -846,7 +978,14 @@ window.assetSample=(()=>{
   })
   return {rows,detached,skipped:backup.length-add.length}
  }
- return (cmd,emit)=>{
+ return (cmd,emit,revision)=>{
+  if(cmd==='presence'){
+   const examples=new Map([[id(1),'recent'],[id(50),'recent'],[id(11),'cached'],[id(21),'cached']])
+   const items=devices.filter(d=>!d.archived&&d.host==='192.0.2.'+Number(d.id)&&examples.has(d.id))
+    .map(d=>({id:d.id,status:examples.get(d.id)}))
+   return emit({kind:'presence',revision,version,items})
+  }
+  if(cmd.startsWith('inv:cloud|')&&typeof cloudDemo==='function')return cloudDemo(cmd.split('|'),emit)
   const [op,v,...rest]=cmd.slice(4).split('|'),data=rest.join('|')
   const reply=(message='',selected='')=>emit({kind:'inventory',devices,version,message,selected})
   const fail=text=>emit({kind:'inventoryError',text})
@@ -939,6 +1078,8 @@ window.sampleDeck=(()=>{
  }
  const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
  return {receive(cmd,emit){
+  if(cmd==='presence')return window.assetSample(cmd,emit,revision)
+  if(cmd.startsWith('watch|'))return window.sampleWatch(cmd,emit,revision)
   if(cmd.startsWith('prefs|'))return emit({kind:'preferences',value:cmd.slice(6),locked:false,initial:false})
   if(cmd==='tray0'||cmd==='tray1')return emit({kind:'tray',enabled:cmd==='tray1'})
   if(cmd.startsWith('draft|')){
@@ -980,7 +1121,7 @@ window.sampleDeck=(()=>{
    meter();setInterval(()=>{measure();meter()},1000)
   }else if(op==='observe')emit({kind:'connections',revision,summary:{counts:[6,0,1,0,0],more:0,peer:'different',ipv6:[1,0,0,2,1]}})
   else if(op==='refresh')setTimeout(()=>config(false),350)
-  else if(op==='gateway')emit({kind:'gateway',revision,result:{kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
+  else if(op==='gateway')emit({kind:'gateway',revision,result:{kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],cpu:32,stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
   else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
   else if(op==='probeChat'||op==='probeApi')setTimeout(()=>emit({kind:'health',revision,result:'模拟可达',ok:true}),420)
   else if(op==='evidence')emit({kind:'evidence',name:'以太网 2',gateway:'192.0.2.1',dns:['192.0.2.1']})
@@ -997,6 +1138,9 @@ window.sampleDeck=(()=>{
 </script>
 <script>'use strict'
 const glyphs={
+  pulse:'M3 10a5.5 5.5 0 0 1 9-5 5.5 5.5 0 0 1 9 5m-17 5 8 7 8-7M2 12h6l2-4 4 8 2-4h6',
+  bell:'M6 9a6 6 0 0 1 12 0c0 4 1 6 2 8H4c1-2 2-4 2-8m4 11q2 2 4 0M12 2v1',
+  quiet:'M8 5q2-2 4-2a6 6 0 0 1 6 6v3M6 9c0 4-1 6-2 8h12m-6 3q2 2 4 0M3 3l18 18',
   branch:'M4 5h4c5 0 4 14 9 14h3m-4-4 4 4-4 4M4 19h3l3-4m4-6 3-4h3m-4-4 4 4-4 4',
   overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
   topo:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4',
@@ -1154,6 +1298,82 @@ function exportDrillReport(){
 <script>'use strict'
 const assetKinds={router:['路由器','router'],windows:['Windows','pc'],linux:['Linux','linux'],switch:['交换机','port'],nas:['网络存储','dns'],cloud:['云服务器','globe'],mobile:['移动设备','radar'],other:['其他设备','overview']}
 const book={version:-1,devices:[],error:'',pick:'',mode:0,bin:false,query:'',group:'',kind:'',tag:'',status:new Map()}
+const presence={items:null,at:0,when:0,next:0,busy:false,auto:false,error:false,expired:false}
+const presenceInterval=60000,presenceLifetime=120000
+const presenceLabels={recent:'近期可达',cached:'存在缓存',unknown:'未知',expired:'已过期'}
+
+function presenceReady(){return !hide&&!loading&&!!state&&(demo||state.connected)&&book.version>=0}
+function presenceLevel(d){
+ if(!presence.items?.has(d.id))return 'unknown'
+ return performance.now()-presence.at>=presenceLifetime?'expired':presence.items.get(d.id)
+}
+function presenceMark(level,compact=false){
+ const label=presenceLabels[level]
+ return `<span class="presenceBadge ${level}" ${compact?'aria-hidden="true"':''}><i></i>${compact?'':label}</span>`
+}
+function presenceBadge(d,compact=false){
+ return hide||d.archived?'':presenceMark(presenceLevel(d),compact)
+}
+function presenceKnown(address){
+ if(hide||!address)return ''
+ const ds=book.devices.filter(d=>!d.archived&&d.host===address)
+ return ds.length===1?presenceBadge(ds[0]):''
+}
+function presenceBar(){
+ if(hide)return ''
+ const detail=presence.busy?'正在读取…':presence.error?'读取失败，请核对当前网卡后重试。':!presence.items?'仅查看当前网卡的本机邻居缓存。':
+  '读取于 '+date(presence.when)+(presence.expired?' · 缓存快照已过期':' · 未知不代表离线。')
+ return `<div class="presenceControls"><span role="status">${detail}</span><div>
+  <button type="button" data-act="asset:presenceAuto" aria-pressed="${presence.auto}" title="每分钟自动同步">自动同步 · ${presence.auto?'开':'关'}</button>
+  ${button('asset:presence','同步状态','reload','',!presenceReady()||presence.busy)}
+  ${button('asset:presenceHelp','','info','iconOnly',false,'设备状态说明')}</div></div>`
+}
+function invalidatePresence(){
+ presence.items=null;presence.error=false;presence.expired=false
+}
+function refreshPresenceView(){
+ if(page===1){if(!modalKind)draw();return}
+ if(page!==7||book.bin||hide)return
+ const container=$('assetPresence')
+ if(container){
+  const focus=document.activeElement?.dataset.act
+  container.innerHTML=presenceBar()
+  if(focus?.startsWith('asset:presence')){
+   const replaced=container.querySelector(`[data-act="${focus}"]`)
+   if(replaced&&!replaced.disabled)replaced.focus({preventScroll:true})
+  }
+ }
+ if(!$('assetResults'))return
+ const focus=document.activeElement?.dataset.act
+ const scroll=document.querySelector('.assetScroll'),left=scroll?.scrollLeft,top=scroll?.scrollTop
+ assetResults()
+ if(scroll)document.querySelector('.assetScroll')?.scrollTo(left,top)
+ if(focus&&/^asset:[\w:]+$/.test(focus))$('assetResults').querySelector(`[data-act="${focus}"]`)?.focus({preventScroll:true})
+}
+function syncPresence(){
+ if(!presenceReady()||presence.busy||modalKind)return
+ presence.busy=true;presence.error=false;presence.next=performance.now()+presenceInterval
+ refreshPresenceView();send('presence')
+}
+function receivePresence(m){
+ if(!presence.busy)return
+ presence.busy=false
+ if(m.revision===revision&&m.version===book.version&&presenceReady()){
+  const records=Array.isArray(m.items)?new Map():null
+  if(records)for(const row of m.items){
+   const d=assetFind(row?.id)
+   if(d&&!d.archived&&['recent','cached'].includes(row.status))records.set(d.id,row.status)
+  }
+  presence.items=records;presence.error=!records;presence.expired=false
+  presence.at=performance.now();presence.when=Date.now()
+ }
+ refreshPresenceView()
+}
+setInterval(()=>{
+ const now=performance.now()
+ if(presence.items&&!presence.expired&&now-presence.at>=presenceLifetime){presence.expired=true;refreshPresenceView()}
+ if(presence.auto&&page===7&&!book.bin&&!document.hidden&&now>=presence.next)syncPresence()
+},1000)
 const assetFind=id=>book.devices.find(d=>d.id===id)
 const assetName=d=>hide?'设备 '+String(book.devices.indexOf(d)+1).padStart(2,'0'):esc(d.name)
 const assetLabel=d=>assetKinds[d.kind][0]
@@ -1187,6 +1407,7 @@ function assetPage(){
  ${menu('aKindFilter','全部类型',assetKindsList(),book.kind)}
  ${hide?'':menu('aTagFilter','全部标签',pairs(tags),book.tag)}
  ${button('asset:reset','重置','','textBtn')}</div>
+ ${!credentials&&!book.bin?`<div id="assetPresence">${presenceBar()}</div>`:''}
  <div id="assetResults"></div>
  <div class="hint">${icon('lock',15)}${hide?'已遮罩名称、地址、分组、标签与备注。关闭遮罩后可编辑资料。':credentials?'凭据只关联当前设备。更换地址、类型或分组前需解除绑定。':'连接关系由你登记，未扫描网络。'}　${demo?'示例更改仅在本页保留。':'仅保存在当前 Windows 用户的本机设备库。'}</div>`
 }
@@ -1227,13 +1448,14 @@ function assetResults(){
   root.innerHTML=`<div class="assetSplit ${mode===3?'':'withGraph'}"><section class="panel">${mode===3?assetTree(ds):assetGraph(ds,d,mode)}</section>${assetDetail(d)}</div>`
  }
 }
-function assetTitle(d){
- return `${assetIcon(d)}<span class="assetTitle"><b>${assetName(d)}</b><small>${assetLabel(d)}${d.archived?' · 已归档':''}</small></span>`
+function assetTitle(d,withPresence=false){
+ const status=withPresence?presenceBadge(d):''
+ return `${assetIcon(d)}<span class="assetTitle"><b>${assetName(d)}</b><small>${assetLabel(d)}${d.archived?' · 已归档':''}${status?' <span class="presenceSep">·</span> '+status:''}</small></span>`
 }
 function assetList(ds,credentials){
  const rows=ds.map(d=>{
   const mark=d.bound?tag(icon('lock',12)+'已绑定','teal'):tag('未绑定')
-  const fields=`<span class="assetCell">${assetTitle(d)}</span><span class="assetAddr">${ip(d.host)}</span><span>${hide?'•••':esc(d.group)}</span><span>${mark}</span>`
+  const fields=`<span class="assetCell">${assetTitle(d,!credentials)}</span><span class="assetAddr">${ip(d.host)}</span><span>${hide?'•••':esc(d.group)}</span><span>${mark}</span>`
   if(credentials)return `<div class="assetRow">${fields}<span>${button('asset:key:'+d.id,d.bound?'管理身份':'绑定身份','lock','',hide||d.archived&&!d.bound)}</span></div>`
   return `<button class="assetRow" data-act="asset:select:${d.id}" aria-pressed="${d.id===book.pick}">${fields}</button>`
  }).join('')
@@ -1250,12 +1472,14 @@ function assetDetail(d){
  return `<section class="panel inspector"><div class="assetHero">${assetTitle(d)}${query}</div>
  <div class="assetMeta">${kv('地址',`<span class="number">${ip(d.host)}</span>`)}
  ${kv('分组',hide?'已隐藏':esc(d.group))}
+ ${!hide&&!d.archived?kv('被动状态',presenceBadge(d)):''}
  ${assetPolicyRow(d)}
  ${kv('SSH 身份',button('asset:key:'+d.id,d.bound?'已绑定 · 管理':'绑定身份','lock','textBtn',hide||d.archived&&!d.bound))}
  ${d.archived?'':kv('上级设备',parent?related(parent):'无')+count(children,'下级设备')+count(d.links.map(assetFind),'额外连接')}
  ${hide?'':`<div class="assetTags">${d.tags.map(t=>tag(esc(t))).join('')||'<small>暂无标签</small>'}</div>
  <p class="assetNote">${esc(d.note)||'暂无备注'}</p>`}
  ${status?button('asset:result','最近查询 · '+date(status.when),'clock','textBtn'):''}
+ ${typeof cloudPanel==='function'?cloudPanel(d):''}
  </div><div class="assetEnd">${actions}</div></section>`
 }
 function assetTree(ds){
@@ -1263,7 +1487,7 @@ function assetTree(ds){
  const branch=d=>{
   const children=ds.filter(x=>x.parent===d.id)
   return `<li><button class="assetBranch" data-act="asset:select:${d.id}" aria-pressed="${book.pick===d.id}">${assetIcon(d)}
-   <b>${assetName(d)}</b><span>${assetLabel(d)}</span><small>${ip(d.host)}</small></button>
+   <b>${assetName(d)}</b><span>${assetLabel(d)}</span>${presenceBadge(d)}<small>${ip(d.host)}</small></button>
    ${children.length?'<ul>'+children.map(branch).join('')+'</ul>':''}</li>`
  }
  return `<div class="graphHead"><b>层级关系 · ${ds.length}</b><small>只显示筛选内的上下级</small></div><div class="assetScroll forest"><ul>${ds.filter(d=>!ids.has(d.parent)).map(branch).join('')}</ul></div>`
@@ -1312,11 +1536,15 @@ function assetGraph(ds,center,mode){
   edges+=`<line ${line} stroke="${peer?'#39b7a4':'#e29b48'}" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity="${lit?1:0.48}" ${peer?'stroke-dasharray="5 5"':''}/>`
   count++
  }))
- const buttons=points.map(({d,x,y})=>`<button class="graphNode" style="left:${x/wide*100}%;top:${y/high*100}%" aria-pressed="${d===center}" data-act="asset:select:${d.id}" title="${assetName(d)}">
-  ${assetIcon(d)}<b>${assetName(d)}</b></button>`).join('')
+ const buttons=points.map(({d,x,y})=>{
+  const label=assetName(d)+(hide?'':' · '+presenceLabels[presenceLevel(d)])
+  return `<button class="graphNode" style="left:${x/wide*100}%;top:${y/high*100}%" aria-pressed="${d===center}" data-act="asset:select:${d.id}" title="${label}" aria-label="${label}">
+   ${assetIcon(d)}<b>${assetName(d)}</b>${presenceBadge(d,true)}</button>`
+ }).join('')
  return `<div class="graphHead"><b>${star?'直接相连':'全网关系'} · ${count} 条</b><small><i></i>上下级　<i></i>额外连接</small></div>
  <div class="assetScroll graphScroll"><div class="assetMap" style="min-width:${wide}px;min-height:${high}px">
  <svg viewBox="0 0 ${wide} ${high}" preserveAspectRatio="none" aria-hidden="true">${edges}</svg>${buttons}</div></div>
+ ${hide?'':`<div class="graphPresence">${Object.keys(presenceLabels).map(level=>presenceMark(level)).join('')}</div>`}
  ${star?`<div class="graphFoot"><label for="aCenter">中心设备</label><select id="aCenter">${assetOptions(ds.map(a=>[a.id,hide?assetName(a):a.name+' · '+a.host]),center.id)}</select></div>`:''}`
 }
 document.addEventListener('change',e=>{
@@ -1366,13 +1594,27 @@ function assetStatus(d){
  const s=book.status.get(d.id)
  if(!s)return
  const unitNames=['mihomo','sing-box','AdGuardHome','hostapd']
- dialog('assetStatus',demo?'示例状态':'最近一次查询',kv('设备',assetName(d))+kv('查询时间',date(s.when))+kv('内核',esc(s.kernel))+kv('运行时间',Math.floor(s.seconds/3600)+' 小时')+s.states.map((v,i)=>kv(unitNames[i],esc(v))).join(''))
+ dialog('assetStatus',demo?'示例状态':'最近一次查询',kv('设备',assetName(d))+kv('查询时间',date(s.when))+kv('内核',esc(s.kernel))+kv('运行时间',Math.floor(s.seconds/3600)+' 小时')+s.states.map((v,i)=>kv(unitNames[i],esc(v))).join(''),
+  !hide?button('asset:presenceAfterQuery','同步本机缓存','reload','',!presenceReady()||presence.busy):'')
 }
 function assetAction(k){
  const [,action,arg]=k.split(':'),d=assetFind(book.pick)
  const post=(op,id=d?.id)=>{if(id)send(`inv:${op}|${book.version}|${id}`)}
  switch(action){
  case 'reload':send('inv:read');break
+ case 'presenceOpen':book.bin=false;book.mode=0;assetReset();go(7);break
+ case 'presence':syncPresence();break
+ case 'presenceAfterQuery':if(modalKind==='assetStatus'){close();syncPresence()}break
+ case 'presenceAuto':
+  presence.auto=!presence.auto
+  if(presence.auto){presence.next=0;syncPresence()}
+  refreshPresenceView();break
+ case 'presenceHelp':
+  dialog('assetPresenceHelp','设备状态说明',kv('近期可达','Windows 将此邻居标记为 Reachable。')+
+   kv('存在缓存','Windows 保存了邻居记录，当前可达性未确认。')+
+   kv('未知','暂无可靠的本地证据。可能是其他网卡的地址、主机名或云服务器。')+
+   kv('已过期','两分钟前读取的结果。')+
+   '<p>同步只读取当前网卡的本机邻居缓存。未知不代表离线。自动同步只在本次会话的设备资产页运行，每分钟一次。</p>');break
  case 'mode':book.mode=Number(arg);draw();assetReveal();break
  case 'reset':assetReset();draw();break
  case 'select':{
@@ -1409,16 +1651,19 @@ function assetAction(k){
 }
 function assetMessage(m){
  if(m.kind==='inventoryError'){
-  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=10)draw()}
+  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();invalidatePresence();if(page>=7&&page<=10)draw()}
   if(modalKind.startsWith('asset')||modalKind==='report')$('feedback').textContent=m.text
   else toast(m.text)
   return
  }
  if(m.kind==='deviceStatus'){
-  if(m.version===book.version&&assetFind(m.id)){book.status.set(m.id,m);assetStatus(assetFind(m.id));assetResults()}
+  if(m.version===book.version&&assetFind(m.id)){
+   book.status.set(m.id,m);assetStatus(assetFind(m.id));assetResults()
+   if(presence.auto)presence.next=0
+  }
   return
  }
- if(m.version!==book.version)book.status.clear()
+ if(m.version!==book.version){book.status.clear();invalidatePresence()}
  if(m.message&&modalKind.startsWith('asset'))close()
  book.devices=m.devices;book.version=m.version;book.error=''
  if(m.selected)book.pick=m.selected
@@ -2150,7 +2395,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.12.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.14.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2158,7 +2403,7 @@ function settings(){
  ${kv('运行组件',demo?'HTML · CSS · JavaScript':'WebView2 · .NET Framework 4.8')}
  ${kv('GitHub 项目','暂未公开')}
  ${kv('键盘操作',button('keys','快捷键','right','textBtn'))}
- <p>${demo?'本页仅使用示例网段和模拟结果。':'关闭到托盘后将暂停流量采样。右键托盘图标可完全退出。'}没有开机自启动或后台更新服务。</p></section>
+ <p>${demo?'本页仅使用示例网段和模拟结果。':'收起到托盘时流量曲线暂停，已开启的健康监测继续。'}没有开机自启动或后台更新服务。</p></section>
  </div>
  <div class="prefFoot">${icon('settings',16)}<span>${pref.locked?'临时安全设置':demo?'页面偏好':'下次启动'}</span>${masked==='1'?'隐藏地址':'显示地址'}　·　${background==='1'?'关闭到托盘':'关闭即退出'}　·　流量图 ${seconds} 秒</div>`
 }
@@ -2198,7 +2443,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.12.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.14.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2212,7 +2457,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.12.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.14.0',order:0});break
  }
 }
 
@@ -2411,7 +2656,7 @@ function connectionPanel(){
 
 'use strict'
 let gatewaySample=null,gatewayBusy=false
-const gatewayReady=()=>reference[0]==='match'&&!!state&&!loading&&!observing&&!probing&&!hide&&!gatewayBusy
+const gatewayReady=()=>reference[0]==='match'&&!!state&&!loading&&!observing&&!probing&&!hide&&!gatewayBusy&&!watch.gateway.active&&!watch.gateway.pending
 function gatewayStatus(g){
  if(!g)return ['等待采样','muted']
  const failures={empty:'没有可比对的连接',auth:'接口需要认证',missing:'网关缺少 Python 3',invalid:'接口格式异常',unavailable:'接口不可达',partial:'出口类型不可读'}
@@ -2455,9 +2700,10 @@ function gatewayMetrics(g){
  const [v4,v6,load,cores,mem,disk]=g?.stats||[]
  const flag=n=>n==null?tag('未读取'):n?tag('已开启','teal'):tag('已关闭')
  const data=[['1 分钟负载',load==null?'—':(load/100).toFixed(2),cores?' / '+cores+' 核':''],['内存占用',mem,'%',mem],['根分区占用',disk,'%',disk]]
- return `<section class="panel content gwHealth">${panelHead('资源与转发',g?tag(date(g.at)):'')}
+ return `<section class="panel content gwHealth">${panelHead('资源与转发',button('page11','健康中心','pulse','textBtn'),g?date(g.at):'')}
   <div class="gwMetrics">${data.map(([title,n,unit,x])=>`<div><small>${title}</small><b>${n??'—'}<em>${n==null?'':unit}</em></b>${x!=null?`<div class="gwBar"><i class="${x>=90?'amber':'teal'}" style="width:${x}%"></i></div>`:''}</div>`).join('')}</div>
   ${kv('IPv4 转发',flag(v4))}${kv('IPv6 转发',flag(v6))}
+  ${kv('CPU 占用',g?.cpu==null?'—':g.cpu+'%')}
   ${kv('本机 IPv6 路径',button('page5','前往核对','right','textBtn'))}</section>`
 }
 function gatewayServices(s,title){
@@ -2473,7 +2719,7 @@ function gatewayServices(s,title){
 function linux(){
  const g=gatewaySample
  return `<section class="panel content gwAudit" id="gatewayAudit">
- ${panelHead('Mihomo 分流核对',button('gateway',gatewayBusy?'查询中…':demo?'查看联查示例':'网关联查…','radar','primary',!gatewayReady()),tag(...gatewayStatus(g)))}
+ ${panelHead('Mihomo 分流核对',button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'查询中…':demo?'查看联查示例':'网关联查…','radar','primary',!gatewayReady()),tag(...gatewayStatus(g)))}
  <div class="gwSource">${icon('linux',16)}<span>保护网关　<b class="number">${reference[0]==='match'?ip(state?.active[0]?.gateway):'—'}</b></span>${tag(pinText[reference[0]],reference[0]==='match'?'teal':'amber')}<span class="flex"></span>${demo?'内置示例':'SSH 只读'}</div>
  ${gatewayEvidence(g)}</section>
  <div class="gwGrid">${gatewayMetrics(g)}${gatewayServices(g,'网关服务')}</div>
@@ -2495,14 +2741,242 @@ function ipv6Evidence(o){
   <div class="obsCards">${v.map((n,i)=>`<div><small>${labels[i]}</small><b>${n}</b></div>`).join('')}</div>
   <p>${detail} 地址按所有网卡统计，应用 TCP 按连接条数统计。</p></div>`
 }
+
+'use strict'
+function newChannel(seconds){return {seconds,active:false,pending:false,at:0,finding:null,sample:null}}
+const watch={local:newChannel(60),gateway:newChannel(120),notify:false,events:[],history:[],range:30,alertsOnly:false,pick:-1}
+const watchLabel={local:'本机路径',gateway:'小主机'}
+const watchTone=level=>({ok:'teal',bad:'red',warn:'amber',idle:'muted'}[level]||'muted')
+const watchAlert=x=>['warn','bad'].includes(x?.level)
+function watchStatus(){
+ const levels=[watch.local,watch.gateway].map(x=>x.finding?.level)
+ return levels.includes('bad')?'red':levels.includes('warn')?'amber':watch.local.active||watch.gateway.active?'teal':''
+}
+function watchLog(source,finding,when){
+ watch.events.unshift({source,...finding,when})
+ watch.events.length=Math.min(120,watch.events.length)
+ note(watchLabel[source]+' · '+finding.title,watchAlert(finding)?'警告':finding.level==='ok'?'通过':'信息',when)
+}
+function recordHealth(g,at){
+ if(!g?.stats)return
+ watch.history.push({at,values:[g.cpu??null,g.stats[4],g.stats[5]]})
+ if(watch.history.length>120)watch.history.shift()
+ watch.pick=-1
+}
+function watchReset(){
+ if(typeof window.resetWatchDemo==='function')window.resetWatchDemo()
+ for(const key of ['local','gateway'])watch[key]=newChannel(watch[key].seconds)
+ watch.history=[];watch.pick=-1
+}
+function watchMessage(m){
+ if(m.kind==='watchOpen'){if(!modalKind)go(11);return}
+ if(m.kind==='watchNotify'){watch.notify=m.enabled;if(page===11)draw();return}
+ if(m.revision!==revision||!['local','gateway'].includes(m.source))return
+ const {source,stage,sample,finding,when,interval}=m
+ const channel=watch[source],prior=channel.finding
+ const local=source==='local'
+ if(stage==='sample'&&!channel.active)return
+ channel.pending=false
+ if(stage==='started'||stage==='sample'){
+  channel.active=true;channel.seconds=interval
+  if(stage==='started')watchLog(source,{level:'idle',title:'开始监测，每 '+interval/60+' 分钟一次'},when)
+  channel.at=finding?when:0
+  channel.finding=finding;channel.sample=sample
+  if(finding&&prior?.code!==finding.code)watchLog(source,finding,when)
+  if(local&&finding)observation=sample?{...sample,at:when}:{error:true}
+  if(!local&&sample){
+   gatewaySample={...sample,at:when}
+   recordHealth(sample,when)
+  }
+ }else{
+  channel.active=false;channel.at=stage==='failed'?when:0
+  channel.finding=finding;channel.sample=null
+  if(stage==='failed'){
+   gatewaySample=null
+   watchLog(source,finding,when)
+  }else if(stage==='stopped'){
+   watchLog(source,{level:'idle',title:'已停止监测'},when)
+  }
+ }
+ const changed=page===11||page===3||(page===4&&!local)||(page===5&&local)
+ if(changed&&!modalKind)draw()
+ else{
+  if(changed)watch.dirty=true
+  nav()
+ }
+}
+function watchActions(){
+ const stop=watch.local.active||watch.gateway.active||watch.gateway.pending||watch.local.finding||watch.gateway.finding
+ return button('watch:notify',watch.notify?'通知已开':'通知已关',watch.notify?'bell':'quiet',watch.notify?'notifyOn':'',false,'切换本次会话的 Windows 异常通知')+
+  button('watch:stop','全部停止','pause','',!stop)
+}
+function watchChannel(key){
+ const c=watch[key],f=c.finding,g=c.sample,local=key==='local',color=watchTone(f?.level)
+ const options=local?[60,120,300]:[120,300,600]
+ const ready=reference[0]==='match'&&!!state&&!loading&&!observing&&!gatewayBusy&&!probing&&(local||!hide)
+ const secondary=!ready&&reference[0]!=='match'?'先在风险评估中核对保护基准':!local&&hide?'先关闭地址遮罩，以便核实登录目标':
+   local?'核对网卡、网关、DNS 和应用 TCP 路径':'通过 SSH 读取 Mihomo 出口与主机资源'
+ const title=f?f.title:c.active||c.pending?'正在等待采样':local?'GPT 连接路径':'代理与资源'
+ const level=c.active?'监测中':c.pending?'等待确认':f?'已中止':'未开启'
+ let detail=secondary
+ if(g&&local)detail=`保护网关 ${g.counts[0]}　其他 IPv4 ${g.counts[1]}　IPv6 ${g.counts[2]}　未核实 ${g.counts[3]+g.counts[4]+g.more}`
+ if(g&&!local)detail=g.counts?`代理 ${g.counts[0]}　直连 ${g.counts[1]}　相关域名 ${g.counts[5]}　未纳入 ${g.skipped}`:'本次没有可核实的出口分布'
+ if(f&&!g)detail=local?'未取得可用样本，请核对网卡与基准。':'已停止定时连接，核实后可手动重新开启。'
+ return `<section class="panel watchChannel" data-watch="${key}">
+  <div class="watchTitle">${icon(local?'shield':'linux',17)}<h2>${watchLabel[key]}</h2>${tag(level,color)}
+    <span class="flex"></span>${button(local?'page5':'page4','查看详情','right','textBtn')}</div>
+  <div class="watchHeadline ${color}">${dot(color)}<strong>${esc(title)}</strong></div>
+  <p>${esc(detail)}</p>
+  <div class="watchControls">${c.active?
+   `<span>每 ${c.seconds/60} 分钟 · ${c.at?'上次 '+date(c.at):'首次采样中'}</span>`:
+   `<select aria-label="${watchLabel[key]}监测间隔" id="watch-${key}" ${c.pending?'disabled':''}>${options.map(n=>`<option value="${n}" ${c.seconds===n?'selected':''}>每 ${n/60} 分钟</option>`).join('')}</select>`}
+   <span class="flex"></span>${button('watch:'+key,c.active?'停止监测':local?'开始监测':demo?'演示联查':'授权联查…',c.active?'pause':'play',!c.active&&local?'primary':'',c.pending||!c.active&&!ready)}
+  </div></section>`
+}
+function watchSeries(points,k){
+ const ticks=points.map(p=>p.at),a=ticks[0],duration=ticks.at(-1)-a
+ const x=i=>duration?Math.round((ticks[i]-a)*400/duration):200
+ const pick=watch.pick<0?points.length-1:Math.min(watch.pick,points.length-1)
+ const n=points[pick]?.values[k],present=points.map(p=>p.values[k]).filter(Number.isFinite)
+ const percent=v=>Number.isFinite(v)?v+'%':'—'
+ let line='',fill='',start
+ const y=v=>68-.63*v
+ points.forEach((p,i)=>{
+  if(!Number.isFinite(p.values[k]))return
+  const left=i>0&&Number.isFinite(points[i-1].values[k])
+  if(!left)start=x(i)
+  const d=(left?' L':' M')+x(i)+' '+y(p.values[k])
+  line+=d;fill+=d
+  if(!Number.isFinite(points[i+1]?.values[k]))fill+=' L'+x(i)+' 70 L'+start+' 70 Z'
+ })
+ const marker=Number.isFinite(n)?`<line x1="${x(pick)}" x2="${x(pick)}" y1="1" y2="70" stroke="currentColor" opacity=".35"/><circle cx="${x(pick)}" cy="${y(n)}" r="3.8" fill="currentColor"/>`:''
+ return `<div class="watchChart ${n>=90?'red':['teal','amber','watchBlue'][k]}">
+   <div><strong>${['CPU','内存','根分区'][k]}</strong><b>${percent(n)}</b></div>
+   <svg viewBox="-5 0 410 72" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 12H400M0 38H400M0 68H400" fill="none" stroke="var(--border-strong)" stroke-dasharray="3 5"/>
+    <path d="${fill}" fill="currentColor" opacity=".09"/>
+    <path d="${line}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${marker}
+   </svg>
+   <div><small>${points.length?date(points[pick].at):'等待联查'}</small><small>峰值 ${percent(present.length?Math.max(...present):null)}</small></div>
+  </div>`
+}
+function watchCharts(){
+ const rows=watch.history.slice(-watch.range)
+ return [0,1,2].map(k=>watchSeries(rows,k)).join('')
+}
+function watchPage(){
+ const n=watch.history.length
+ const list=watch.events.filter(e=>!watch.alertsOnly||watchAlert(e))
+ const tip=demo?'演练只使用示例数据，开启联查会载入一段模拟历史。':'本机监测不发包。网关联查需另行授权，失败后停止登录。'
+ return `<div class="watchPair">${watchChannel('local')}${watchChannel('gateway')}</div>
+ <section class="panel content watchTrend">
+ ${panelHead('小主机资源',seg(['近 30 次','近 60 次','近 120 次'],'watch:range:',[30,60,120].indexOf(watch.range)),n?'仅本次会话 · '+n+' 次':'等待手动或定时联查')}
+ <div class="watchCharts" id="watchCharts" tabindex="0" aria-label="资源占用，按左右方向键查看各次采样">${watchCharts()}</div>
+ <div class="watchCaption">${icon('info',14)}<span>${n?'移动指针或用方向键查看采样。90% 及以上标红，缺失值留空。':'开启网关联查或从「小主机」手动查询后显示曲线。'}</span>
+ <span class="flex"></span>${n?`<time>${date(watch.history.slice(-watch.range)[0].at)} — ${date(watch.history.at(-1).at)}</time>`:''}</div>
+ </section>
+ <section class="panel content watchHistory">
+ ${panelHead('监测时间线',button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'状态变化 · 最近 120 条')}
+ ${list.length?`<div class="watchList">${list.map(e=>`<div class="watchRow"><time>${date(e.when)}</time>${tag(watchLabel[e.source],watchTone(e.level))}<span>${esc(e.title)}</span></div>`).join('')}</div>`:
+ `<div class="watchPlaceholder">${watch.alertsOnly?'没有异常记录':'监测开启后，在这里查看异常和恢复时间。'}</div>`}
+ </section>
+ <div class="hint">${icon('lock',15)}<span>${tip}仅本次会话有效。刷新配置或保存网关方案会停止监测。${tray?'关闭到托盘后继续监测。':'关闭窗口将退出，可在设置中开启「关闭到托盘」。'}</span></div>
+ ${demo?`<div class="watchDemo">${button('watch:incident','模拟直连','alert','',!watch.gateway.active)}${button('watch:recover','模拟恢复','check','',!watch.gateway.active)}${button('watch:break','模拟联查失败','linux','',!watch.gateway.active)}</div>`:''}`
+}
+function bindWatch(){
+ for(const key of ['local','gateway']){
+  const select=$('watch-'+key)
+  if(select)select.onchange=()=>{watch[key].seconds=+select.value}
+ }
+ const panel=$('watchCharts')
+ function pick(index){
+  if(index===watch.pick)return
+  watch.pick=index;panel.innerHTML=watchCharts()
+ }
+ panel.onpointermove=e=>{
+  const chart=e.target.closest('.watchChart'),rows=watch.history.slice(-watch.range)
+  if(!chart||rows.length<2)return
+  const r=chart.getBoundingClientRect()
+  const target=rows[0].at+(rows.at(-1).at-rows[0].at)*(e.clientX-r.left)/r.width
+  pick(rows.reduce((best,p,i)=>Math.abs(p.at-target)<Math.abs(rows[best].at-target)?i:best,0))
+ }
+ panel.onpointerleave=panel.onblur=()=>pick(-1)
+ panel.onkeydown=e=>{
+  const last=Math.min(watch.history.length,watch.range)-1
+  if(!['ArrowLeft','ArrowRight'].includes(e.key)||last<0)return
+  e.preventDefault()
+  pick(Math.min(last,Math.max(0,(watch.pick<0?last:watch.pick)+(e.key==='ArrowRight'?1:-1))))
+ }
+}
+function watchAction(k){
+ if(k==='local'||k==='gateway'){
+  const c=watch[k]
+  if(c.pending||(!c.active&&(!state||loading||reference[0]!=='match'||k==='gateway'&&hide)))return
+  c.pending=true;draw();send('watch|'+k+'|'+(c.active?0:c.seconds));return
+ }
+ if(k==='notify'){send('watch|notify|'+Number(!watch.notify));return}
+ if(k==='stop'){send('watch|stop');return}
+ if(/^range:[012]$/.test(k)){watch.range=[30,60,120][+k.at(-1)];watch.pick=-1;draw();return}
+ if(k==='filter'){watch.alertsOnly=!watch.alertsOnly;draw();return}
+ if(k==='clear'){
+  dialog('watchClear','清空监测记录','<p>将清空本次会话的监测时间线与资源曲线。正在进行的监测和运维日志会保留。</p>',button('watch:purge','确认清空','','dangerText'));return
+ }
+ if(k==='purge'&&modalKind==='watchClear'){watch.events=[];watch.history=[];watch.pick=-1;close();draw();return}
+ if(demo&&['incident','recover','break'].includes(k)&&watch.gateway.active)send('watch|demo|'+k)
+}
+
+'use strict'
+function cloudReady(d){
+ return d?.kind==='cloud'&&d.bound&&!d.archived&&!hide&&!!state&&!loading&&reference[0]==='match'
+}
+function cloudPanel(d){
+ if(d.kind!=='cloud'||d.archived)return ''
+ const hint=d.bound?'核对保护路径后可查询已登记的自有云 Linux 主机。':'绑定 SSH 身份后可查询自有云 Linux 主机。'
+ return `<div class="cloudPanel"><small>${hint}</small>${button('cloud:query:'+d.id,demo?'演练云状态':'查询云状态…','globe','textBtn',!cloudReady(d))}</div>`
+}
+function cloudAction(key){
+ const [,action,id]=key.split(':'),d=assetFind(id)
+ if(!cloudReady(d))return
+ const request=()=>send(`inv:cloud|${book.version}|${id}`)
+ if(action==='query'){
+  if(!demo){request();return}
+  dialog('cloudConfirm','确认云状态演练',kv('设备',assetName(d))+kv('示例地址',ip(d.host))+
+   '<p class="cloudExplanation">演练模拟一次只读查询。真实版需通过 Windows 原生窗口确认自有 Linux 主机，并在查询前后核对 IPv4 下一跳。</p>',
+   button('cloud:confirm:'+id,'确认演练一次','globe','primary'))
+ }
+ if(action==='confirm'&&demo&&modalKind==='cloudConfirm')request()
+}
+function cloudDemo(parts,emit=cloudMessage){
+ const [command,version,id]=parts,d=assetFind(id)
+ if(command!=='inv:cloud'||Number(version)!==book.version||!cloudReady(d)||
+    !/^192\.0\.2\.[1-9]\d{0,2}$/.test(d.host)||Number(d.host.split('.')[3])>254)return
+ emit({kind:'cloudStatus',id,version:Number(version),revision,error:'',result:{
+  when:Date.now(),kernel:'6.8.0-52-generic',seconds:361298,load:0.18,
+  memoryKiB:4194304,availableKiB:2752512,diskKiB:83886080,diskAvailableKiB:60293120}})
+}
+function cloudMessage(m){
+ const d=assetFind(m.id)
+ if(!cloudReady(d)||m.version!==book.version||m.revision!==revision||page!==7||book.pick!==m.id)return
+ if(m.error){toast(m.error);return}
+ const s=m.result
+ if(!s)return
+ const capacity=(available,total)=>`${(available/1048576).toFixed(2)} / ${(total/1048576).toFixed(2)} GiB`
+ const days=Math.floor(s.seconds/86400),hours=Math.floor(s.seconds/3600)%24
+ dialog('cloudStatus',demo?'云主机状态 · 离线演练':'云主机状态',`<div class="cloudStatus">
+  ${kv('设备',assetName(d))}${kv('查询时间',date(s.when))}
+  ${kv('Linux 内核',esc(s.kernel))}${kv('运行时间',days+' 天 '+hours+' 小时')}
+  ${kv('负载 · 1 分钟',s.load.toFixed(2))}${kv('内存可用 / 总量',capacity(s.availableKiB,s.memoryKiB))}
+  ${kv('根文件系统可用 / 总量',capacity(s.diskAvailableKiB,s.diskKiB))}
+  </div><p class="cloudExplanation">${demo?'显示固定示例，不会连接网络。':'查询前后均匹配 IPv4 保护接口与下一跳。代理出口未经验证。'}</p>`)
+}
 </script>
 <script>'use strict'
 const $=id=>document.getElementById(id)
 const demo=typeof window.sampleDeck==='object'
 const bridge=demo?null:window.chrome?.webview
 const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
-const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流']
-const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch']
+const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流','健康中心']
+const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch','pulse']
 const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
@@ -2541,17 +3015,17 @@ function header(){
  button('rescue','离线救援','rescue','plain')+(demo?'':`<span class="divider"></span>`+['min','max','close'].map((k,i)=>button(k,'',k,'winBtn',false,['最小化','最大化或还原','关闭'][i])).join(''))
 }
 function nav(){
- const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):''}</button>`
- $('rail').innerHTML=`<nav><label>网络</label>${[0,1,2,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
+ const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):i===11&&watchStatus()?dot(watchStatus()):''}</button>`
+ $('rail').innerHTML=`<nav><label>网络</label>${[0,11,1,2,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
  <div class="railEnd"><button class="safeCard" data-act="page5" title="查看断网保护">${icon('shield',23)}<span><strong>开发保护已锁定</strong><small>网关与 DNS 写入已禁用</small></span></button>${item(6)}</div>`
 }
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.12.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.14.0</span>`
 }
 function heading(){
- const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
+ const right=page===11?watchActions():page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
  page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -2661,8 +3135,8 @@ function topology(){
  })
  return `<section class="panel map">${panelHead('本机与已知地址',tag('未扫描局域网'),'共 '+assets.length+' 个关联地址')}
  <div id="diagram" class="diagram ${tree?'tree':'hub'}"><svg id="wires" aria-hidden="true"></svg>${host}${nodes.join('')}</div></section>
- <section class="panel addresses">${panelHead('地址用途','','仅表示配置关系，不代表设备在线')}
- ${assets.map((a,i)=>`<button class="address" data-act="node${i}">${icon(a.kind,16)}<b>${ip(a.address)}</b><span>${a.roles.map(role=>tag(role,role==='默认网关'?'amber':'')).join('')}</span>${icon('right',15)}</button>`).join('')||'<div class="blank">没有已知地址</div>'}</section>`
+ <section class="panel addresses">${panelHead('地址用途',button('asset:presenceOpen','设备资产与状态','dns','textBtn'),'状态来自本机缓存 · 未主动扫描')}
+ ${assets.map((a,i)=>`<button class="address" data-act="node${i}">${icon(a.kind,16)}<b>${ip(a.address)}</b><span>${a.roles.map(role=>tag(role,role==='默认网关'?'amber':'')).join('')}${presenceKnown(a.address)}</span>${icon('right',15)}</button>`).join('')||'<div class="blank">没有已知地址</div>'}</section>`
 }
 function connectors(){
  let map=$('diagram')
@@ -2701,7 +3175,7 @@ function connectors(){
 function showNode(index){
  const a=known()[index]
  if(!a)return
- dialog('node','地址用途',kv('IPv4 地址',ip(a.address))+kv('当前默认网关',a.live?'是':'否')+kv('本机 DNS',a.dns<0?'未配置':'第 '+(1+a.dns)+' 位')+
+ dialog('node','地址用途',kv('IPv4 地址',ip(a.address))+(presenceKnown(a.address)?kv('本机缓存',presenceKnown(a.address)):'')+kv('当前默认网关',a.live?'是':'否')+kv('本机 DNS',a.dns<0?'未配置':'第 '+(1+a.dns)+' 位')+
  plans.map((p,i)=>kv(names[i],!p?'未配置':[p.gateway===a.address?'网关':'',p.dns.includes(a.address)?'DNS 第 '+(p.dns.indexOf(a.address)+1)+' 位':''].filter(Boolean).join(' · ')||'未使用')).join('')+
  '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>',button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
 }
@@ -2720,12 +3194,13 @@ function draw(reset=false){
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
  ()=>traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>',
- ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage]
+ ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage,watchPage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
  connectors()
  if(page===7||page===8)assetRender()
  if(page===10)ruleBind()
+ if(page===11)bindWatch()
  if($('plot')){
   $('plot').onpointermove=e=>{
    let rect=$('plot').getBoundingClientRect()
@@ -2760,6 +3235,7 @@ function close(){
  }
  if($('modal').open)$('modal').close()
  modalKind=''
+ if(watch.dirty){watch.dirty=false;if([3,4,5,11].includes(page))draw()}
  if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
 }
 function adapter(){
@@ -2816,6 +3292,8 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('watch:'))return watchAction(k.slice(6))
+ if(k.startsWith('cloud:'))return cloudAction(k)
  if(k.startsWith('link:'))return linkAction(k.slice(5))
  if(k.startsWith('risk:'))return riskAction(k.slice(5))
  if(k.startsWith('pref:'))return prefAction(k.slice(5))
@@ -2842,7 +3320,7 @@ function act(k){
  case 'drillClear':if(!exerciseState&&drillHistory.length)dialog('drillClear','清空演练报告','<p>清空本次会话中保留的演练报告。已导出的文件和运维日志不受影响。</p>',button('drillPurge','确认清空','','dangerText'));break
  case 'drillPurge':if(modalKind==='drillClear'){drillHistory.length=0;close();draw()};break
  case 'min':case 'max':case 'close':send(k);break
- case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
+ case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;invalidatePresence();gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
  case 'hide':hide=!hide;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
@@ -2867,10 +3345,14 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'watch':case 'watchNotify':case 'watchOpen':watchMessage(m);break
+ case 'presence':receivePresence(m);break
+ case 'cloudStatus':cloudMessage(m);break
  case 'pathSaved':reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break
  case 'gateway':
   gatewayBusy=false
   gatewaySample=m.revision===revision&&m.result&&reference[0]==='match'?{...m.result,at:Date.now()}:null
+  if(gatewaySample)recordHealth(gatewaySample,gatewaySample.at)
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
   if(page===4)draw()
   break
@@ -2885,7 +3367,7 @@ function receive(m){
  case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
-  observation=null;gatewaySample=null;gatewayBusy=false
+  observation=null;gatewaySample=null;gatewayBusy=false;watchReset();invalidatePresence()
   reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}

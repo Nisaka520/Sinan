@@ -22,6 +22,20 @@
 .assetTitle small{font-size:11px}
 .assetAddr{font:13px var(--font-mono);color:#c3cad3;user-select:text}
 .assetRow .tag{min-width:59px;justify-content:center}
+.presenceControls{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary);font-size:12px}
+.presenceControls>div{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.presenceControls button{padding-inline:9px;min-height:32px;font-size:12px}
+.presenceBadge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#aab4c0;font-size:11px;font-weight:500}
+.presenceBadge i{width:7px;height:7px;flex:none;border:1px solid currentColor;border-radius:50%}
+.presenceBadge.recent,.assetBranch .presenceBadge.recent{color:#76d7b6}
+.presenceBadge.recent i{background:currentColor}
+.presenceBadge.cached,.assetBranch .presenceBadge.cached{color:#e3b66c}
+.presenceBadge.cached i{background:linear-gradient(to right, currentColor 50%, transparent 50%)}
+.presenceBadge.expired i{border-radius:1px}
+.assetTitle small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.presenceSep{color:var(--text-muted)}
+.graphNode .presenceBadge{position:absolute;top:7px;right:8px}
+.graphPresence{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;padding:8px 12px;border-top:1px solid var(--line)}
 .identityList .assetRow{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.65fr) 108px}
 .identityList .assetScroll{max-height:max(306px,calc(100vh - 412px))}
 .identityList .assetRow>span:last-child{text-align:right}
@@ -99,6 +113,8 @@ dialog:has(.assetForm) .dialogEnd{position:sticky;bottom:0}
  .assetRow:not(.colNames){min-height:52px}
 }
 @media(max-width:860px){
+ .assetTitle .presenceSep{display:none}
+ .assetTitle .presenceBadge{display:flex}
  .graphNode{min-width:76px;max-width:95px;padding:5px}
  .graphNode b{max-width:82px}
  .assetSplit{grid-template-columns:minmax(0,1fr) 230px}

@@ -1,0 +1,65 @@
+.nav>.dot{position:absolute;right:14px;top:calc(50% - 3px)}
+.p11{gap:14px}
+.watchPair{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.watchChannel{padding:12px var(--pad) 14px}
+.watchTitle,.watchHeadline,.watchControls,.watchCaption,.watchChart>div,.watchRow,.watchDemo{display:flex;align-items:center;gap:10px}
+.watchTitle{color:var(--text-secondary)}
+.watchTitle h2{color:var(--text-primary)}
+.watchHeadline{margin:14px 0 4px;min-height:28px}
+.watchHeadline strong{font-size:17px;color:var(--text-primary);font-weight:600;overflow-wrap:anywhere}
+.watchHeadline.red strong,.watchHeadline.amber strong{color:var(--accent)}
+.watchHeadline i{height:8px;width:8px;box-shadow:0 0 0 4px var(--tint);margin:0 4px;flex:none}
+.watchChannel p,.watchControls,.watchCaption,.watchPlaceholder,.watchDemo{color:var(--text-secondary);font-size:12px}
+.watchChannel p{min-height:24px;line-height:1.8;margin:0 0 10px}
+.watchControls{border-top:1px solid var(--line);padding-top:12px}
+.watchControls select{cursor:pointer;font:13px var(--font-sans);height:32px;min-width:116px;width:auto;padding:4px 9px;border-radius:5px;background:var(--section);border:1px solid var(--border-strong);color:var(--text-primary)}
+.watchControls button{min-width:100px}
+.watchBlue{--accent:#83aaf3}
+.watchCharts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:6px;outline-offset:3px;background:var(--section);padding:14px 0}
+.watchCharts:focus-visible{outline:2px solid var(--focus-ring)}
+.watchChart{min-width:0;padding:0 clamp(12px,1.4vw,24px);cursor:crosshair}
+.watchChart+.watchChart{border-left:1px solid var(--line)}
+.watchChart>div{justify-content:space-between}
+.watchChart svg{display:block;color:var(--accent);width:100%;height:72px;margin:5px 0}
+.watchChart strong{font-weight:500;color:var(--text-secondary)}
+.watchChart b{font:600 22px var(--font-mono);color:var(--accent)}
+.watchChart small{font-size:11px}
+.watchCaption{padding-top:11px;gap:6px}
+.watchCaption time{white-space:nowrap}
+.watchList{max-height:212px;overflow:auto}
+.watchRow{border-top:1px solid var(--line);min-height:38px;line-height:1.6;padding:7px 0;gap:16px}
+.watchRow .tag{width:68px;justify-content:center;flex:none}
+.watchRow time{font-size:12px;color:var(--text-muted)}
+.watchPlaceholder{padding:16px 0 7px;border-top:1px solid var(--line)}
+.notifyOn{color:#3ac3b0}
+.watchDemo{justify-content:flex-end}
+@media(max-width:1024px){
+ .nav>.dot{right:7px;top:6px}
+ .watchHeadline strong{font-size:15px}
+ .watchChannel p{font-size:11px}
+}
+@media(max-height:780px){
+ .nav{height:39px;margin-block:1px}
+ nav label{padding-block:12px 6px}
+ nav hr{margin-top:12px}
+ .watchChannel{padding-block:9px}
+ .watchHeadline{margin-top:7px}
+ .p11 .panelHead{padding-block:8px}
+ .watchChart svg{height:53px}
+}
+@media(max-height:680px){
+ .nav{height:35px}
+ .railEnd .safeCard{display:none}
+}
+@media(max-height:590px){
+ .nav{height:32px}
+ nav label{padding-block:5px 2px}
+ nav hr+label{padding-top:4px}
+}
+@media(max-width:850px){
+ .watchControls{gap:3px}
+ .watchControls button{min-width:84px}
+ .watchTitle{gap:6px}
+ .watchCaption time{display:none}
+ .watchHeadline strong{font-size:14px}
+}

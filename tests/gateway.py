@@ -39,7 +39,7 @@ with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'):
         stdout=io.StringIO()
         with contextlib.redirect_stdout(stdout),patch.object(c,'read',return_value='0'),patch.object(c,'disk',return_value=12),patch.object(c.os,'cpu_count',return_value=4):
             c.main()
-        assert stdout.getvalue()=='metrics=0|0|0|4|-|12\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
+        assert stdout.getvalue()=='metrics=0|0|0|4|-|12|-\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
         assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']
     with patch.object(c,'get_json',side_effect=[{'connections':rows},PermissionError()]):
         assert c.audit()=='partial|0|0|0|8|1|2|0|7|0|0'
@@ -59,6 +59,17 @@ with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'):
             conn.request.assert_called_once_with('GET','/connections',headers={'Connection':'close'})
             conn.close.assert_called_once()
 print('PASS origin filtering, duplicate signatures, suffixes, masked totals, errors, redirect refusal and read limit')
+
+start='cpu 100 10 20 200 30 5 4 1 30 10\ncpu0 1 2 3'
+end='cpu 110 10 25 220 35 5 4 1 37 11\ncpu0 1 2 3'
+with patch.object(c,'read',side_effect=[start,end]) as read,patch.object(c.time,'sleep') as sleep:
+    assert c.cpu()==38
+    assert [arg.args for arg in read.call_args_list]==[('stat',),('stat',)]
+    sleep.assert_called_once_with(0.2)
+for after in (start,'cpu 101 10 20 199 30 5 4 1','cpu0 1 2 3','cpu 100 5 1 2'):
+    with patch.object(c,'read',side_effect=[start,after]),patch.object(c.time,'sleep'):
+        assert c.metric(c.cpu)=='-'
+print('PASS sampled CPU utilization, guest time exclusion and unavailable counters')
 
 # Run the exact optional session adapter with mocked local streams and transport.
 fake=MagicMock()

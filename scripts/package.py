@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.12.0'
+out=dist/'release'/'0.14.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.12.0-Source.zip'
-console='RouteDeck-Console-0.12.0-x64.zip'
-preview='RouteDeck-0.12.0.html'
+source='RouteDeck-0.14.0-Source.zip'
+console='RouteDeck-Console-0.14.0-x64.zip'
+preview='RouteDeck-0.14.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -99,6 +99,9 @@ include+=['console/PathReference.cs','console/ExerciseReport.cs','console/links.
           'console/review.css','tests/safety_ui.py']
 include+=['console/Gateway.cs','console/GatewaySession.py','console/ProbeGateway.py','console/gateway.css',
           'console/gateway.js','tests/gateway.py','tests/gateway_ui.py']
+include+=['console/HealthWatch.cs','console/GatewayWatch.cs','console/watch.js','console/watch.css','console/watch-fixture.js',
+          'console/Cloud.cs','console/CloudRoute.ps1','console/cloud.js','console/cloud.css','console/Presence.cs','console/Presence.ps1',
+          'tests/HealthWatchChecks.cs','tests/GatewayWatchChecks.cs','tests/CloudChecks.cs','tests/watch_ui.py','tests/cloud_ui.py','tests/presence_ui.py']
 include+=['console/ConnectionSummary.ps1','console/ConnectionSummary.cs']
 include+=['console/RuleJournal.cs','console/PolicyFiles.cs','console/journal.js','console/journal.css',
           'tests/journal_ui.py','tests/lab_checks.py']+lab

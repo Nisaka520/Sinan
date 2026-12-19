@@ -1,5 +1,8 @@
 'use strict'
 const glyphs={
+  pulse:'M3 10a5.5 5.5 0 0 1 9-5 5.5 5.5 0 0 1 9 5m-17 5 8 7 8-7M2 12h6l2-4 4 8 2-4h6',
+  bell:'M6 9a6 6 0 0 1 12 0c0 4 1 6 2 8H4c1-2 2-4 2-8m4 11q2 2 4 0M12 2v1',
+  quiet:'M8 5q2-2 4-2a6 6 0 0 1 6 6v3M6 9c0 4-1 6-2 8h12m-6 3q2 2 4 0M3 3l18 18',
   branch:'M4 5h4c5 0 4 14 9 14h3m-4-4 4 4-4 4M4 19h3l3-4m4-6 3-4h3m-4-4 4 4-4 4',
   overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
   topo:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4',

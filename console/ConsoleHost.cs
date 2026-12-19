@@ -50,11 +50,13 @@ internal sealed partial class ConsoleHost:Form {
         tray.Icon=Icon;tray.Text=Text;tray.ContextMenuStrip=menu;
         tray.DoubleClick+=delegate{RestoreWindow();};
         menu.Items.Add("打开控制台",null,delegate{RestoreWindow();});
+        SetUpWatchTray(menu);
         menu.Items.Add("完全退出",null,delegate{if(!inDialog){exiting=true;Close();}});
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
             if(!exiting&&minimize&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
         };
-        FormClosed+=delegate{timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();};
+        FormClosed+=delegate{timer.Dispose();DisposeWatch();tray.Visible=false;tray.Dispose();menu.Dispose();};
+        timer.Tick+=async delegate{await WatchTick();};
         timer.Tick+=async delegate{await Sample();};
 #if DECKTEST
         FormClosed+=delegate{
@@ -140,7 +142,7 @@ internal sealed partial class ConsoleHost:Form {
     void Error(string message){Emit(new{kind="error",text=message});}
     void Config(bool saved,string info){
         var s=state;
-        var current=s==null?null:new{s.name,s.index,s.ip,s.prefix,s.guid,s.manual,s.hardware,s.dns,s.v6Gateway,s.v6Dns,s.active};
+        var current=s==null?null:new{s.name,s.index,s.ip,s.prefix,s.guid,s.manual,s.connected,s.hardware,s.dns,s.v6Gateway,s.v6Dns,s.active};
 #if DECKTEST
         var snapshot="last";
 #else
@@ -151,6 +153,7 @@ internal sealed partial class ConsoleHost:Form {
     }
     async Task RefreshData(){
         if(loading||probing){Error("当前操作还未完成。");return;}
+        StopAllWatches();
         loading=true;
         last=null;samples.Clear();
         revision++;
@@ -227,6 +230,7 @@ internal sealed partial class ConsoleHost:Form {
               "\n分流    "+split.Describe(),"枢径  /  核对本地方案"))return;
         Vault.Save("profiles",next);
 #endif
+        StopAllWatches();
         plans=new[]{next.direct,next.split};revision++;
         Config(true,"");
     }
@@ -237,8 +241,14 @@ internal sealed partial class ConsoleHost:Form {
             return;
         }
         if(!ready)return;
+        if(command.StartsWith("watch|",StringComparison.Ordinal)){await WatchDispatch(command);return;}
         if(command=="observe"){await Observe();return;}
-        if(command=="gateway"){OpenGateway();return;}
+        if(command=="gateway"){
+            if(GatewayWatching||GatewayReading)Emit(new{kind="gateway",revision,result=(object)null});
+            else OpenGateway();
+            return;
+        }
+        if(command=="presence"){await ReadPresence();return;}
         if(command.StartsWith("pin|",StringComparison.Ordinal)){await PinCurrent(command.Substring(4));return;}
         if(command.StartsWith("exercise|",StringComparison.Ordinal)){
 #if !DECKTEST
@@ -276,7 +286,7 @@ internal sealed partial class ConsoleHost:Form {
           case "drag":if(WindowState==FormWindowState.Normal){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}return;
           case "close":Close();return;
           case "tray0":case "tray1":
-            tray.Visible=minimize=command=="tray1";Emit(new{kind="tray",enabled=minimize});return;
+            minimize=command=="tray1";UpdateWatchTray();Emit(new{kind="tray",enabled=minimize});return;
           case "refresh":await RefreshData();return;
         }
         if(loading){Error("请等待网卡刷新完成。");return;}

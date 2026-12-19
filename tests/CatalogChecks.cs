@@ -277,6 +277,7 @@ internal sealed partial class ConsoleHost {
         await Expect("!gatewayBusy && gatewaySample && gatewaySample.size===3 && gatewaySample.counts[0]===2 && $('gatewayAudit').innerText.includes('未匹配')");
         await core.ExecuteScriptAsync("act('page5')");
         int count;
+        TestGatewayWatch();
         var script=GatewayScript("123:443,22:80",out count);
         RequireTest(count==2&&script.Contains("PAIRS = '123:443,22:80'")&&!script.Contains("__RD_PAIRS__")&&
             !script.Contains("\r")&&script.Length<16384,"fixed gateway template");

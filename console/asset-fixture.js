@@ -29,7 +29,14 @@ window.assetSample=(()=>{
   })
   return {rows,detached,skipped:backup.length-add.length}
  }
- return (cmd,emit)=>{
+ return (cmd,emit,revision)=>{
+  if(cmd==='presence'){
+   const examples=new Map([[id(1),'recent'],[id(50),'recent'],[id(11),'cached'],[id(21),'cached']])
+   const items=devices.filter(d=>!d.archived&&d.host==='192.0.2.'+Number(d.id)&&examples.has(d.id))
+    .map(d=>({id:d.id,status:examples.get(d.id)}))
+   return emit({kind:'presence',revision,version,items})
+  }
+  if(cmd.startsWith('inv:cloud|')&&typeof cloudDemo==='function')return cloudDemo(cmd.split('|'),emit)
   const [op,v,...rest]=cmd.slice(4).split('|'),data=rest.join('|')
   const reply=(message='',selected='')=>emit({kind:'inventory',devices,version,message,selected})
   const fail=text=>emit({kind:'inventoryError',text})

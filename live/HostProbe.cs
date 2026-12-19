@@ -99,22 +99,24 @@ internal static class HostProbe {
         }
         return output.Length>8192?null:output.ToString();
     }
-    static async Task Send(Stream input,byte[] bytes){
+    static async Task Send(Stream input,byte[] bytes,bool clearInput){
         try{
             using(input)await input.WriteAsync(bytes,0,bytes.Length).ConfigureAwait(false);
         }catch(IOException){} // An early authentication failure may already have closed stdin.
+        finally{if(clearInput)Array.Clear(bytes,0,bytes.Length);}
     }
-    internal static string ExchangeText(ProcessStartInfo start,int timeout,byte[] bytes,Func<int,string,string> failure){
+    internal static string ExchangeText(ProcessStartInfo start,int timeout,byte[] bytes,Func<int,string,string> failure,
+        Func<ProcessStartInfo,Process> launch=null,bool clearInput=false){
         start.CreateNoWindow=true;start.UseShellExecute=false;start.WorkingDirectory=Environment.SystemDirectory;
         start.RedirectStandardInput=start.RedirectStandardOutput=start.RedirectStandardError=true;
         start.StandardOutputEncoding=start.StandardErrorEncoding=Encoding.UTF8;
         start.EnvironmentVariables["SSH_ASKPASS_REQUIRE"]="never";
         start.EnvironmentVariables["LC_ALL"]="C";
-        using(var process=Process.Start(start)){
+        using(var process=launch==null?Process.Start(start):launch(start)){
             try{
                 var output=Drain(process.StandardOutput);
                 var error=Drain(process.StandardError);
-                var sent=Send(process.StandardInput.BaseStream,bytes);
+                var sent=Send(process.StandardInput.BaseStream,bytes,clearInput);
                 if(!process.WaitForExit(timeout)||!Task.WaitAll(new Task[]{output,error,sent},1000))
                     throw new TimeoutException("查询超时，已结束本次连接。");
                 if(process.ExitCode!=0)throw new InvalidOperationException(failure(process.ExitCode,error.Result));

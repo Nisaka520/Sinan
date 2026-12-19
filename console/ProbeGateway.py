@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import shutil
+import time
 
 PAIRS = '__RD_PAIRS__'
 DOMAINS = ('chatgpt.com', 'openai.com', 'oaistatic.com', 'oaiusercontent.com')
@@ -108,13 +109,36 @@ def disk():
     return 100 * usage.used // usage.total
 
 
+def cpu_ticks():
+    aggregate = read('stat').splitlines()[0].split()
+    if aggregate[0] != 'cpu':
+        raise ValueError()
+    ticks = tuple(map(int, aggregate[1:9]))
+    if len(ticks) != 8 or min(ticks) < 0:
+        raise ValueError()
+    return ticks
+
+
+def cpu():
+    before = cpu_ticks()
+    time.sleep(0.2)
+    after = cpu_ticks()
+    elapsed = tuple(end - start for start, end in zip(before, after))
+    total = sum(elapsed)
+    if min(elapsed) < 0 or total <= 0:
+        raise ValueError()
+    idle = elapsed[3] + elapsed[4]
+    return round(100 * (total - idle) / total)
+
+
 def main():
+    result = audit()
     stats = [lambda: read('sys/net/ipv4/ip_forward'),
              lambda: read('sys/net/ipv6/conf/all/forwarding'),
              lambda: round(float(read('loadavg').split()[0]) * 100),
-             os.cpu_count, memory, disk]
+             os.cpu_count, memory, disk, cpu]
     print('metrics=' + '|'.join(map(metric, stats)))
-    print('audit=' + audit())
+    print('audit=' + result)
 
 
 if __name__ == '__main__':
