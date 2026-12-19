@@ -19,6 +19,7 @@ internal sealed partial class ConsoleHost {
             note="synthetic-note-6128\n' | <example>",host=host,parent=parent,links=links};
     }
     static void TestCatalog(){
+        TestTransfer();
         string file=Path.GetFullPath(Path.Combine("work","检查-"+Guid.NewGuid().ToString("N")+".db"));
         try{
             string one,two,three;
@@ -78,6 +79,56 @@ internal sealed partial class ConsoleHost {
             }
         }finally{if(File.Exists(file))File.Delete(file);}
     }
+    static void TestTransfer(){
+        string path=Path.GetFullPath(Path.Combine("work","transfer-"+Guid.NewGuid().ToString("N")));
+        try{
+            var ruleFile=path+".draft";
+            Reject(()=>RuleDraft.Validate("DIRECT|1,test.exe,PROXY|0,TEST.exe,DIRECT"));
+            Reject(()=>RuleDraft.Validate("DIRECT|1,../run.exe,PROXY"));
+            Reject(()=>RuleDraft.Validate("DIRECT|1,helper.exe,OTHER"));
+            RuleDraft.Save(ruleFile,"DIRECT|1,sample.exe,REJECT");
+            const string second="PROXY|0,test.exe,DIRECT";
+            RuleDraft.Save(ruleFile,second);
+            RequireTest(RuleDraft.Read(ruleFile)==second&&!Encoding.UTF8.GetString(File.ReadAllBytes(ruleFile)).Contains("test.exe"),"draft storage");
+            using(var src=new Catalog(path+".db"))
+            using(var dst=new Catalog(path+"-copy.db")){
+                string root=src.Put(0,Example("192.0.2.1"));
+                string desk=src.Put(1,Example("192.0.2.10",root));
+                string nas=src.Put(2,Example("192.0.2.11",root,desk));
+                string old=src.Put(3,Example("192.0.2.12"));
+                src.Archive(4,old,true);
+                src.Bind(5,nas,new LinuxProfile{address="192.0.2.11",user="synthetic_only",port=22,identity=""});
+                Reject(()=>src.Backup(5));
+                byte[] raw=src.Backup(6);
+                RequireTest(!Encoding.UTF8.GetString(raw).Contains("synthetic-note-6128"),"backup encryption");
+                NewLocalFile(path+".rdassets",raw);
+                bool refused=false;
+                try{NewLocalFile(path+".rdassets",new byte[0]);}catch(IOException){refused=true;}
+                RequireTest(refused,"backup must not replace existing file");
+                raw=Catalog.ReadBackup(path+".rdassets");
+                var all=dst.Preview(0,raw);
+                RequireTest(all.add.Length==4&&all.skipped==0&&all.detached==0&&dst.Read().records.Count==0,"preview only");
+                dst.Put(0,Example("192.0.2.1"));Reject(()=>dst.Merge(all));
+                var plan=dst.Preview(1,raw);
+                RequireTest(plan.skipped==1&&plan.detached==2&&plan.add.Length==3,"conflicts");
+                dst.Merge(plan);
+                var restored=dst.Read();
+                RequireTest(restored.revision==2&&restored.records.Count==4&&restored.credentials.Count==0&&restored.Require(old).archived,"atomic import without SSH");
+                RequireTest(restored.Require(desk).parent==""&&restored.Require(nas).links.Single()==desk,"relations");
+                RequireTest(dst.Preview(2,raw).add.Length==0,"duplicate import");
+                raw[raw.Length-1]^=1;
+                Reject(()=>dst.Preview(2,raw));Reject(()=>dst.Preview(2,new byte[2097153]));
+                RequireTest(dst.Read().revision==2,"tamper");
+            }
+            const string checks="ok,review,ok,unknown,blocked,ok,ok,review";
+            string report=Harness("8,1,9,0|"+checks);
+            RequireTest(report.Contains("RouteDeck.Harness/1")&&report.Contains("\"connections\":9")&&!report.Contains("192.0.2."),"report");
+            Reject(()=>Harness("257,0,0,0|"+checks));Reject(()=>Harness("8,1,9,0|"+checks+",token"));
+            Reject(()=>Harness("8,1,9,0|"+checks.Replace("blocked","user@example")));
+        }finally{
+            foreach(string suffix in new[]{".db","-copy.db",".rdassets",".draft"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+        }
+    }
     async Task TestAssetPage(){
         var core=view.CoreWebView2;
         await Expect("book.version===0 && book.devices.length===0");
@@ -91,6 +142,22 @@ internal sealed partial class ConsoleHost {
         await Expect("book.version===3 && book.devices[0].archived");
         await core.ExecuteScriptAsync("act('asset:bin');act('asset:restore')");
         await Expect("book.version===4 && !book.devices[0].archived");
+        await core.ExecuteScriptAsync("act('asset:new');$('aName').value='书房交换机';$('aName').oninput();act('ops:accept')");
+        await Expect("$('aKind').value==='switch'");
+        await core.ExecuteScriptAsync("act('dismiss');act('page9');act('ops:report')");
+        await Expect("reportCopy.source==='desktop' && reportCopy.counts.active===1 && reportCopy.counts.isolated===1 && reportCopy.checks.length===8 && !$('reportJSON').innerText.includes('192.0.2.')");
+        string wire=await core.ExecuteScriptAsync("Object.values(reportCopy.counts).join(',')+'|'+reportCopy.checks.map(x=>x.status).join(',')");
+        string expected=await core.ExecuteScriptAsync("JSON.stringify(reportCopy)");
+        RequireTest(Harness(json.Deserialize<string>(wire))==json.Deserialize<string>(expected),"Harness wire round trip");
+        await core.ExecuteScriptAsync("act('dismiss');act('page10')");
+        await Expect("ruleUI.model.rules.length===0 && !$('rulePreview').innerText.includes('browser.exe')");
+        await core.ExecuteScriptAsync("act('rule:new');$('procInput').value='test.exe';act('rule:store:-1');act('rule:format:1')");
+        await Expect("$('ruleHit').innerText.includes('命中') && $('rulePreview').innerText.includes('process_name')");
+        await core.ExecuteScriptAsync("act('rule:toggle:0');act('rule:save')");
+        await Expect("ruleUI.saved==='DIRECT|0,test.exe,PROXY'");
+        await core.ExecuteScriptAsync("ruleUI.model.rules=[];ruleUI.saved=null");
+        ReadRules();
+        await Expect("ruleUI.model.rules.length===1 && !ruleUI.model.rules[0].enabled && ruleWire()===ruleUI.saved");
         await core.ExecuteScriptAsync("act('page0')");
     }
 }

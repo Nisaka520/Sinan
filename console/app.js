@@ -3,8 +3,8 @@ const $=id=>document.getElementById(id)
 const demo=typeof window.sampleDeck==='object'
 const bridge=demo?null:window.chrome?.webview
 const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
-const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理']
-const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock']
+const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流']
+const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch']
 const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
@@ -44,16 +44,16 @@ function header(){
 }
 function nav(){
  const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):''}</button>`
- $('rail').innerHTML=`<nav><label>网络</label>${[0,1,2,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
+ $('rail').innerHTML=`<nav><label>网络</label>${[0,1,2,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
  <div class="railEnd"><button class="safeCard" data-act="page5" title="查看断网保护">${icon('shield',23)}<span><strong>开发保护已锁定</strong><small>网关与 DNS 写入已禁用</small></span></button>${item(6)}</div>`
 }
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.6.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.7.0</span>`
 }
 function heading(){
- const right=page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
+ const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
  page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -230,7 +230,7 @@ function settings(){
  <section class="panel content">${panelHead('本机配置',button('edit','管理方案','edit','',!state||loading))}
  ${kv('旧版配置',button('import',demo?'加载旧版样本':'导入 app.cs…','files','textBtn',!state||loading||!!problem))}
  ${kv('方案存储',demo?'演练内存 · 关闭即清除':'当前 Windows 用户加密')}${kv('运维日志','仅本次会话 · 不上传')}</section>
- <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.6.0　/　'+(demo?'界面演练':'开发保护版'))}
+ <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.7.0　/　'+(demo?'界面演练':'开发保护版'))}
  ${kv('快捷键',button('keys','查看快捷键','right','textBtn'))}${kv('运行组件',demo?'原生 HTML · CSS · JavaScript':'Microsoft Edge WebView2 · .NET Framework 4.8')}
  <p>${demo?'示例网段仅用于演练。':'WebView2 组件许可和声明见随附的 LICENSE.txt 与 NOTICE.txt。'} 此版本不会自动检查更新。</p></section>`
 }
@@ -239,11 +239,12 @@ function draw(reset=false){
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
  ()=>traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>',
- ()=>events(true),linux,safety,settings,assetPage,assetPage]
+ ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
  connectors()
- if(page>=7)assetRender()
+ if(page===7||page===8)assetRender()
+ if(page===10)ruleBind()
  if($('plot')){
   $('plot').onpointermove=e=>{
    let rect=$('plot').getBoundingClientRect()
@@ -330,6 +331,8 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('ops:'))return opsAction(k.slice(4))
+ if(k.startsWith('rule:'))return ruleAction(k.slice(5))
  if(k.startsWith('asset:'))return assetAction(k)
  if(k.startsWith('node'))return showNode(Number(k.slice(4)))
  if(k.startsWith('page'))return go(+k.slice(4))
@@ -368,12 +371,14 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
+ case 'fileSaved':if(modalKind==='assetFiles'||modalKind==='report')close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}
   if(m.saved)service=null
-  if(m.revision!==revision&&modalKind&&!modalKind.startsWith('asset'))close()
+  if(m.revision!==revision&&modalKind&&!modalKind.startsWith('asset')&&!modalKind.startsWith('rule')&&modalKind!=='report')close()
   state=m.state;revision=m.revision;problem=m.problem||'';plans=m.plans||[null,null];loading=false
   stamp=state?Date.now():0;snapshot=m.snapshot||'';readingError=false
   note(state?'网卡配置读取完成':'默认接口读取失败',state?'通过':'警告')
@@ -385,8 +390,9 @@ function receive(m){
  case 'meter':
   if(m.revision!==revision)return
   if(m.failed){if(!readingError){note('流量采样中断，请检查网卡','警告');readingError=true;samples=[];draw()}break}
-  if(readingError){readingError=false;footer()}
-  if(!paused){samples=m.samples;updateChart()}break
+  {const refresh=page===9&&(readingError||!!samples.length!==!!m.samples.length)
+   if(readingError){readingError=false;footer()}
+   if(!paused){samples=m.samples;updateChart();if(refresh)draw()}}break
  case 'imported':edit(m.plans);$('feedback').textContent='已导入，请核对后保存';break
  case 'trial':resultTrial(m);break
  case 'evidence':if(modalKind==='rescue')$('evidence').innerHTML=kv('原网关',ip(m.gateway))+kv('原 DNS',list(m.dns))+kv('原接口',hide?'已隐藏':esc(m.name));break

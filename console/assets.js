@@ -14,7 +14,7 @@ function assetReset(){
 function assetHeading(){
  const reload=button('asset:reload','刷新设备库','reload')
  if(page===8)return reload+button('page7','设备资产','dns')
- return reload+button('asset:bin',book.bin?'返回资产':'已归档 · '+book.devices.filter(d=>d.archived).length,book.bin?'back':'files','',book.version<0)+
+ return button('asset:reload','','reload','iconOnly',false,'刷新设备库')+button('ops:files','设备文件','files','',hide||book.version<0)+button('asset:bin',book.bin?'返回资产':'已归档 · '+book.devices.filter(d=>d.archived).length,book.bin?'back':'history','',book.version<0)+
  button('asset:new','添加设备','plus','primary',hide||book.version<0,hide?'请先关闭地址遮罩':'')
 }
 function assetPage(){
@@ -179,6 +179,7 @@ function assetEdit(existing,from){
  dialog('assetEdit',d.id?'编辑设备':'添加设备',`<div class="assetForm" data-id="${d.id}" data-version="${book.version}">
  <label>设备名称<input id="aName" maxlength="48" autocomplete="off" value="${esc(d.name)}" placeholder="如 书房小主机"></label>
  <label>设备类型<select id="aKind" ${lock}>${assetOptions(assetKindsList(),d.kind)}</select></label>
+ ${d.bound?'':'<div id="aSuggest" class="wideField"></div>'}
  <label>管理地址<input id="aHost" ${lock} maxlength="160" value="${esc(d.host)}" autocomplete="off" placeholder="${demo?'示例网段内的 IPv4':'IPv4、IPv6 或主机名'}"></label>
  <label>设备分组<input id="aGroup" ${lock} maxlength="28" value="${esc(d.group)}" list="groupList" autocomplete="off">
  <datalist id="groupList">${assetUnique(peers.map(p=>p.group)).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist></label>
@@ -194,6 +195,7 @@ function assetEdit(existing,from){
   }
  }
  $('aParent').onchange()
+ if(!d.bound)bindSuggestion()
 }
 function assetSave(){
  const form=document.querySelector('.assetForm')
@@ -253,8 +255,8 @@ function assetAction(k){
 }
 function assetMessage(m){
  if(m.kind==='inventoryError'){
-  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7)draw()}
-  if(modalKind.startsWith('asset'))$('feedback').textContent=m.text
+  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=9)draw()}
+  if(modalKind.startsWith('asset')||modalKind==='report')$('feedback').textContent=m.text
   else toast(m.text)
   return
  }
@@ -273,7 +275,7 @@ function assetMessage(m){
   }
   note(m.message,'通过');toast(m.message)
  }
- if(page>=7){
+ if(page>=7&&page<=9){
   draw()
   assetReveal()
  }

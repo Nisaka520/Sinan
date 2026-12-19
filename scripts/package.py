@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.6.0'
+out=dist/'release'/'0.7.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.6.0-Source.zip'
-console='RouteDeck-Console-0.6.0-x64.zip'
-preview='RouteDeck-0.6.0.html'
+source='RouteDeck-0.7.0-Source.zip'
+console='RouteDeck-Console-0.7.0-x64.zip'
+preview='RouteDeck-0.7.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -64,7 +64,8 @@ if not all(x.startswith(b'192.0.2.') for x in re.findall(rb'\b(?:\d{1,3}\.){3}\d
     raise RuntimeError('Unexpected address in console fixture')
 (out/preview).write_bytes(fixture)
 archive(console,[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]+
-        [('console/使用说明.md','先读我-控制台.md'),('断网自救.md','断网自救.md')])
+        [('console/使用说明.md','先读我-控制台.md'),('断网自救.md','断网自救.md'),('console/Harness.md','Harness.md'),
+         ('scripts/check_report.py','check_report.py')])
 if literal(developer,'netsh.exe') or not literal(developer,'开发构建不包含网络写入实现'):
     raise RuntimeError('Developer write lock missing')
 if not literal(emergency,'netsh.exe') or not literal(emergency,'--recover') or any(
@@ -87,7 +88,9 @@ include=['README.md','项目进度.md','验收记录.md','package.json','.gitign
 include+=['vendor/webview2/'+s for s in demos[1:]]
 include+=['live/Health.cs','live/Rescue.cs','断网自救.md','tests/rollback.py']+linux_files
 include+=['console/'+f for f in ['ConsoleHost.cs','app.js','icons.js','styles.css','index.html',
-         'fixture.js','drill.js','使用说明.md','Catalog.cs','AssetBridge.cs','assets.css','assets.js','asset-fixture.js']]
+         'fixture.js','drill.js','使用说明.md','Catalog.cs','AssetBridge.cs','assets.css','assets.js','asset-fixture.js',
+         'Transfer.cs','RuleDraft.cs','ops.css','ops.js','rules.js','Harness.md']]
+include+=['tests/ops_ui.py','scripts/check_report.py']
 include+=['tests/CatalogChecks.cs','tests/assets_ui.py']
 include+=['scripts/console.ps1','scripts/console-page.ps1','tests/ConsoleChecks.cs','tests/console_host.py','tests/console_ui.py']
 for entry in include:

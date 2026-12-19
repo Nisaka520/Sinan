@@ -99,7 +99,7 @@ internal sealed class Book {
         return a;
     }
 }
-internal sealed class Catalog:IDisposable {
+internal sealed partial class Catalog:IDisposable {
     internal const int Max=256;
     readonly LocalDb db;
     readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=9};

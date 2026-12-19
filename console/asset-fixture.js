@@ -1,7 +1,7 @@
 'use strict'
 // Loaded only in the standalone demonstration. No storage or external requests.
 window.assetSample=(()=>{
- let version=1,serial=100
+ let version=1,serial=100,backup=null
  const id=n=>n?String(n).padStart(32,'0'):''
  const row=(n,name,kind,g,parent,tags,note,links=[],bound=false)=>({
   id:id(n),name,kind,group:g?'云端':'家庭网络',parent:id(parent),tags:tags.split(' '),host:'192.0.2.'+n,
@@ -17,12 +17,34 @@ window.assetSample=(()=>{
   row(81,'应用服务器','cloud',1,0,'云端 开发','示例应用运行环境。',[50]),
   row(35,'随身平板','mobile',0,1,'无线','家庭无线网络中的移动设备。')
  ]
+ window.sampleMerge=()=>{
+  if(!backup)return null
+  const add=backup.filter(a=>!devices.some(d=>a.id===d.id||!a.archived&&!d.archived&&a.group.toLowerCase()===d.group.toLowerCase()&&a.host===d.host))
+  const ids=new Set(add.map(a=>a.id))
+  let detached=0
+  const rows=add.map(a=>{
+   const parent=ids.has(a.parent)?a.parent:'',links=a.links.filter(id=>ids.has(id))
+   detached+=(parent===a.parent?0:1)+a.links.length-links.length
+   return {...a,parent,links,bound:false}
+  })
+  return {rows,detached,skipped:backup.length-add.length}
+ }
  return (cmd,emit)=>{
   const [op,v,...rest]=cmd.slice(4).split('|'),data=rest.join('|')
   const reply=(message='',selected='')=>emit({kind:'inventory',devices,version,message,selected})
   const fail=text=>emit({kind:'inventoryError',text})
   if(op==='read')return reply()
   if(Number(v)!==version)return fail('设备库已更新，请先刷新。')
+  if(op==='backup'){
+   backup=devices.map(({bound,...record})=>({...record,tags:[...record.tags],links:[...record.links]}))
+   return emit({kind:'fileSaved',text:'已在当前页面暂存设备副本'})
+  }
+  if(op==='merge'){
+   const plan=window.sampleMerge()
+   if(!plan?.rows.length||devices.length+plan.rows.length>256)return fail('无可新增的设备或合并后超出容量。')
+   devices.push(...plan.rows);version++
+   return reply('已导入 '+plan.rows.length+' 台，跳过 '+plan.skipped+' 台',plan.rows[0].id)
+  }
   let rows=devices.map(d=>({...d,links:d.links.slice()}))
   const find=id=>rows.find(d=>d.id===id)
   let d=find(data),message=''

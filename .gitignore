@@ -15,6 +15,7 @@ node_modules/
 *.bak
 *.db
 *.db-*
+*.rdassets
 __pycache__/
 *.pyc
 *.next

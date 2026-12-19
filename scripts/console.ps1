@@ -12,7 +12,7 @@ $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe
     '/reference:System.Web.Extensions.dll','/reference:System.Security.dll','/reference:System.Core.dll',
     '/reference:vendor\webview2\Microsoft.Web.WebView2.Core.dll','/reference:vendor\webview2\Microsoft.Web.WebView2.WinForms.dll',
     '.\live\Engine.cs','.\live\Main.cs','.\live\Preview.cs','.\live\WindowsLink.cs','.\live\Vault.cs','.\live\Monitor.cs',
-    '.\live\HostProbe.cs','.\live\LinuxStatus.cs','.\live\Health.cs','.\console\ConsoleHost.cs','.\console\Catalog.cs','.\console\AssetBridge.cs'
+    '.\live\HostProbe.cs','.\live\LinuxStatus.cs','.\live\Health.cs','.\console\ConsoleHost.cs','.\console\Catalog.cs','.\console\AssetBridge.cs','.\console\Transfer.cs','.\console\RuleDraft.cs'
 & $compiler /define:DECK /out:dist\Console\RouteDeck.Console.exe @common
 if ($LASTEXITCODE -ne 0){throw 'Console build failed'}
 & $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common .\tests\ConsoleChecks.cs .\tests\CatalogChecks.cs

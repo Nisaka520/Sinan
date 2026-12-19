@@ -21,6 +21,7 @@ $consoleArgs=@('tests/console_ui.py')
 if($FullTime){$consoleArgs+='--real'}
 Invoke-CheckedCommand 'python.exe' $consoleArgs
 Invoke-CheckedCommand 'python.exe' @('tests/assets_ui.py')
+Invoke-CheckedCommand 'python.exe' @('tests/ops_ui.py')
 if ($ReadOnly) {Invoke-CheckedCommand 'python.exe' @('tests/console_host.py','--read-only')}
 if ($ReadOnly) {Invoke-CheckedCommand '.\work\LiveChecks.exe' @('--read-only')}
 $guardArgs=@('tests/guard.py')

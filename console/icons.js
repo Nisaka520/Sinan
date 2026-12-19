@@ -1,5 +1,6 @@
 'use strict'
 const glyphs={
+  branch:'M4 5h4c5 0 4 14 9 14h3m-4-4 4 4-4 4M4 19h3l3-4m4-6 3-4h3m-4-4 4 4-4 4',
   overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
   topo:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4',
   traffic:'M2 12h4l4-9 4 18 3-9h5',

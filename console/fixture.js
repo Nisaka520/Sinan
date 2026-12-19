@@ -33,6 +33,8 @@ window.sampleDeck=(()=>{
   let [op,...args]=cmd.split('|')
   const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
   if(op==='ready'){
+   ruleUI.model=parsePolicy('rules:\n  - PROCESS-NAME,browser.exe,PROXY\n  - PROCESS-NAME,meeting.exe,DIRECT\n  - PROCESS-NAME,sync.exe,PROXY\n  - PROCESS-NAME,updater.exe,REJECT\n  - MATCH,DIRECT',0)
+   ruleUI.trial='browser.exe'
    window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()

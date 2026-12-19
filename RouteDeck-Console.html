@@ -477,6 +477,94 @@ dialog:has(.assetForm) .dialogEnd{position:sticky;bottom:0}
  dialog:has(.assetForm) .body{padding-block:8px}
  dialog:has(.assetForm) :is(.dialogTitle,.dialogEnd){padding-block:10px}
 }
+
+#aSuggest{display:flex;align-items:center;gap:6px;min-height:26px;color:var(--text-secondary);font-size:12px}
+#aSuggest .textBtn,#aSuggest b{color:#ecac5a}
+#aSuggest .textBtn{margin-left:auto}
+.opsSummary,.opsTotals,.checkRow,.clearOps,.ruleDefault,.codeFoot,#ruleHit,.advice b{display:flex;align-items:center;gap:12px}
+.opsSummary{padding:19px var(--pad);gap:17px}
+.score{border-radius:50%;height:66px;width:66px;display:grid;place-items:center;background:conic-gradient(var(--accent) var(--angle),#383e47 var(--angle))}
+.score strong{display:grid;grid-auto-flow:column;place-items:center;align-content:center;justify-content:center;background:var(--bg-panel);border-radius:50%;width:56px;height:56px;font:600 22px var(--font-mono)}
+.score small{margin-top:6px;font-size:13px}
+.opsSummary h2{font-size:17px}
+.opsSummary p,.opsSide p,.codePanel p,.checkRow>span:nth-child(2),.advice span,.tryRule label,#ruleHit,.clearOps,.ruleFields label{font-size:12px;color:var(--text-secondary);line-height:1.7}
+.opsSummary p{margin-top:5px}
+.opsTotals{margin-left:auto;gap:0}
+.opsTotals>div{padding:0 clamp(18px,3vw,56px);border-left:1px solid var(--border-strong)}
+.opsTotals b{display:block;font:500 20px var(--font-mono);margin-top:3px}
+.opsGrid,.routingGrid,.opsSide{display:grid;gap:var(--gap);align-items:start;min-width:0}
+.opsGrid{grid-template-columns:minmax(0,1.8fr) minmax(265px,1fr)}
+.opsSide{grid-template-columns:minmax(0,1fr)}
+.checkRow,.advice{border:0;border-top:1px solid var(--line);border-radius:0;width:100%;text-align:left;padding:9px var(--pad);min-height:50px;white-space:normal}
+.checkRow{display:grid;grid-template-columns:115px minmax(0,1fr) 75px 15px}
+.checkRow .tag{justify-content:center}
+.checkRow>b{font-weight:500}
+.checkRow svg{color:var(--text-muted)}
+.checkRow:focus-visible,.advice:focus-visible,.procName:focus-visible{outline-offset:-3px}
+.advice{display:block;padding:14px 0}
+.advice b{justify-content:space-between;font-weight:600;margin-bottom:7px;color:#ecaf5e}
+.clearOps{color:#5bcebd;padding:8px 0 12px}
+.opsSide .content .textBtn{padding-left:0;color:#f0ad57}
+.opsSide .content p{margin:0 0 8px}
+.routingGrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.routingGrid .panelHead{flex-wrap:wrap}
+.ruleRows{max-height:clamp(204px,calc(100vh - 475px),595px);overflow:auto;scrollbar-width:thin}
+.processRow{display:grid;grid-template-columns:35px minmax(0,1fr) 65px 28px 28px;align-items:center;gap:10px;min-height:55px;padding:0 var(--pad);border-top:1px solid var(--line)}
+.processRow .tag{justify-content:center}
+.processRow .iconOnly{width:28px;height:28px;min-width:0}
+.processRow .procName{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;text-align:left;font:14px var(--font-mono);background:transparent;border-color:transparent}
+.offRule .procName{text-decoration:line-through;color:var(--text-muted)}
+.matchRule{background:#30291f;box-shadow:inset 3px 0 var(--accent-split)}
+.matchRule .procName{color:#f2ae54}
+.ruleDefault,.codeFoot,.advice b{justify-content:space-between}
+.ruleDefault{border-top:1px solid var(--line);padding:12px var(--pad);color:var(--text-secondary);font-size:12px}
+.ruleDefault select,.ruleFields select{color:var(--text-primary)}
+.startRules{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:28px 9px}
+.startRules>svg{color:#eba446}
+#ruleHit{padding:13px 0 4px}
+.ruleFields{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.ruleFields select,.ruleFields #procInput{display:block;width:100%;margin-top:6px;height:36px}
+.codeBox{display:block;min-width:0;margin:0;padding:15px;background:#181b1f;border-radius:6px;color:#c7d7de;font:13px/1.65 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;user-select:text;tab-size:2;max-height:48vh;scrollbar-width:thin}
+.codeBox:focus-visible{outline:2px solid var(--focus-ring)}
+.codePanel .codeBox{margin-inline:var(--pad);height:clamp(240px,calc(100vh - 447px),680px);max-height:none}
+.codeFoot{padding:15px var(--pad)}
+.codePanel p{padding:12px var(--pad);border-top:1px solid var(--line)}
+textarea.codeBox{margin-block:12px;width:100%;height:clamp(155px,32vh,350px);resize:vertical;border:1px solid var(--border-strong)}
+#ruleSummary{color:#efba76}
+@media(max-height:840px){
+ .nav{height:39px;margin-block:2px}
+ nav label,nav hr+label{padding-block:15px 7px}
+ nav hr{margin-block:9px 1px}
+ .railEnd{gap:5px}
+}
+@media(max-height:755px){
+ .nav{height:35px}
+ nav label,nav hr+label{padding-block:8px 4px}
+ .safeCard{margin-top:5px;padding-block:8px}
+ .opsSummary{padding-block:12px}
+ .checkRow{min-height:44px}
+ .processRow{min-height:49px}
+}
+@media(max-height:645px){
+ .nav{height:34px;min-height:31px;margin-block:1px}
+ .railEnd .safeCard{display:none}
+ nav hr{margin-block:6px}
+ #rail{padding-bottom:4px}
+}
+@media(max-width:930px){
+ .opsTotals>div{padding-inline:15px}
+ .opsSummary{gap:12px}
+ .opsGrid{grid-template-columns:minmax(0,1.75fr) minmax(212px,1fr)}
+ .checkRow{grid-template-columns:92px minmax(0,1fr) 65px 14px;gap:6px}
+ .processRow{grid-template-columns:34px minmax(0,1fr) 50px 25px 25px;gap:6px}
+ .routingGrid .panelHead{gap:5px}
+ .routingGrid .seg button{padding-inline:9px}
+ .codePanel .codeBox{font-size:12px;padding:10px}
+}
+@media(max-height:635px){
+ .assetForm:has(#aSuggest){gap:5px 12px}
+ .assetForm:has(#aSuggest) textarea{height:49px}
+}
 </style>
 </head>
 <body>
@@ -496,7 +584,7 @@ dialog:has(.assetForm) .dialogEnd{position:sticky;bottom:0}
 <script>'use strict'
 // Loaded only in the standalone demonstration. No storage or external requests.
 window.assetSample=(()=>{
- let version=1,serial=100
+ let version=1,serial=100,backup=null
  const id=n=>n?String(n).padStart(32,'0'):''
  const row=(n,name,kind,g,parent,tags,note,links=[],bound=false)=>({
   id:id(n),name,kind,group:g?'云端':'家庭网络',parent:id(parent),tags:tags.split(' '),host:'192.0.2.'+n,
@@ -512,12 +600,34 @@ window.assetSample=(()=>{
   row(81,'应用服务器','cloud',1,0,'云端 开发','示例应用运行环境。',[50]),
   row(35,'随身平板','mobile',0,1,'无线','家庭无线网络中的移动设备。')
  ]
+ window.sampleMerge=()=>{
+  if(!backup)return null
+  const add=backup.filter(a=>!devices.some(d=>a.id===d.id||!a.archived&&!d.archived&&a.group.toLowerCase()===d.group.toLowerCase()&&a.host===d.host))
+  const ids=new Set(add.map(a=>a.id))
+  let detached=0
+  const rows=add.map(a=>{
+   const parent=ids.has(a.parent)?a.parent:'',links=a.links.filter(id=>ids.has(id))
+   detached+=(parent===a.parent?0:1)+a.links.length-links.length
+   return {...a,parent,links,bound:false}
+  })
+  return {rows,detached,skipped:backup.length-add.length}
+ }
  return (cmd,emit)=>{
   const [op,v,...rest]=cmd.slice(4).split('|'),data=rest.join('|')
   const reply=(message='',selected='')=>emit({kind:'inventory',devices,version,message,selected})
   const fail=text=>emit({kind:'inventoryError',text})
   if(op==='read')return reply()
   if(Number(v)!==version)return fail('设备库已更新，请先刷新。')
+  if(op==='backup'){
+   backup=devices.map(({bound,...record})=>({...record,tags:[...record.tags],links:[...record.links]}))
+   return emit({kind:'fileSaved',text:'已在当前页面暂存设备副本'})
+  }
+  if(op==='merge'){
+   const plan=window.sampleMerge()
+   if(!plan?.rows.length||devices.length+plan.rows.length>256)return fail('无可新增的设备或合并后超出容量。')
+   devices.push(...plan.rows);version++
+   return reply('已导入 '+plan.rows.length+' 台，跳过 '+plan.skipped+' 台',plan.rows[0].id)
+  }
   let rows=devices.map(d=>({...d,links:d.links.slice()}))
   const find=id=>rows.find(d=>d.id===id)
   let d=find(data),message=''
@@ -592,6 +702,8 @@ window.sampleDeck=(()=>{
   let [op,...args]=cmd.split('|')
   const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
   if(op==='ready'){
+   ruleUI.model=parsePolicy('rules:\n  - PROCESS-NAME,browser.exe,PROXY\n  - PROCESS-NAME,meeting.exe,DIRECT\n  - PROCESS-NAME,sync.exe,PROXY\n  - PROCESS-NAME,updater.exe,REJECT\n  - MATCH,DIRECT',0)
+   ruleUI.trial='browser.exe'
    window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()
@@ -614,6 +726,7 @@ window.sampleDeck=(()=>{
 </script>
 <script>'use strict'
 const glyphs={
+  branch:'M4 5h4c5 0 4 14 9 14h3m-4-4 4 4-4 4M4 19h3l3-4m4-6 3-4h3m-4-4 4 4-4 4',
   overview:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
   topo:'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4m-6 4v-4h12v4',
   traffic:'M2 12h4l4-9 4 18 3-9h5',
@@ -736,7 +849,7 @@ function assetReset(){
 function assetHeading(){
  const reload=button('asset:reload','刷新设备库','reload')
  if(page===8)return reload+button('page7','设备资产','dns')
- return reload+button('asset:bin',book.bin?'返回资产':'已归档 · '+book.devices.filter(d=>d.archived).length,book.bin?'back':'files','',book.version<0)+
+ return button('asset:reload','','reload','iconOnly',false,'刷新设备库')+button('ops:files','设备文件','files','',hide||book.version<0)+button('asset:bin',book.bin?'返回资产':'已归档 · '+book.devices.filter(d=>d.archived).length,book.bin?'back':'history','',book.version<0)+
  button('asset:new','添加设备','plus','primary',hide||book.version<0,hide?'请先关闭地址遮罩':'')
 }
 function assetPage(){
@@ -901,6 +1014,7 @@ function assetEdit(existing,from){
  dialog('assetEdit',d.id?'编辑设备':'添加设备',`<div class="assetForm" data-id="${d.id}" data-version="${book.version}">
  <label>设备名称<input id="aName" maxlength="48" autocomplete="off" value="${esc(d.name)}" placeholder="如 书房小主机"></label>
  <label>设备类型<select id="aKind" ${lock}>${assetOptions(assetKindsList(),d.kind)}</select></label>
+ ${d.bound?'':'<div id="aSuggest" class="wideField"></div>'}
  <label>管理地址<input id="aHost" ${lock} maxlength="160" value="${esc(d.host)}" autocomplete="off" placeholder="${demo?'示例网段内的 IPv4':'IPv4、IPv6 或主机名'}"></label>
  <label>设备分组<input id="aGroup" ${lock} maxlength="28" value="${esc(d.group)}" list="groupList" autocomplete="off">
  <datalist id="groupList">${assetUnique(peers.map(p=>p.group)).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist></label>
@@ -916,6 +1030,7 @@ function assetEdit(existing,from){
   }
  }
  $('aParent').onchange()
+ if(!d.bound)bindSuggestion()
 }
 function assetSave(){
  const form=document.querySelector('.assetForm')
@@ -975,8 +1090,8 @@ function assetAction(k){
 }
 function assetMessage(m){
  if(m.kind==='inventoryError'){
-  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7)draw()}
-  if(modalKind.startsWith('asset'))$('feedback').textContent=m.text
+  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=9)draw()}
+  if(modalKind.startsWith('asset')||modalKind==='report')$('feedback').textContent=m.text
   else toast(m.text)
   return
  }
@@ -995,7 +1110,7 @@ function assetMessage(m){
   }
   note(m.message,'通过');toast(m.message)
  }
- if(page>=7){
+ if(page>=7&&page<=9){
   draw()
   assetReveal()
  }
@@ -1009,12 +1124,307 @@ function assetReveal(){
 }
 </script>
 <script>'use strict'
+const hintsByKind=[
+ ['router',/路由|网关|\b(?:gateway|router|openwrt|gw)\d*\b/i,'路由或网关'],
+ ['windows',/工作站|台式机|\b(?:win(?:dows)?|desktop|pc)\d*\b/i,'Windows 或电脑'],
+ ['linux',/小主机|树莓派|\b(?:linux|ubuntu|debian|raspberry|centos|fedora|rpi)\d*\b/i,'Linux 或小主机'],
+ ['switch',/交换机|\b(?:switch|sw)\d*\b/i,'交换机'],
+ ['nas',/存储|群晖|威联通|\b(?:nas|synology|qnap)\d*\b/i,'网络存储'],
+ ['cloud',/云端|云主机|云服务器|\b(?:vps|cloud|ecs)\d*\b/i,'云服务器'],
+ ['mobile',/手机|平板|\b(?:iphone|ipad|android|phone|tablet)\d*\b/i,'移动设备']
+]
+function classify(name,host,tags){
+ const parts=[name,tags,host.split('.')[0]].map(x=>x.replace(/[_-]/g,' '))
+ const matches=hintsByKind.map(([kind,re,hint])=>{
+  const hits=parts.map(s=>re.test(s))
+  return {kind,hint,via:['名称','标签','主机名'][hits.indexOf(true)],weight:hits.reduce((n,y,i)=>n+(y?[3,2,1][i]:0),0)}
+ }).filter(x=>x.weight).sort((a,b)=>b.weight-a.weight)
+ return matches[0]?.weight===matches[1]?.weight?null:matches[0]
+}
+function typeSuggestion(){
+ return classify($('aName').value,$('aHost').value,$('aTags').value)
+}
+function bindSuggestion(){
+ const redraw=()=>{
+  const guess=typeSuggestion()
+  $('aSuggest').innerHTML=!guess?'根据名称、标签和主机名在本机识别类型，多个类型并列时不推荐。':
+   icon('radar',15)+`${guess.via}含有${guess.hint}特征，建议选用 <b>${assetKinds[guess.kind][0]}</b>${$('aKind').value===guess.kind?tag('已选用','teal'):button('ops:accept','采用建议','check','textBtn')}`
+ }
+ for(const id of ['aName','aTags','aHost','aKind'])$(id).oninput=redraw
+ redraw()
+}
+const marks={ok:['通过','teal'],review:['需核对','amber'],blocked:['受阻','red'],unknown:['未判断','muted']}
+const badge=s=>tag(dot(marks[s][1])+marks[s][0],marks[s][1])
+function inspectLocal(){
+ const online=!!state&&!loading,available=book.version>=0
+ const active=book.devices.filter(d=>!d.archived)
+ const parents=new Set(active.map(d=>d.parent))
+ const isolated=active.filter(d=>!d.parent&&!d.links.length&&!parents.has(d.id)).length
+ const connections=active.reduce((n,d)=>n+Number(!!d.parent)+d.links.length/2,0)
+ const counts=available?{active:active.length,archived:book.devices.length-active.length,connections,isolated}:null
+ const routeCount=state?.active?.length||0,dnsCount=state?.dns?.length||0
+ const meta=[]
+ const push=(id,title,status,explain,fix,target)=>meta.push({id,title,status,explain,fix,target})
+ push('adapter','默认接口',loading?'unknown':!state?'blocked':problem?'review':'ok',
+  loading?'等待读取网卡':!state?'未读到默认接口':problem?'当前接口不满足静态切换条件':'已取得默认接口配置',
+  !state?'在 Windows 中核对网卡状态，再刷新配置。':problem?'打开总览核对网卡模式与限制，保留当前配置。':'网卡配置已读取。','page0')
+ push('route','IPv4 默认路由',!online?'unknown':routeCount===0?'blocked':routeCount===1?'ok':'review',
+  online?'已读取 '+routeCount+' 条活动默认路由':'缺少网卡快照','核对默认路由数量和当前网络路径。','page1')
+ push('dns','DNS 配置',!online?'unknown':!dnsCount?'review':new Set(state.dns).size===dnsCount?'ok':'review',
+  online?'已配置 '+dnsCount+' 个 IPv4 DNS 条目':'缺少网卡快照','检查 DNS 是否缺失或重复，此处不发送解析请求。','page1')
+ push('plan','方案匹配',!online?'unknown':which()>=0?'ok':'review',
+  !online?'等待网卡快照':which()>=0?'网关和 DNS 顺序与方案一致':plans.some(Boolean)?'当前路径与保存方案不同':'尚未保存网络方案','在总览核对网关和 DNS 顺序，再决定是否保存本机方案。','page0')
+ push('recovery','恢复快照',snapshot==='pending'?'blocked':loading?'unknown':'ok',
+  snapshot==='pending'?'存在待处理的恢复快照':snapshot==='last'?'已有历史快照，无待处理项':loading?'等待读取快照':'无待处理的恢复快照','优先查看离线救援中的原配置，核实当前状态。','rescue')
+ push('meter','流量采样',!online||paused?'unknown':readingError?'review':samples.length?'ok':'unknown',
+  !online?'缺少网卡快照':paused?'采样已暂停':readingError?'读取计数器失败':samples.length?'有可用的速率样本':'等待首个样本','打开实时流量页，核对采样与网卡状态。','page2')
+ push('inventory','本机设备库',available?'ok':book.error?'blocked':'unknown',
+  available?'在用 '+active.length+' 台，归档 '+counts.archived+' 台':book.error?'设备库读取失败':'正在打开设备库','查看设备库错误提示，保留原有文件。','page7')
+ push('links','设备关联',!available||!active.length?'unknown':isolated?'review':'ok',
+  !available?'设备库不可用':!active.length?'尚未登记设备':isolated?'有 '+isolated+' 台未登记任何连接':'已登记 '+connections+' 条连接','核对独立设备是否需要登记上级或额外连接。云端设备也可单独存在。','page7')
+ const report={schema:'RouteDeck.Harness/1',readOnly:true,source:demo?'demo':'desktop',counts,checks:meta.map(({id,status})=>({id,status}))}
+ return {report,meta}
+}
+function opsHeading(){
+ return button('ops:refresh','重新检查','reload','',loading||probing)+button('ops:report','脱敏报告','files','primary')
+}
+function opsPage(){
+ const {meta,report}=inspectLocal(),c=report.counts
+ const attention=meta.filter(d=>d.status==='blocked'||d.status==='review').sort((a,b)=>
+  (a.id==='recovery'?-1:a.status==='blocked'?0:1)-(b.id==='recovery'?-1:b.status==='blocked'?0:1))
+ const ok=meta.filter(d=>d.status==='ok').length,missing=meta.length-ok-attention.length
+ const summary=attention.length?attention.length+' 项待处理':missing?'尚有未判断项':'本地检查通过'
+ const row=({id,status,title,explain,target})=>`<button class="checkRow" data-check="${id}" data-state="${status}" data-act="${target}"><b>${title}</b><span>${explain}</span>${badge(status)}${icon('right',15)}</button>`
+ return `<section class="panel opsSummary"><div class="score ${attention.length?'amber':'teal'}" style="--angle:${ok*45}deg"><strong>${ok}<small>/8</small></strong></div>
+  <div><h2>${summary}</h2><p>${ok} 项通过　·　${missing} 项未判断　·　仅检查本地配置</p></div>
+  <div class="opsTotals">${[['在用设备',c?.active],['已登记连接',c?.connections],['独立设备',c?.isolated]].map(([label,num])=>`<div><small>${label}</small><b>${num??'—'}</b></div>`).join('')}</div></section>
+  <div class="opsGrid"><section class="panel">${panelHead('检查结果',tag(demo?'示例数据':'本机快照'))}${meta.map(row).join('')}</section>
+  <div class="opsSide"><section class="panel content">${panelHead('处理建议',tag('本地规则'))}
+  ${attention.length?attention.map(r=>`<button class="advice" data-act="${r.target}"><b>${r.title}${icon('arrow',16)}</b><span>${r.fix}</span></button>`).join(''):`<div class="clearOps">${icon(missing?'clock':'check',20)}${missing?'部分检查缺少数据，稍后可重新检查。':'当前没有需要处理的配置问题。'}</div>`}
+  </section><section class="panel content">${panelHead('Harness 接口',tag('只读','teal'))}<p>导出 8 项状态与设备统计。不含地址、设备名、凭据或操作指令。</p>${button('ops:report','预览 JSON','files','textBtn')}</section></div></div>
+  <div class="hint">${icon('info',15)}检查不会发送探测请求。结果不能证明外网、模型或代理线路可用。</div>`
+}
+let reportCopy=null
+function opsAction(k){
+ switch(k){
+ case 'refresh':send('inv:read');act('refresh');break
+ case 'accept':{
+  const guess=typeSuggestion()
+  if(guess&&!$('aKind').disabled){$('aKind').value=guess.kind;$('aKind').oninput()}
+  break
+ }
+ case 'report':
+  reportCopy=inspectLocal().report
+  dialog('report','脱敏诊断报告',`<p>只读 JSON 快照，保存前可检查全部字段。${demo?'当前为示例数据。':''}</p>
+   <pre class="codeBox" id="reportJSON" tabindex="0">${esc(JSON.stringify(reportCopy,null,2))}</pre>`,button('ops:export','保存 JSON','save','primary'));break
+ case 'export':{
+  if(!reportCopy||modalKind!=='report')return
+  if(demo){
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(reportCopy,null,2)],{type:'application/json'}))
+   a.download='RouteDeck-Harness-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
+  }else send('report|'+(reportCopy.counts?Object.values(reportCopy.counts).join(','):'-')+'|'+reportCopy.checks.map(c=>c.status).join(','))
+  break
+ }
+ case 'files':
+  if(hide||book.version<0)return
+  dialog('assetFiles','设备文件',`<p>${demo?'此演练只保留一份内存副本，刷新页面即清除。':'备份为 .rdassets 加密文件，仅支持当前 Windows 用户在本机恢复。请选择本地新文件。'}</p>
+    ${kv('包含内容','设备资料、备注、归档和连接关系')+kv('排除内容','SSH 身份、网络方案和恢复快照')}
+    <p>导入前会检查冲突。已有标识或同组地址的在用记录会跳过，不会连接或覆盖已有设备。</p>`,
+    button('ops:merge','预览导入','files')+button('ops:backup',demo?'暂存副本':'导出备份','save','primary',!book.devices.length));break
+ case 'backup':if(!hide&&modalKind==='assetFiles')send('inv:backup|'+book.version+'|');break
+ case 'merge':{
+  if(hide||modalKind!=='assetFiles')return
+  if(!demo){send('inv:merge|'+book.version+'|');break}
+  const p=window.sampleMerge()
+  if(!p){$('feedback').textContent='请先暂存一份设备副本。';return}
+  dialog('assetFiles','导入预览',kv('可新增设备',p.rows.length+' 台')+kv('跳过已有设备',p.skipped+' 台')+kv('忽略跨库连接',p.detached+' 条')+'<p>仅在当前演练页面合并，不恢复 SSH 身份。</p>',
+   button('ops:confirmMerge','确认导入','plus','primary',!p.rows.length));break
+ }
+ case 'confirmMerge':if(demo&&!hide&&modalKind==='assetFiles')send('inv:merge|'+book.version+'|');break
+ }
+}
+
+'use strict'
+// The only native operation here is saving an encrypted draft. Never enumerate or start processes.
+const routesByName={DIRECT:'直连',PROXY:'代理',REJECT:'拒绝'}
+const exactKeys=(obj,list)=>!!obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).sort().join(',')===list.split(',').sort().join(',')
+const processPattern=/^[a-z0-9][a-z0-9._-]{0,58}\.exe$/i
+function validPolicy(draft){
+ if(!['DIRECT','PROXY'].includes(draft.fallback))throw Error('默认路径仅支持 DIRECT 或 PROXY。')
+ if(!Array.isArray(draft.rules)||draft.rules.length>32)throw Error('最多添加 32 条应用规则。')
+ const names=new Set()
+ for(const item of draft.rules){
+  if(typeof item.name!=='string'||!processPattern.test(item.name)||item.name.trim()!==item.name||item.name.includes('..'))throw Error('请填写英文进程文件名，以 .exe 结尾，不包含路径。')
+  if(!Object.hasOwn(routesByName,item.target)||typeof item.enabled!=='boolean')throw Error('规则目标或启用状态无效。')
+  const key=item.name.toLowerCase()
+  if(names.has(key))throw Error('同一进程只能有一条规则，请编辑已有规则。')
+  names.add(key)
+ }
+ return draft
+}
+function parsePolicy(text,format){
+ if(text.length>16000||!text.trim())throw Error('请输入规则片段，最多 16000 个字符。')
+ let rules=[],fallback=''
+ if(format===0){
+  for(const [i,s] of text.trim().split(/\r?\n/).entries()){
+   if(!s.trim()||!i&&s.trim()==='rules:')continue
+   if(fallback)throw Error('MATCH 必须是最后一条规则。')
+   const a=s.trim().replace(/^-\s+/,'').split(',').map(x=>x.trim())
+   if(a.length===2&&a[0]==='MATCH'&&a[1])fallback=a[1]
+   else if(a.length===3&&a[0]==='PROCESS-NAME')rules.push({name:a[1],target:a[2],enabled:true})
+   else throw Error('第 '+(i+1)+' 行无法转换，仅支持 PROCESS-NAME 与 MATCH。')
+  }
+  if(!fallback)throw Error('请在末尾添加 MATCH 默认路径。')
+ }else{
+  let j
+  try{j=JSON.parse(text)}catch{throw Error('无法解析 JSON，请核对括号、引号与逗号。')}
+  if(!exactKeys(j,'route')||!exactKeys(j.route,'rules,final')||!Array.isArray(j.route.rules))throw Error('仅支持含 rules 和 final 的 route 对象，不接收完整配置。')
+  fallback=j.route.final
+  for(const item of j.route.rules){
+   const reject=item?.action==='reject'
+   if(!exactKeys(item,reject?'process_name,action':'process_name,action,outbound')||!reject&&(item.action!=='route'||!['DIRECT','PROXY'].includes(item.outbound)))
+    throw Error('只接受按进程名 route 至 DIRECT 或 PROXY，或使用 reject。')
+   const names=Array.isArray(item.process_name)?item.process_name:[item.process_name]
+   if(!names.length)throw Error('进程名不能为空。')
+   for(const name of names)rules.push({name,target:reject?'REJECT':item.outbound,enabled:true})
+  }
+ }
+ return validPolicy({rules,fallback})
+}
+function showPolicy(draft,format){
+ const all=draft.rules.filter(x=>x.enabled)
+ if(format===0)return ['rules:',...all.map(x=>'  - PROCESS-NAME,'+x.name+','+x.target),'  - MATCH,'+draft.fallback].join('\n')
+ const rules=all.map(x=>x.target==='REJECT'?{process_name:[x.name],action:'reject'}:{process_name:[x.name],action:'route',outbound:x.target})
+ return JSON.stringify({route:{rules,final:draft.fallback}},null,2)
+}
+function routeLookup(draft,name){
+ if(!processPattern.test(name)||name.includes('..'))return null
+ const index=draft.rules.findIndex(x=>x.enabled&&x.name.toLowerCase()===name.toLowerCase())
+ return {index,target:index===-1?draft.fallback:draft.rules[index].target}
+}
+const ruleUI={format:0,trial:'',past:null,saved:null,model:{rules:[],fallback:'DIRECT'}}
+function ruleWire(){
+ const d=validPolicy(ruleUI.model)
+ return [d.fallback,...d.rules.map(r=>[Number(r.enabled),r.name,r.target].join(','))].join('|')
+}
+function receiveRules(m){
+ if(m.kind==='ruleDraft'){
+  const [fallback,...rows]=m.saved.split('|')
+  ruleUI.model=validPolicy({fallback,rules:rows.map(value=>{
+   const [enabled,name,target]=value.split(',')
+   return {enabled:enabled==='1',name,target}
+  })})
+ }
+ if(m.saved)ruleUI.saved=m.saved
+ if(m.text){note(m.text,m.saved?'通过':'警告');toast(m.text)}
+ if(page===10)draw()
+}
+function ruleCopy(){return {rules:ruleUI.model.rules.map(x=>({...x})),fallback:ruleUI.model.fallback}}
+function ruleUpdate(next){
+ validPolicy(next)
+ ruleUI.past=ruleCopy();ruleUI.model=next
+ if(modalKind.startsWith('rule'))close()
+ draw()
+}
+function ruleHeading(){
+ return button('rule:undo','撤销','history','',!ruleUI.past)+button('rule:import','导入片段','files','',hide)+
+ (demo?'':button('rule:save',ruleUI.saved===ruleWire()?'已保存':'保存草稿','save','',hide||ruleUI.saved===ruleWire()))+
+ button('rule:new','添加规则','plus','primary',hide||ruleUI.model.rules.length>=32)
+}
+function routeBadge(target){
+ return tag(routesByName[target],{DIRECT:'teal',PROXY:'amber',REJECT:'red'}[target])
+}
+function rulePage(){
+ const {rules,fallback}=ruleUI.model,total=rules.filter(r=>r.enabled).length
+ const rows=rules.map((r,i)=>`<div class="processRow ${r.enabled?'':'offRule'}">
+ <button class="switch" data-act="rule:toggle:${i}" role="switch" aria-checked="${r.enabled}" aria-label="切换第 ${i+1} 条规则"></button>
+ <button class="procName" title="试算该进程" data-act="rule:try:${i}">${hide?'应用 '+(i+1):esc(r.name)}</button>${routeBadge(r.target)}
+ ${button('rule:edit:'+i,'','edit','iconOnly',hide,'编辑第 '+(i+1)+' 条规则')}${button('rule:delete:'+i,'','close','iconOnly',hide,'移除第 '+(i+1)+' 条规则')}</div>`).join('')
+ return `<div class="routingGrid">
+ <div class="opsSide"><section class="panel">
+ ${panelHead('应用规则',tag(total+' / '+rules.length+' 启用','teal'),tag('离线草稿'))}
+ <div class="ruleRows">${rows||`<div class="startRules">${icon('branch',29)}<b>尚未添加应用规则</b><small>手动录入进程名，或导入规则片段。</small>${button('rule:new','添加第一条规则','plus','',hide)}</div>`}</div>
+ <div class="ruleDefault"><label for="ruleFallback">未匹配应用</label><select id="ruleFallback">${assetOptions([['DIRECT','默认直连'],['PROXY','默认代理']],fallback)}</select></div></section>
+ <section class="panel content tryRule">${panelHead('路径试算',tag('本地匹配'))}
+ <label for="trialProcess">Windows 进程名</label>
+ <input id="trialProcess" maxlength="63" autocomplete="off" placeholder="输入 .exe 文件名" value="${hide?'':esc(ruleUI.trial)}" ${hide?'disabled':''}>
+ <div id="ruleHit" aria-live="polite"></div></section></div>
+ <section class="panel codePanel">${panelHead('规则预览',seg(['Clash','sing-box'],'rule:format:',ruleUI.format))}
+ <pre id="rulePreview" class="codeBox" tabindex="0">${hide?'已隐藏进程与规则内容':esc(showPolicy(ruleUI.model,ruleUI.format))}</pre>
+ <div class="codeFoot">${button('rule:select','全选片段','files','',hide)}<small>${ruleUI.format?'JSON':'YAML'}　·　仅含启用项</small></div>
+ <p>${ruleUI.format?'DIRECT 与 PROXY 为出站标签，需与已有配置对应。':'PROXY 为策略组名，需与已有配置对应。'}片段未包含节点或订阅。</p></section></div>
+ <div class="hint">${icon('lock',15)}${demo?'演练草稿仅保留到关闭。':'手动保存后下次自动载入，未保存的修改在退出时丢弃。'}未启动代理内核、读取进程或改动系统流量。${hide?'请先关闭遮罩再编辑或预览。':''}</div>`
+}
+function renderTrial(){
+ const x=routeLookup(ruleUI.model,ruleUI.trial)
+ const label=x?routeBadge(x.target)+(x.index<0?'使用未匹配应用的默认路径':'命中第 '+(x.index+1)+' 条规则'):''
+ $('ruleHit').innerHTML=hide?'已开启遮罩':label||'填写进程名或点击上方应用进行试算。'
+ document.querySelectorAll('.processRow').forEach((row,i)=>row.classList.toggle('matchRule',i===x?.index))
+}
+function ruleBind(){
+ $('ruleFallback').onchange=e=>ruleUpdate({...ruleCopy(),fallback:e.target.value})
+ $('trialProcess').oninput=e=>{ruleUI.trial=e.target.value.trim();renderTrial()}
+ renderTrial()
+}
+function ruleEditor(i){
+ const r=ruleUI.model.rules[i]
+ dialog('ruleEdit',r?'编辑规则':'添加规则',`<div class="ruleFields"><label>进程文件名<input id="procInput" maxlength="63" autocomplete="off" placeholder="例如 browser.exe" value="${esc(r?.name||'')}"></label>
+ <label>路径<select id="procRoute">${assetOptions(Object.entries(routesByName),r?.target||'PROXY')}</select></label></div><p>请填写英文文件名，支持数字、点、下划线和短横线。试算按文件名匹配，不区分大小写。</p>`,button('rule:store:'+i,'保存到草稿','save','primary'))
+}
+function ruleAction(key){
+ const [op,n]=key.split(':'),i=Number(n),d=ruleCopy(),r=d.rules[i]
+ if(hide&&!['format','undo','toggle'].includes(op))return toast('请先关闭遮罩再操作')
+ try{
+  switch(op){
+  case 'save':if(!demo)send('draft|'+ruleWire());break
+  case 'format':ruleUI.format=i;draw();break
+  case 'undo':if(ruleUI.past){ruleUI.model=ruleUI.past;ruleUI.past=null;draw()}break
+  case 'new':ruleEditor(-1);break
+  case 'edit':ruleEditor(i);break
+  case 'try':ruleUI.trial=r.name;$('trialProcess').value=r.name;renderTrial();break
+  case 'toggle':r.enabled=!r.enabled;ruleUpdate(d);break
+  case 'delete':d.rules.splice(i,1);ruleUpdate(d);toast('已移除，可撤销上一步');break
+  case 'store':{
+   const next={name:$('procInput').value.trim(),target:$('procRoute').value,enabled:r?r.enabled:true}
+   if(r)d.rules[i]=next
+   else d.rules.push(next)
+   validPolicy(d);ruleUI.trial=next.name;ruleUpdate(d);break
+  }
+  case 'select':{
+   const selection=window.getSelection()
+   selection.removeAllRanges();selection.selectAllChildren($('rulePreview'));toast('已全选，按 Ctrl+C 复制');break
+  }
+  case 'import':
+   dialog('ruleImport','导入规则片段',`<p>手动粘贴路由规则，勿填写完整配置、节点或订阅。导入会替换当前草稿，可撤销上一步。</p>
+   <select id="ruleType" aria-label="规则格式">${assetOptions([['0','Clash · PROCESS-NAME 与 MATCH'],['1','sing-box · route.rules 与 route.final']],String(ruleUI.format))}</select>
+   <textarea class="codeBox" id="ruleRaw" spellcheck="false" maxlength="16000" placeholder="仅支持 DIRECT、PROXY 和 REJECT，默认路径需为 DIRECT 或 PROXY。"></textarea>
+   <small id="ruleSummary" role="status">等待输入</small>`,button('rule:apply','替换草稿','check','primary',true))
+   $('ruleRaw').oninput=$('ruleType').onchange=()=>{
+    const apply=document.querySelector('[data-act="rule:apply"]')
+    apply.disabled=true
+    try{
+     const p=parsePolicy($('ruleRaw').value,+$('ruleType').value)
+     $('ruleSummary').textContent='将导入 '+p.rules.length+' 条应用规则，默认'+routesByName[p.fallback]+'。'
+     apply.disabled=false
+    }catch(e){$('ruleSummary').textContent=e.message}
+   }
+   break
+  case 'apply':{
+   const f=+$('ruleType').value,p=parsePolicy($('ruleRaw').value,f)
+   ruleUI.format=f;ruleUpdate(p);break
+  }
+  }
+ }catch(e){if($('modal').open)$('feedback').textContent=e.message;else toast(e.message)}
+}
+</script>
+<script>'use strict'
 const $=id=>document.getElementById(id)
 const demo=typeof window.sampleDeck==='object'
 const bridge=demo?null:window.chrome?.webview
 const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
-const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理']
-const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock']
+const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流']
+const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch']
 const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
@@ -1054,16 +1464,16 @@ function header(){
 }
 function nav(){
  const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):''}</button>`
- $('rail').innerHTML=`<nav><label>网络</label>${[0,1,2,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
+ $('rail').innerHTML=`<nav><label>网络</label>${[0,1,2,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
  <div class="railEnd"><button class="safeCard" data-act="page5" title="查看断网保护">${icon('shield',23)}<span><strong>开发保护已锁定</strong><small>网关与 DNS 写入已禁用</small></span></button>${item(6)}</div>`
 }
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.6.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.7.0</span>`
 }
 function heading(){
- const right=page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
+ const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
  page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -1240,7 +1650,7 @@ function settings(){
  <section class="panel content">${panelHead('本机配置',button('edit','管理方案','edit','',!state||loading))}
  ${kv('旧版配置',button('import',demo?'加载旧版样本':'导入 app.cs…','files','textBtn',!state||loading||!!problem))}
  ${kv('方案存储',demo?'演练内存 · 关闭即清除':'当前 Windows 用户加密')}${kv('运维日志','仅本次会话 · 不上传')}</section>
- <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.6.0　/　'+(demo?'界面演练':'开发保护版'))}
+ <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.7.0　/　'+(demo?'界面演练':'开发保护版'))}
  ${kv('快捷键',button('keys','查看快捷键','right','textBtn'))}${kv('运行组件',demo?'原生 HTML · CSS · JavaScript':'Microsoft Edge WebView2 · .NET Framework 4.8')}
  <p>${demo?'示例网段仅用于演练。':'WebView2 组件许可和声明见随附的 LICENSE.txt 与 NOTICE.txt。'} 此版本不会自动检查更新。</p></section>`
 }
@@ -1249,11 +1659,12 @@ function draw(reset=false){
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
  ()=>traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>',
- ()=>events(true),linux,safety,settings,assetPage,assetPage]
+ ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
  connectors()
- if(page>=7)assetRender()
+ if(page===7||page===8)assetRender()
+ if(page===10)ruleBind()
  if($('plot')){
   $('plot').onpointermove=e=>{
    let rect=$('plot').getBoundingClientRect()
@@ -1340,6 +1751,8 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('ops:'))return opsAction(k.slice(4))
+ if(k.startsWith('rule:'))return ruleAction(k.slice(5))
  if(k.startsWith('asset:'))return assetAction(k)
  if(k.startsWith('node'))return showNode(Number(k.slice(4)))
  if(k.startsWith('page'))return go(+k.slice(4))
@@ -1378,12 +1791,14 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
+ case 'fileSaved':if(modalKind==='assetFiles'||modalKind==='report')close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}
   if(m.saved)service=null
-  if(m.revision!==revision&&modalKind&&!modalKind.startsWith('asset'))close()
+  if(m.revision!==revision&&modalKind&&!modalKind.startsWith('asset')&&!modalKind.startsWith('rule')&&modalKind!=='report')close()
   state=m.state;revision=m.revision;problem=m.problem||'';plans=m.plans||[null,null];loading=false
   stamp=state?Date.now():0;snapshot=m.snapshot||'';readingError=false
   note(state?'网卡配置读取完成':'默认接口读取失败',state?'通过':'警告')
@@ -1395,8 +1810,9 @@ function receive(m){
  case 'meter':
   if(m.revision!==revision)return
   if(m.failed){if(!readingError){note('流量采样中断，请检查网卡','警告');readingError=true;samples=[];draw()}break}
-  if(readingError){readingError=false;footer()}
-  if(!paused){samples=m.samples;updateChart()}break
+  {const refresh=page===9&&(readingError||!!samples.length!==!!m.samples.length)
+   if(readingError){readingError=false;footer()}
+   if(!paused){samples=m.samples;updateChart();if(refresh)draw()}}break
  case 'imported':edit(m.plans);$('feedback').textContent='已导入，请核对后保存';break
  case 'trial':resultTrial(m);break
  case 'evidence':if(modalKind==='rescue')$('evidence').innerHTML=kv('原网关',ip(m.gateway))+kv('原 DNS',list(m.dns))+kv('原接口',hide?'已隐藏':esc(m.name));break

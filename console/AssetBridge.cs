@@ -91,6 +91,12 @@ internal sealed partial class ConsoleHost {
                 var action=command.Substring(4).Split(new[]{'|'},3);
                 int version;
                 if(action.Length!=3||!Int32.TryParse(action[1],NumberStyles.None,CultureInfo.InvariantCulture,out version))return;
+                if(action[0]=="backup"||action[0]=="merge"){
+#if !DECKTEST
+                    if(action[2]=="")Transfer(catalog,version,action[0]=="backup");
+#endif
+                    return;
+                }
                 string id=action[2],message="";
                 if(action[0]=="put"){
                     var draft=ReadDraft(action[2]);
