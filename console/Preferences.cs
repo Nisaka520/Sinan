@@ -119,7 +119,8 @@ internal sealed partial class ConsoleHost {
         var assembly=Assembly.GetExecutingAssembly();
         using(var first=new StreamReader(assembly.GetManifestResourceStream("component-license.txt")))
         using(var second=new StreamReader(assembly.GetManifestResourceStream("component-notice.txt")))
-            Emit(new{kind="notices",license=first.ReadToEnd(),notice=second.ReadToEnd()});
+        using(var project=new StreamReader(assembly.GetManifestResourceStream("project-license.txt")))
+            Emit(new{kind="notices",gpl=project.ReadToEnd(),license=first.ReadToEnd(),notice=second.ReadToEnd()});
     }
 #if !DECKTEST
     async Task CheckRelease(){

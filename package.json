@@ -1,6 +1,7 @@
 {
  "name":"routedeck",
  "private":true,
+ "license":"GPL-3.0-only",
  "version":"0.3.0",
  "scripts":{
    "test":"node --test tests/model.test.js tests/workspace.test.js tests/line_review.js tests/coverage.test.js tests/insight.test.js tests/policy_trial.test.js",

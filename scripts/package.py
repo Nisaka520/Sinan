@@ -9,20 +9,20 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.34.3'
+out=dist/'release'/'0.34.4'
 out.mkdir(exist_ok=True,parents=True)
 demo='Sinan-0.3.0-Offline-x64.zip'
 live='Sinan-Developer-0.6.0-x64.zip'
 rescue='Sinan-Rescue-0.6.0-x64.zip'
 linux='Sinan-Linux-Guard-0.5.0.zip'
-source='Sinan-0.34.3-Source.zip'
-console='Sinan-Console-0.34.3-x64.zip'
-preview='Sinan-0.34.3.html'
+source='Sinan-0.34.4-Source.zip'
+console='Sinan-Console-0.34.4-x64.zip'
+preview='Sinan-0.34.4.html'
 page='Sinan-0.3.0.html'
 
 def archive(name, files):
     with ZipFile(out/name,'w',compression=ZIP_DEFLATED,compresslevel=9) as z:
-        for raw,entry in files:
+        for raw,entry in files+[('LICENSE','LICENSE'),('NOTICE.md','NOTICE.md')]:
             path=Path(raw)
             if not path.is_file() or path.is_symlink() or root not in path.resolve().parents:
                 raise RuntimeError(str(path))
@@ -68,7 +68,7 @@ runtime=[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]
 template=Path('scripts/Setup.ps1').read_text(encoding='utf-8-sig')
 hashes=','.join("'"+sha256(p.read_bytes()).hexdigest()+"'" for p,_ in runtime)
 setup=Path('work/Setup.ps1')
-assert "$release='0.34.3'" in template and template.count('@() # PACKAGE_HASHES')==1
+assert "$release='0.34.4'" in template and template.count('@() # PACKAGE_HASHES')==1
 setup.write_text(template.replace('@() # PACKAGE_HASHES','@('+hashes+')'),encoding='utf-8-sig')
 archive(console,runtime+[(setup,'Setup.ps1')]+
         [(f,f) for f in lab]+
@@ -85,7 +85,7 @@ linux_files=['linux/routedeck_guard.py','linux/routedeck-rollback.service','linu
 if any(b'\r' in Path(p).read_bytes() for p in linux_files if not p.endswith('.md')):
     raise RuntimeError('Linux guard files require LF line endings')
 archive(linux,[(p,Path(p).name) for p in linux_files])
-include=['README.md','项目进度.md','验收记录.md','package.json','.gitignore','.gitattributes',
+include=['README.md','docs/console.png','项目进度.md','验收记录.md','package.json','.gitignore','.gitattributes',
  'assets/mark.svg','assets/preview.ico','desktop/RouteDeck.cs','desktop/Guard.cs','desktop/演练说明.md',
  'live/Engine.cs','live/Inspect.ps1','live/Main.cs','live/Monitor.cs','live/Vault.cs','live/WindowsLink.cs',
  'live/Worker.cs','live/Preview.cs','live/Status.sh','live/HostProbe.cs','live/LinuxStatus.cs','live/使用说明.md','scripts/bundle.ps1','scripts/desktop.ps1','scripts/icon.py',
@@ -124,7 +124,7 @@ include+=['console/RuleJournal.cs','console/PolicyFiles.cs','console/journal.js'
 include+=['scripts/console.ps1','scripts/console-page.ps1','tests/ConsoleChecks.cs','tests/console_host.py','tests/console_ui.py']
 for entry in include:
     p=Path(entry)
-    if p.suffix.lower() in ['.dll','.ico']:continue
+    if p.suffix.lower() in ['.dll','.ico','.png']:continue
     content=p.read_text(encoding='utf-8-sig')
     if re.search(r'(?i)([A-Z]:\\Users\\|-----BEGIN [A-Z ]*PRIVATE KEY-----|192\.168\.\d+\.\d+)',content):
         raise RuntimeError('Personal data pattern in '+entry)

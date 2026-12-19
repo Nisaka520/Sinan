@@ -14,7 +14,7 @@ if($source.Contains('GetFolderPath') -or !$source.Contains('$base=$PSScriptRoot'
 $setup=Join-Path $lab 'Setup.ps1'
 $old=Join-Path $lab 'Previous.ps1'
 [IO.File]::WriteAllText($setup,$source)
-[IO.File]::WriteAllText($old,$source.Replace("release='0.34.3'","release='0.34.0'").Replace("Sinan Console.lnk","RouteDeck Console.lnk"))
+[IO.File]::WriteAllText($old,$source.Replace("release='0.34.4'","release='0.34.0'").Replace("Sinan Console.lnk","RouteDeck Console.lnk"))
 $names='RouteDeck.Console.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt'
 foreach($name in $names){Copy-Item -LiteralPath (Join-Path 'dist/Console' $name) -Destination $lab}
 function Expect-SetupFailure([scriptblock]$Test){
@@ -35,12 +35,12 @@ Copy-Item -LiteralPath 'dist/Console/LICENSE.txt' -Destination $license -Force
 & $setup Install
 if((Test-Path -LiteralPath (Join-Path $lab 'RouteDeck Console.lnk')) -or !(Test-Path -LiteralPath (Join-Path $lab 'Sinan Console.lnk'))){throw 'Shortcut migration failed'}
 & $setup Install
-Assert-SetupVersion '0.34.3'
+Assert-SetupVersion '0.34.4'
 Expect-SetupFailure {& $old Install}
 & $setup Rollback
 Assert-SetupVersion '0.34.0'
 & $setup Rollback
-Assert-SetupVersion '0.34.3'
+Assert-SetupVersion '0.34.4'
 $extra=Join-Path $program 'Current\other.txt'
 [IO.File]::WriteAllText($extra,'preserve')
 Expect-SetupFailure {& $setup Uninstall}

@@ -1,13 +1,36 @@
 # 司南 Sinan
 
-司南是一款个人网络管理中心。你可以在一个窗口查看设备拓扑、核对应用连接路径、追踪异常并导出诊断报告。
+在一个窗口查看家庭网络拓扑、追踪应用的连接路径、核对代理分流。你也可以用示例设备演练线路故障，看看切换前需要检查什么。
 
-下载 Sinan-Console-0.34.3-x64.zip 后解压，运行 RouteDeck.Console.exe。双击 Sinan-0.34.3.html 可离线体验。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+**[下载 Windows x64 控制台](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/Sinan-Console-0.34.4-x64.zip)** · [离线体验 HTML](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/Sinan-0.34.4.html) · [校验清单](https://github.com/Nisaka520/Sinan/releases/download/v0.34.4/SHA256SUMS.txt) · [全部版本](https://github.com/Nisaka520/Sinan/releases)
+
+![司南网络总览，使用离线演练数据展示当前出口、拓扑、实时流量和最近事件](docs/console.png)
+
+## 开始使用
+
+- **查看自己的网络**　将控制台 ZIP 完整解压，普通权限运行 `RouteDeck.Console.exe`。需要 .NET Framework 4.8 和 Microsoft Edge WebView2 Runtime。控制台读取真实网卡，无法改写系统网关和 DNS。
+- **先看界面**　下载并打开 `Sinan-0.34.4.html`。浏览器仅使用内置样本，刷新后重置。
+- **核对下载**　在 PowerShell 运行 `Get-FileHash .\Sinan-Console-0.34.4-x64.zip`，将 SHA-256 与校验清单对照。本版未签名，校验值可帮助发现文件损坏。
+
+独立救援、Linux 保护工具和早期 Live 版本能更改系统配置。体验界面只需下载上面的 HTML。详见[控制台说明](console/使用说明.md)和[验收记录](验收记录.md)。
+
+## English
+
+Sinan is a personal network dashboard for Windows. Explore device topology, check how applications reach the network, and rehearse outages using sample data. Extract the x64 console ZIP and run `RouteDeck.Console.exe` with .NET Framework 4.8 and the Edge WebView2 Runtime. The console reads network settings without changing the gateway or DNS. The standalone HTML demo runs offline. The interface is in Chinese. The separate recovery tools and early Live builds can modify system settings.
+
+## 版本与许可
+
+项目原名 RouteDeck，0.34.1 起更名为司南。为兼容已有安装和数据，程序文件名继续使用 RouteDeck。历史提交按留存的版本源码重建，提交日期为归档日期。0.13 随 0.14 交付，0.30 至 0.33 随 0.34 交付。各阶段变更见[项目进度](项目进度.md)。
+
+原创内容采用 [GPL-3.0-only](LICENSE)。第三方组件保留原许可，详见 [NOTICE.md](NOTICE.md)。
+
+## 组件对照
+
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.34.3 Windows | RouteDeck.Console.exe | WebView2 控制台，支持策略验证、智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、策略组与应用双向查询、代理线路预检、变更前核对、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
-| Console 0.34.3 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
+| Console 0.34.4 Windows | RouteDeck.Console.exe | WebView2 控制台，支持策略验证、智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、策略组与应用双向查询、代理线路预检、变更前核对、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
+| Console 0.34.4 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
 | Live 0.6.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.6.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.5.0 | routedeck_guard.py | 小主机计时保护程序。支持对真实内核复验磁盘快照和恢复。实机部署使用 systemd。 |
@@ -44,7 +67,7 @@ Windows 版按本机配置、连接快照和已有网关读数生成 12 项结�
 
 从「设备资产」详情进入「分流方案」，也可以从「代理分流 → 设备」维护关联。更改随分流草稿加密保存。演练报告在「断网保护」页面导出，所有结果均为模拟。
 
-在「系统设置」中选择启动遮罩、关闭到托盘和流量图范围，点击「记住当前设置」确认。Windows 版支持在应用内查看第三方许可、核对本地控制台 ZIP 的版本与 SHA-256。版本号取自文件名，校验只说明与清单一致，不核验发布者身份。尚未配置 GitHub 地址和在线更新源。
+在「系统设置」中选择启动遮罩、关闭到托盘和流量图范围，点击「记住当前设置」确认。Windows 版支持在应用内查看 GPL 全文和第三方许可、核对本地控制台 ZIP 的版本与 SHA-256。版本号取自文件名，校验只说明与清单一致，不核验发布者身份。设置页显示 GitHub 仓库名，软件不会自动联网更新。
 
 首次体验可打开单文件 HTML，进入「代理分流 → 历史」。选择旧版本，预览后恢复到草稿，再点「撤销恢复」。在「批量试算」可下载默认隐藏应用名称的 CSV 或 JSON。演练数据在刷新后重置。
 
@@ -105,7 +128,7 @@ python scripts/package.py
 - 内核实验室的 matrix.py 可批量检查 Mihomo 与 sing-box 的六份合成策略，并逐项输出结果。使用方法见 [代理内核离线校验](lab/使用说明.md)。
 - 内核实验室的 traffic_lab.py 可在 Linux 隔离环境验证实际 TCP 与 UDP 分流、DNS 解析，以及上游故障和恢复。
 - 源码包的 lab/guard_lab.py 核对磁盘快照和回退。lab/systemd_lab.sh 在独立 systemd 实例中验证正式计时器、服务重启和跨启动恢复。traffic_lab.py 同时支持 Windows 原生回环及 Linux 隔离环境。
-- 打包按白名单取文件。dist/release/0.34.3 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.34.4 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 - 0.34 将监测过期提示、事件中心、详细版诊断报告、安装升级和拓扑关系核对合并交付。用 tests/ops34_ui.py 检查离线交互。打包后执行 tests/setup.ps1，在 work 子目录模拟安装、升级、回退与卸载。使用方法见[控制台指南](console/使用说明.md)。
 
@@ -123,4 +146,4 @@ python scripts/package.py
 
 ## 仍未接入
 
-0.12 的手动网关联查已通过临时密码在授权小主机进行只读验证。0.14 的定时联查、云主机登录和 0.15 的远端代理快照使用模拟数据验证。0.16 已在本机只读核对保护路径、应用归属和 UDP 绑定。网关字节统计和 UDP 分类用替身验证。公钥模式只在本地替身和 OpenSSH 参数展开测试中验证。Mihomo 仅查询本机回环接口，sing-box 只读服务状态。两者均未接入配置下发或启停。控制台的分流草稿不会接管网络。没有安装本机代理内核，没有 TUN、系统代理改写或外部 AI 请求。分类建议和诊断使用本地规则。Harness 仅能手动导出只读 JSON。本项目暂未授予公开发行许可，第三方组件按随附文件处理。
+0.12 的手动网关联查已通过临时密码在授权小主机进行只读验证。0.14 的定时联查、云主机登录和 0.15 的远端代理快照使用模拟数据验证。0.16 已在本机只读核对保护路径、应用归属和 UDP 绑定。网关字节统计和 UDP 分类用替身验证。公钥模式只在本地替身和 OpenSSH 参数展开测试中验证。Mihomo 仅查询本机回环接口，sing-box 只读服务状态。两者均未接入配置下发或启停。控制台的分流草稿不会接管网络。没有安装本机代理内核，没有 TUN、系统代理改写或外部 AI 请求。分类建议和诊断使用本地规则。Harness 仅能手动导出只读 JSON。

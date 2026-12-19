@@ -38,7 +38,7 @@ with sync_playwright() as engine:
         click('period2');t.locator('[data-act="page6"]').click()
         click('pref:undo');assert t.evaluate('period===30')
         click('pref:about');capture('settings-about')
-        assert 'WebView2' in t.inner_text('#modal')
+        assert all(label in t.inner_text('#modal') for label in ('WebView2','GPL-3.0-only','Nisaka520/Sinan'))
         t.keyboard.press('Escape')
         click('pref:check');click('pref:bad')
         assert '不匹配' in t.inner_text('#releaseSummary')

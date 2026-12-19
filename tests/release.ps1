@@ -10,6 +10,10 @@ $archive=(Get-Item -LiteralPath (Join-Path $Folder "Sinan-Console-$version-x64.z
 $check=$assembly.GetType('RouteDeckLive.ConsoleArchive',$true).GetMethod('Verify',[Reflection.BindingFlags]'NonPublic,Static')
 $result=$check.Invoke($null,@($archive))
 if($result.ToString() -ne $version){throw 'Assembly and package versions differ'}
+$project=$assembly.GetManifestResourceStream('project-license.txt')
+try{
+    if((Get-FileHash -InputStream $project).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root 'LICENSE')).Hash){throw 'Incorrect project license'}
+}finally{$project.Dispose()}
 foreach($doc in @('LICENSE','NOTICE')){
     $stream=$assembly.GetManifestResourceStream('component-'+$doc.ToLowerInvariant()+'.txt')
     try{
