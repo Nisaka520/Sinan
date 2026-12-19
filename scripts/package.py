@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.16.0'
+out=dist/'release'/'0.17.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.16.0-Source.zip'
-console='RouteDeck-Console-0.16.0-x64.zip'
-preview='RouteDeck-0.16.0.html'
+source='RouteDeck-0.17.0-Source.zip'
+console='RouteDeck-Console-0.17.0-x64.zip'
+preview='RouteDeck-0.17.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -53,7 +53,7 @@ def literal(path,pattern):
 exe=dist/'Console'/'RouteDeck.Console.exe'
 embedded=Path('work/console.html').read_bytes()
 fixture=(dist/'RouteDeck-Console.html').read_bytes()
-if embedded not in exe.read_bytes() or b'192.0.2.' in embedded or b'window.sampleDeck=(()' in embedded or b'window.assetSample=' in embedded or b'window.sampleProxy=' in embedded or b'window.coverageExample=' in embedded:
+if embedded not in exe.read_bytes() or b'192.0.2.' in embedded or b'window.sampleDeck=(()' in embedded or b'window.assetSample=' in embedded or b'window.sampleProxy=' in embedded or b'window.coverageExample=' in embedded or b'window.insightExample=' in embedded:
     raise RuntimeError('Stale or sample-filled control console')
 if any(literal(exe,k) for k in ('netsh.exe','--commit','--repair','--recover','runas','192.0.2.57')):
     raise RuntimeError('Unexpected administrative or test entry in console')
@@ -67,7 +67,7 @@ lab=['lab/kernel_lab.py','lab/使用说明.md','lab/corecase-demo.json']
 archive(console,[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]+
         [(f,f) for f in lab]+
         [('console/使用说明.md','先读我-控制台.md'),('断网自救.md','断网自救.md'),('console/Harness.md','Harness.md'),
-         ('scripts/check_report.py','check_report.py')])
+         ('scripts/check_report.py','check_report.py'),('scripts/check_insight.py','check_insight.py')])
 if literal(developer,'netsh.exe') or not literal(developer,'开发构建不包含网络写入实现'):
     raise RuntimeError('Developer write lock missing')
 if not literal(emergency,'netsh.exe') or not literal(emergency,'--recover') or any(
@@ -107,6 +107,9 @@ include+=['console/AppRoutes.cs','console/ProxySnapshot.cs','console/proxy.js','
           'tests/ProxyChecks.cs','tests/AppRouteChecks.cs','tests/ProxySnapshotChecks.cs']
 include+=['console/coverage.js','console/coverage.css','console/coverage-fixture.js','tests/coverage_ui.py',
           'tests/coverage.test.js','tests/CoverageLocalChecks.cs','tests/TrafficChecks.cs','tests/CoverageChecks.cs']
+include+=['console/insight-engine.js','console/insights.js','console/insights.css','console/insight-fixture.js',
+          'console/InsightReport.cs','tests/insight_ui.py','tests/insight.test.js','tests/insight_report.py',
+          'tests/InsightChecks.cs','tests/InsightReportChecks.cs','scripts/check_insight.py']
 include+=['console/ConnectionSummary.ps1','console/ConnectionSummary.cs']
 include+=['console/RuleJournal.cs','console/PolicyFiles.cs','console/journal.js','console/journal.css',
           'tests/journal_ui.py','tests/lab_checks.py']+lab

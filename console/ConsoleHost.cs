@@ -274,6 +274,12 @@ internal sealed partial class ConsoleHost:Form {
             return;
         }
         if(command.StartsWith("inv:",StringComparison.Ordinal)){Inventory(command);return;}
+        if(command.StartsWith("insight|",StringComparison.Ordinal)){
+#if !DECKTEST
+            ExportInsightReport(command.Substring(8));
+#endif
+            return;
+        }
         if(command.StartsWith("report|",StringComparison.Ordinal)){
 #if !DECKTEST
             SaveReport(command.Substring(7));

@@ -3,7 +3,7 @@
  "private":true,
  "version":"0.3.0",
  "scripts":{
-   "test":"node --test tests/model.test.js tests/workspace.test.js tests/line_review.js tests/coverage.test.js",
+   "test":"node --test tests/model.test.js tests/workspace.test.js tests/line_review.js tests/coverage.test.js tests/insight.test.js",
    "build":"powershell.exe -NoProfile -File scripts/bundle.ps1",
    "verify":"powershell.exe -NoProfile -File scripts/verify.ps1",
    "verify:full":"powershell.exe -NoProfile -File scripts/verify.ps1 -FullTime",

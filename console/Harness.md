@@ -1,8 +1,38 @@
-# RouteDeck.Harness/1 只读诊断报告
+# 枢径只读诊断报告
 
-从控制台「网络诊断 → 脱敏报告」预览并保存 JSON。报告固定为打开预览时的快照，不包含命令、脚本、网络地址、设备名、个人标签、网卡标识、进程名、密钥、文件路径或自由文本。设备数量和配置状态仍可能属于私人信息，请在分享前核对。
+## RouteDeck.Insight/1 综合诊断
 
-## 数据约定
+从「智能运维 → 综合诊断」或「复查对比」选择「脱敏报告」。保存的是打开预览时的全量当前状态。原生程序只接受 12 个固定状态值，按固定顺序重建 JSON。顶层仅含 schema、source、readOnly 和 checks。schema 为 RouteDeck.Insight/1，source 为 desktop 或 demo，readOnly 固定为 true。单项仅含 id 和 status。状态含义与下方 Harness 相同。
+
+| 顺序 | id | 判断范围 |
+| --- | --- | --- |
+| 1 | baseline | 保护路径与最近的监测结果 |
+| 2 | recovery | 待处理恢复快照 |
+| 3 | adapter | 默认网卡与 IPv4 路由 |
+| 4 | dns | 配置和基准顺序 |
+| 5 | tcp | IPv4 TCP 目标下一跳 |
+| 6 | ipv6 | IPv6 活动、跨网卡与分段路由 |
+| 7 | udp | 本机绑定与网关来源级 UDP 分类，状态依据网关出口 |
+| 8 | egress | 已选 TCP 的代理、直连、拒绝与未核实记录 |
+| 9 | domain | 匹配记录中的 OpenAI 相关域名出口 |
+| 10 | service | Mihomo 服务和 IPv4 转发 |
+| 11 | resources | 小主机 CPU、内存与根分区 |
+| 12 | trend | 近 30 分钟的路径和出口异常 |
+
+~~~powershell
+python scripts/check_insight.py .\insight.json
+python scripts/check_insight.py .\insight-demo.json --allow-demo
+~~~
+
+校验器默认拒绝演练报告。交付目录中可以省略 scripts/。退出码 0 表示 12 项均通过，1 表示需核对或未判断，2 表示拒绝文件，3 表示有受阻项。随附示例含三项需核对，允许演练后预期返回 1。脚本拒绝重复键、顺序错误、额外字段和超过 4096 字节的输入。
+
+报告不含时间、原始计数、路径、地址、对照、建议或日志，仍可能反映设备状态。文件未签名，校验通过只能证明格式符合约定，不能据此确认真实来源、授权执行或宣称模型连通。
+
+## RouteDeck.Harness/1 本机检查
+
+从控制台「智能运维 → 本机检查 → Harness 报告」预览并保存 JSON。报告固定为打开预览时的快照，不包含命令、脚本、网络地址、设备名、个人标签、网卡标识、进程名、密钥、文件路径或自由文本。设备数量和配置状态仍可能属于私人信息，请在分享前核对。
+
+### 数据约定
 
 - schema 固定为 RouteDeck.Harness/1，readOnly 固定为 true。source 为 desktop 或 demo。报告没有签名，来源字段仅为声明。不要据此授权任何真实操作。
 - counts 为四个非负整数。active 是在用设备数，archived 是已归档数，connections 是上下级连接与额外双向连接之和，每条边只计一次，isolated 是无连接的在用设备数。设备库不可用时 counts 为 null。
@@ -19,7 +49,7 @@
 | inventory | 本机设备库能否读取 |
 | links | 在用设备是否登记了连接 |
 
-## 离线校验
+### 离线校验
 
 在源码根目录运行以下命令。校验器仅使用 Python 3 标准库，可独立复制到其他目录。使用交付目录中的单独脚本时，将命令中的 scripts/ 去掉。
 

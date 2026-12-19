@@ -61,7 +61,7 @@ function inspectLocal(){
  return {report,meta}
 }
 function opsHeading(){
- return button('ops:refresh','重新检查','reload','',loading||probing)+button('ops:report','脱敏报告','files','primary')
+ return button('ops:refresh','刷新配置','reload','',loading||probing)+button('ops:report','Harness 报告','files','primary')
 }
 function opsPage(){
  const {meta,report}=inspectLocal(),c=report.counts

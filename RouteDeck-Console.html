@@ -1072,6 +1072,59 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
  .p2 .panelHead{padding-block:10px}
  .p2 .expanded .plot{min-height:clamp(145px,24vh,350px)}
 }
+
+.insightBar,.insightBar label,.insightFoot,.insightNext,.insightFoot span,.insightDiff span{display:flex;align-items:center;gap:9px}
+.insightBar label,.insightFoot,.insightNext{font-size:12px;color:var(--text-secondary)}
+.insightBar select{min-height:32px;color:var(--text-primary)}
+.insightBar .textBtn,.insightNext .textBtn{color:#efae5d}
+.insightFilters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.insightFilters button{gap:9px;min-height:57px;border:0;border-radius:0;justify-content:flex-start;padding-inline:var(--pad);color:var(--text-secondary)}
+.insightFilters button+button{border-left:1px solid var(--line)}
+.insightFilters b{margin-left:auto;color:var(--accent);font:600 21px var(--font-mono)}
+.insightFilters button[aria-pressed=true]{color:var(--text-primary);background:var(--tint);box-shadow:inset 0 -2px var(--accent)}
+.insightFilters button:focus-visible,.insightItem:focus-visible,.insightDiff:focus-visible{outline-offset:-3px}
+.insightGrid{display:grid;grid-template-columns:minmax(280px,35%) minmax(0,1fr);gap:var(--gap)}
+#insightList{overflow:auto;position:relative;scrollbar-width:thin;max-height:clamp(337px,calc(100vh - 319px),577px)}
+.insightItem,.insightDiff{width:100%;border:0;border-radius:0;padding:0 var(--pad);gap:10px;min-height:clamp(39px,calc((100vh - 322px)/12),47px);text-align:left}
+.insightItem+.insightItem,.insightDiff{border-top:1px solid var(--line)}
+.insightItem .icon,.insightDiff .icon{color:var(--text-muted)}
+.insightItem[aria-pressed=true]{background:#30291f;box-shadow:inset 3px 0 var(--accent-split);color:#f7bd73}
+.insightDetail{display:flex;flex-direction:column;padding:0 var(--pad)}
+.insightDetail .panelHead{padding:18px 0;gap:15px}
+.insightDetail h2{font-size:17px}
+.insightDetail h3{margin:19px 0 7px;font-size:13px}
+.insightDetail p,.insightDetail ol,.insightEmpty p{color:var(--text-secondary);line-height:1.8}
+.insightDetail ol{margin:0 0 18px;padding-left:21px}
+.insightDetail li{padding-left:4px}
+.insightDetail li+li{margin-top:5px}
+.insightDetail li::marker{font-family:var(--font-mono);color:#efae5d}
+.insightFact{border-radius:6px;background:var(--tint);padding:14px 17px}
+.insightFact h3{margin:0 0 6px;color:var(--accent)}
+.insightFact p{font-size:14px;color:var(--text-primary)}
+.insightNext{min-height:55px;border-top:1px solid var(--line);margin-top:auto}
+.insightFoot{gap:15px;flex-wrap:wrap}
+.insightFoot time{color:var(--text-primary)}
+.insightEmpty{min-height:285px;display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center}
+.insightEmpty>.icon{color:var(--accent-split)}
+.insightDiff{display:grid;grid-template-columns:1.1fr 1.6fr 1.1fr .8fr;align-items:center;min-height:38px}
+div.insightDiff{color:var(--text-secondary);background:var(--section);font-size:12px}
+button.insightDiff span:last-child{color:var(--accent);justify-content:space-between;font-size:12px}
+@media(max-width:1000px){
+ .insightGrid{grid-template-columns:270px minmax(0,1fr)}
+ .insightBar,.insightBar label,.insightItem,.insightNext{gap:5px}
+ .insightFilters button{padding-inline:13px}
+ .insightBar .seg button{padding-inline:10px}
+ .insightDiff{grid-template-columns:1fr 1.65fr 1.15fr .95fr;gap:5px}
+ .insightFoot{gap:10px}
+}
+@media(max-height:750px){
+ .insightDetail h3{margin:12px 0 5px}
+ .insightFact h3{margin-top:0}
+ .insightDetail .panelHead{padding-block:12px}
+ .insightFact{padding:10px 14px}
+ .insightFilters button,.insightNext{min-height:45px}
+ .insightDetail p,.insightDetail ol{line-height:1.65}
+}
 </style>
 </head>
 <body>
@@ -1088,7 +1141,21 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 <footer id="foot"></footer>
 <dialog id="modal" aria-labelledby="dtitle"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script>// Only the standalone preview registers these synthetic examples.
+<script>// Isolated cases for the self-contained HTML preview.
+window.insightExample=(mode,input)=>{
+ const {now}=input
+ const at=now-(mode==='expired'?360000:12000)
+ const direct=mode==='direct',v6=mode==='ipv6',busy=mode==='pressure'
+ const local={at,counts:[12,0,+v6,0,0],more:0,peer:'same',ipv6:[1,+v6,0,0,+v6],apps:window.coverageExample.local(v6)}
+ const gateway={at:at-3000,states:['运行中','未找到服务','运行中','未运行'],cpu:busy?96:32,
+  stats:[1,0,28,4,busy?91:38,41],size:12,skipped:0,status:'ok',udp:[8,0,0,0],
+  counts:direct?[10,2,0,0,0,9,8,12,7,2]:[12,0,0,0,0,9,11,12,9,0]}
+ const points=(source,sample)=>[2,1,0].map(n=>coveragePoint(source,sample,sample.at-n*60000))
+ return {now,reference:'match',local,gateway,localChecks:input.localChecks.map(c=>({id:c.id,status:'ok'})),
+  localHistory:points(0,local),gatewayHistory:points(1,gateway)}
+}
+
+// Only the standalone preview registers these synthetic examples.
 window.coverageExample={
  local:risk=>[
   {app:0,via:5,other:0,loop:0,v6:0,unknown:0,v6Other:0,udp4:3,udp6:1},
@@ -1978,7 +2045,7 @@ function inspectLocal(){
  return {report,meta}
 }
 function opsHeading(){
- return button('ops:refresh','重新检查','reload','',loading||probing)+button('ops:report','脱敏报告','files','primary')
+ return button('ops:refresh','刷新配置','reload','',loading||probing)+button('ops:report','Harness 报告','files','primary')
 }
 function opsPage(){
  const {meta,report}=inspectLocal(),c=report.counts
@@ -2414,7 +2481,7 @@ function preflightPage(){
   <p>手动填写已有名称，用逗号分隔。仅核对引用，不读取配置文件。</p>
   <label for="controlName">需保持连接的应用</label><input id="controlName" maxlength="63" autocomplete="off" value="${esc(profiles.control)}">
   <p>初始值为示例进程名。此处按名称试算，不会识别应用的实际连接。</p>
-  <div class="labActions">${button('archive:case','隔离校验','shield')}${button('page9','网络诊断','radar','textBtn')}</div></section>
+  <div class="labActions">${button('archive:case','隔离校验','shield')}${button('insight:open','智能运维','radar','textBtn')}</div></section>
  <section class="panel" id="preflightReport" aria-live="polite"></section></div>
  <div class="hint">${icon('lock',16)}此处只做静态检查。未调用代理内核、访问端口或验证模型响应。不会应用方案。</div>`
 }
@@ -2623,7 +2690,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.16.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.17.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2671,7 +2738,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.16.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.17.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2685,7 +2752,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.16.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.17.0',order:0});break
  }
 }
 
@@ -3038,6 +3105,7 @@ function watchMessage(m){
  }else if(localChange&&modalKind==='lineReview'){
   close();toast('本机路径监测结果已变化，请重新预检。')
  }
+ if(page===9){insightChanged();return}
  const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
@@ -3116,7 +3184,7 @@ function watchPage(){
  <span class="flex"></span>${n?`<time>${date(watch.history.slice(-watch.range)[0].at)} — ${date(watch.history.at(-1).at)}</time>`:''}</div>
  </section>
  <section class="panel content watchHistory">
- ${panelHead('监测时间线',button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'状态变化 · 最近 120 条')}
+ ${panelHead('监测时间线',button('insight:open','智能运维','radar','textBtn')+button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'状态变化 · 最近 120 条')}
  ${list.length?`<div class="watchList">${list.map(e=>`<div class="watchRow"><time>${date(e.when)}</time>${tag(watchLabel[e.source],watchTone(e.level))}<span>${esc(e.title)}</span></div>`).join('')}</div>`:
  `<div class="watchPlaceholder">${watch.alertsOnly?'没有异常记录':'监测开启后，在这里查看异常和恢复时间。'}</div>`}
  </section>
@@ -3873,13 +3941,353 @@ function bindCoverage(){
  pick(v.pick<0?rows.length-1:v.pick)
 }
 if(typeof module==='object'&&module.exports)module.exports={coveragePoint,coverageBytes,covFormat,coverageRecord,coverageReset,coverage}
+
+'use strict'
+
+function inspectInsights({now,localChecks,reference,local,gateway,localFinding,gatewayFinding,localHistory,gatewayHistory}={}){
+ const cards=[]
+ const add=(id,status,title,evidence,cause,steps,target)=>cards.push({id,status,title,evidence,cause,steps,target})
+ const valid=n=>Number.isSafeInteger(n)&&n>=0
+ const fields=(values,length)=>Array.isArray(values)&&values.length===length&&[...values].every(valid)
+ const sum=values=>values.reduce((total,value)=>total+value,0)
+ const shown=n=>valid(n)?String(n):'未读取'
+ const fresh=(at,age=300000)=>Number.isFinite(now)&&Number.isFinite(at)&&at>0&&now>=at&&now-at<=age
+ const check=id=>{
+  const status=Array.isArray(localChecks)?localChecks.find(c=>c?.id===id)?.status:null
+  return ['ok','review','blocked'].includes(status)?status:'unknown'
+ }
+ const checkText={ok:'检查通过',review:'检查发现待核对项',blocked:'检查受阻',unknown:'检查数据不足'}
+ const descriptions={match:'当前路径与保护基准一致',adapter:'默认网卡与基准不同',gateway:'IPv4 下一跳与基准不同',
+  dns:'DNS 顺序与基准不同',unreadable:'保护基准读取失败',unset:'尚未记录保护基准'}
+ // A later watch failure supersedes the configuration shown on the overview.
+ if(reference==='match'){
+  if(localFinding?.code==='drift'||gatewayFinding?.code==='path'&&!gateway)reference='changed'
+  else if(localFinding?.code==='read'||local?.error)reference='unverified'
+ }
+ descriptions.changed='最近一次监测发现路径变化，请刷新配置后重新核对'
+ descriptions.unverified='最近一次本机检查无法核实路径，请刷新配置后重试'
+ const matched=reference==='match'
+ const drift=['adapter','gateway','dns','changed'].includes(reference)
+ const baseline=matched?'ok':drift||reference==='unreadable'?'blocked':'unknown'
+ add('baseline',baseline,'保护基准',Object.hasOwn(descriptions,reference)?descriptions[reference]:'当前路径尚未核实',
+  '当前网卡、IPv4 下一跳和 DNS 顺序决定是否匹配基准，实际应用出口需要单独核对。',
+  ['在断网保护查看当前路径与已保存基准。','逐项比对默认网卡、IPv4 下一跳和 DNS 顺序。'],'guard')
+
+ const recovery=check('recovery')
+ add('recovery',recovery,'恢复快照',recovery==='blocked'?'存在待处理的恢复快照':recovery==='ok'?'无待处理的恢复快照':'恢复快照状态待核对',
+  '待处理快照可能来自尚未收尾的网络切换，当前配置仍需比对。',
+  ['在离线救援查看快照状态和记录的原配置。','在总览对照当前接口、网关和 DNS。'],'rescue')
+
+ const adapter=check('adapter'),route=check('route')
+ const recheck=['changed','unverified'].includes(reference)
+ const adapterStatus=reference==='adapter'?'blocked':['blocked','review','unknown','ok'].find(s=>[adapter,route,recheck?'unknown':null].includes(s))
+ add('adapter',adapterStatus,'网卡与路由',recheck?'需要重新读取默认接口与路由':'默认接口'+checkText[adapter]+'，默认路由'+checkText[route],
+  '断开的网卡、多条默认路由或接口模式限制都可能影响本机路径选择。',
+  ['在总览核对当前默认接口和地址分配模式。','查看活动的 IPv4 默认路由及其接口。'],'overview')
+
+ const dns=check('dns')
+ add('dns',reference==='dns'?'review':dns==='ok'&&!matched?'unknown':dns,'DNS 配置',
+  '本机 DNS '+checkText[dns]+'，'+(matched?'顺序与基准一致':reference==='dns'?'顺序偏离基准':'顺序尚未对照基准'),
+  'DNS 条目可能缺失、重复或顺序变化，配置读取无法确认解析器响应。',
+  ['在总览查看 DNS 条目及其顺序。','在断网保护对照基准中的首选和备用 DNS。'],'overview')
+
+ const localReady=matched&&fresh(local?.at)&&!local.error
+ const gatewayReady=matched&&fresh(gateway?.at)
+ const noData=(sample,finding,source)=>{
+  if(!matched)return '保护基准未匹配，'+source+'样本待核对'
+  if(sample?.error||(!sample&&['read','drift','audit'].includes(finding?.code)))return source+'读取未完成'
+  if(sample?.at&&!fresh(sample.at))return source+'样本过期或时间无效'
+  return source+'缺少可用数据'
+ }
+ const localMissing=noData(local,localFinding,'本机')
+ const gatewayMissing=noData(gateway,gatewayFinding,'网关')
+ const localCounts=localReady&&fields(local.counts,5)&&valid(local.more)?local.counts:null
+ const [via=0,other=0,,,unresolved=0]=localCounts||[]
+ const localPending=unresolved+(localCounts?local.more:0)
+ const tcp=other||localPending?'review':via?'ok':'unknown'
+ add('tcp',tcp,'IPv4 TCP 下一跳',localCounts?`去重后，经保护网关的目标 ${via} 个，其他 IPv4 下一跳 ${other} 个，待核实 ${localPending} 个`:localMissing,
+  '本机按目标地址去重，最多核对 32 个目标。具体路由可能改变下一跳，仍需核实代理出口。',
+  ['在 IPv6 与 UDP 页按应用核对 IPv4 路径与连接数。','在断网保护对照默认网关与保护基准。'],'coverage')
+
+ const apps=localReady&&Array.isArray(local.apps)&&local.apps.length?local.apps:null
+ const appTotal=key=>apps?.every(a=>valid(a?.[key]))?sum(apps.map(a=>a[key])):null
+ const ipv6=localReady&&fields(local.ipv6,5)?local.ipv6:null
+ const v6Other=appTotal('v6Other')
+ const knownV6Other=apps?sum(apps.filter(a=>valid(a?.v6Other)).map(a=>a.v6Other)):0
+ const v6=ipv6?.[4]??appTotal('v6')??localCounts?.[2]
+ const v6Alert=knownV6Other>0||v6>0||ipv6?.[1]>0||ipv6?.[2]>0
+ add('ipv6',v6Alert?'review':ipv6&&v6Other===0&&localCounts&&localPending===0&&via>0?'ok':'unknown','IPv6 路径',
+  localReady&&(ipv6||valid(v6)||knownV6Other)?
+   `应用 IPv6 ${shown(v6)}，其他网卡连接 ${v6Other==null&&knownV6Other?('至少 '+knownV6Other):shown(v6Other)}，其他网卡默认路由 ${shown(ipv6?.[1])}，分段路由 ${shown(ipv6?.[2])}`:localMissing,
+  'IPv6 路由可能选择其他网卡。其他网卡的连接数属于 IPv6 连接子集，实际出口仍需核对。',
+  ['在 IPv6 与 UDP 页核对应用 IPv6 与其他网卡的连接计数。','在断网保护查看 IPv6 默认路由和分段路由。'],'coverage')
+
+ const gatewayCounts=gatewayReady&&['ok','partial'].includes(gateway.status)&&fields(gateway.counts,10)&&
+  valid(gateway.size)&&gateway.size>0&&sum(gateway.counts.slice(0,5))===gateway.size&&valid(gateway.skipped)?gateway.counts:null
+ const udp=gatewayCounts&&fields(gateway.udp,4)?gateway.udp:null
+ const udp4=appTotal('udp4'),udp6=appTotal('udp6')
+ const udpStatus=udp?.slice(1).some(Boolean)?'review':udp?.[0]>0&&gateway.status==='ok'?'ok':'unknown'
+ const udpLocal=valid(udp4)||valid(udp6)?`本机 UDP 绑定 IPv4 ${shown(udp4)}，IPv6 ${shown(udp6)}`:localMissing
+ const udpGateway=udp?`网关来源级 UDP 代理 ${udp[0]}，直连 ${udp[1]}，拒绝 ${udp[2]}，未定 ${udp[3]}`:gatewayMissing
+ add('udp',udpStatus,'UDP 绑定与出口',udpLocal+'。'+udpGateway,
+  '网关按 SSH 来源地址汇总 UDP，应用归属未知。本机绑定数无法说明远端、流量或出口。',
+  ['在 IPv6 与 UDP 页分别查看本机 UDP 绑定和网关来源级分类。','核对采样时间，避免把两端计数逐项对应。'],'coverage')
+
+ const [proxy=0,direct=0,reject=0,unclear=0,absent=0,related=0,,,domainProxy=0,domainDirect=0]=gatewayCounts||[]
+ const pending=unclear+absent+(gatewayCounts?gateway.skipped:0)
+ const complete=!!gatewayCounts&&gateway.status==='ok'&&pending===0
+ const auditErrors={auth:'网关接口需要认证',invalid:'网关返回的记录格式异常',unavailable:'网关接口不可达',missing:'网关缺少 Python 3'}
+ const auditMissing=gatewayReady&&Object.hasOwn(auditErrors,gateway.status)
+ const egress=direct||reject||pending?'review':complete&&proxy>0?'ok':auditMissing?'blocked':'unknown'
+ add('egress',egress,'TCP 代理出口',gatewayCounts?`代理 ${proxy} 条，直连 ${direct} 条，拒绝 ${reject} 条，待核实 ${pending} 条`:
+  auditMissing?auditErrors[gateway.status]:gatewayReady&&gateway.status==='empty'?'没有可比对的 IPv4 TCP 连接':gatewayMissing,
+  auditMissing?'未读取到连接分类。服务正在运行也无法确认出口。':
+  '规则可能选择直连或拒绝。连接结束、记录变化或采样上限也可能造成未匹配。',
+  ['在代理线路查看已匹配记录和未核实分类。','在小主机页对照选取与未纳入的连接数。'],'proxy')
+
+ const domainStatus=domainDirect>0?'review':related>domainProxy?'review':complete&&domainProxy>0?'ok':'unknown'
+ add('domain',domainStatus,'OpenAI 相关域名出口',gatewayCounts?`识别到 OpenAI 相关域名连接 ${related} 条，其中代理 ${domainProxy} 条，直连 ${domainDirect} 条`:gatewayMissing,
+  domainDirect?'相关域名有直连记录，可能与分流规则或策略选择有关。仅凭域名无法判断某次模型请求的去向。':
+   '域名来自网关可识别的匹配记录，缺失记录或域名信息会缩小覆盖范围。域名无法确认模型请求是否成功。',
+  domainDirect?['先保留当前网关和 DNS，在小主机页核实直连计数。','对照代理线路中的应用分流记录，复查时留意直连是否持续。']:
+   ['在小主机页查看相关域名的出口计数。','与代理线路中的未匹配和类型待核实记录对照。'],'gateway')
+
+ const mihomo=gatewayReady?gateway.states?.[0]:null
+ const forwarding=gatewayReady?gateway.stats?.[0]:null
+ const serviceStatus=['失败','未运行'].includes(mihomo)||forwarding===0?'blocked':
+  mihomo==='运行中'&&forwarding===1?'ok':'unknown'
+ const serviceEvidence=['失败','未运行','运行中'].includes(mihomo)?mihomo:'未确认'
+ add('service',serviceStatus,'网关服务与转发',gatewayReady?`Mihomo ${serviceEvidence}，IPv4 转发 ${forwarding===1?'已开启':forwarding===0?'已关闭':'未读取'}`:gatewayMissing,
+  '服务可能未启动或转发处于关闭状态。运行和转发状态无法确认代理线路可用性。',
+  ['在小主机页查看 Mihomo 服务的状态。','在资源与转发区域核对 IPv4 转发开关读数。'],'gateway')
+
+ const percent=n=>valid(n)&&n<=100?n:null
+ const resources=gatewayReady?[gateway.cpu,gateway.stats?.[4],gateway.stats?.[5]].map(percent):[]
+ const resourceLabels=['CPU','内存','根分区']
+ const pressure=resources.some(n=>n>=90)
+ add('resources',pressure?'review':resources.length&&resources.every(n=>n!=null)?'ok':'unknown','小主机资源',
+  resources.some(n=>n!=null)?resources.map((n,i)=>resourceLabels[i]+' '+(n==null?'未读取':n+'%')).join('，'):gatewayMissing,
+  '占用达到 90% 时可能出现资源压力。单次快照无法判断是否持续，也无法确定占用来源。',
+  ['在健康中心检查 CPU、内存和根分区的历史曲线。','对照高占用读数的相邻样本和缺失区间。'],'health')
+
+ function trend(rows,gatewaySource){
+  const recent=matched&&Array.isArray(rows)?rows.slice(-120).filter(p=>fresh(p?.at,1800000)):[]
+  const usable=recent.filter(p=>fields(p.values,3)&&valid(p.main))
+  const warnings=usable.filter(p=>p.values.some(Boolean)||valid(p.extra)&&p.extra>0).length
+  const latest=recent.length?Math.max(...recent.map(p=>p.at)):null
+  const distinct=new Set(usable.map(p=>p.at)).size
+  const complete=distinct>=2&&usable.length===recent.length&&fresh(latest)&&
+   usable.every(p=>p.main>0&&(!gatewaySource||valid(p.extra)))
+  return {warnings,missing:recent.length-usable.length,total:recent.length,complete}
+ }
+ const lt=trend(localHistory,false),gt=trend(gatewayHistory,true)
+ const trendStatus=lt.warnings||gt.warnings?'review':lt.complete&&gt.complete?'ok':'unknown'
+ const trendEvidence=(label,t)=>`${label} ${t.total} 次，待核对 ${t.warnings} 次，缺失 ${t.missing} 次`
+ add('trend',trendStatus,'近期异常趋势',matched?trendEvidence('本机',lt)+'。'+trendEvidence('网关',gt):'保护基准未匹配，历史样本待核对',
+  '仅统计过去 30 分钟两端各自的快照。缺失、应用无活动或采样间隔都可能影响判断。',
+  ['在异常趋势中分别查看本机路径与网关出口。','对照重复出现的分类、最新读数和缺失位置。'],'trend')
+ for(const row of cards){
+  if(row.status!=='unknown'||!['tcp','ipv6','udp','egress','domain','service','resources','trend'].includes(row.id))continue
+  if(!matched){
+   row.steps=['先在断网保护核对网卡、网关和 DNS。','确认保护基准一致后，再检查本机路径与网关快照。']
+   row.target='guard'
+  }else if(row.id==='trend'){
+   row.steps=['分别核对本机和网关近 30 分钟内的有效样本数。','两端各需至少两个不同采样时间，最新读数须在 5 分钟内。']
+  }else if(['tcp','ipv6'].includes(row.id)&&!localReady){
+   row.steps=['在综合诊断上方读取本机路径，或等待下一次本机监测。','在 IPv6 与 UDP 页核对应用路径和采样时间。']
+  }else if(!['tcp','ipv6'].includes(row.id)&&!gatewayReady){
+   row.steps=['在小主机页核对最近一次联查的时间和状态。','未授权联查时保留未判断，不能从本机下一跳推断网关出口。']
+   row.target='gateway'
+  }
+ }
+ return cards
+}
+
+if(typeof module==='object'&&module.exports)module.exports={inspectInsights}
+
+'use strict'
+const insightUI={tab:0,filter:'all',pick:'',mode:'current',pinned:null,report:null,timer:0}
+const insightModes={current:'当前示例',direct:'相关域名直连',ipv6:'IPv6 跨网卡',pressure:'网关资源紧张',expired:'采样过期',clear:'复查通过'}
+const insightOrder=['blocked','review','unknown','ok']
+const insightTargets={
+ overview:['网络总览',0],guard:['断网保护',5],coverage:['IPv6 与 UDP',2,2],
+ trend:['异常趋势',2,3],gateway:['小主机',4],proxy:['代理线路',12],health:['健康中心',11],rescue:['离线救援']
+}
+function resetInsights(){
+ clearTimeout(insightUI.timer)
+ Object.assign(insightUI,{pinned:null,filter:'all',pick:'',mode:'current'})
+}
+function insightData(){
+ const data={now:Date.now(),localChecks:inspectLocal().report.checks,reference:reference[0],
+  local:observation,gateway:gatewaySample,localFinding:watch.local.finding,gatewayFinding:watch.gateway.finding,
+  localHistory:coverage.rows[0],gatewayHistory:coverage.rows[1]}
+ const input=demo&&insightUI.mode!=='current'?window.insightExample(insightUI.mode,data):data
+ return {input,cards:inspectInsights(input)}
+}
+function insightSnapshot(){
+ const {input,cards}=insightData()
+ return {at:input.now,mode:insightUI.mode,checks:cards.map(({id,status})=>({id,status}))}
+}
+function insightHeading(){
+ if(insightUI.tab===1)return opsHeading()
+ const pinned=insightUI.pinned
+ const disabled=reference[0]!=='match'||!state||loading||observing||gatewayBusy||probing||watch.local.pending||watch.local.active
+ const read=insightUI.mode!=='current'?'':button('risk:observe',watch.local.active?'本机监测中':observing?'检查中…':demo?'本机示例':'检查本机','radar','',disabled,
+  reference[0]!=='match'?'请先核对断网保护中的路径基准':demo?'查看本机路径样本':'只读本机已有连接和路由，不发起探测')
+ return read+(pinned&&insightUI.tab===2?button('insight:clear','清除对照','history'):
+  pinned?button('insight:tab:2','查看对照','history'):button('insight:pin','设为对照','history','',loading))+
+  button('insight:report','脱敏报告','files','primary',loading)
+}
+function insightPage(){
+ const {tab,mode}=insightUI
+ const scenario=!demo||tab===1?'':`<label>演练场景<select id="insightScenario">${Object.entries(insightModes).map(([key,value])=>`<option value="${key}" ${mode===key?'selected':''}>${value}</option>`).join('')}</select></label>`
+ const bar=`<div class="insightBar">${seg(['综合诊断','本机检查','复查对比'],'insight:tab:',tab)}<span class="flex"></span>${scenario}${tab===1?'':button('page11','健康中心','pulse','textBtn')}</div>`
+ if(tab===1)return bar+opsPage()
+ const {input,cards}=insightData()
+ const describe=(label,sample)=>{
+  const age=input.now-sample?.at
+  const ok=age>=0&&age<=300000
+  return `<span>${label} <time>${sample?.at?date(sample.at):'未采样'}</time>${sample?.at&&!ok?tag('已失效','amber'):''}</span>`
+ }
+ const foot=`<div class="insightFoot">${icon('clock',15)}${describe('本机',input.local)}${describe('网关',input.gateway)}
+ <span class="flex"></span>${mode!=='current'?'独立演练，仅影响本页结果':'本地规则 · 样本有效期 5 分钟 · 不发起探测'}</div>`
+ return bar+(tab===2?insightCompare(cards):insightList(cards))+foot
+}
+function insightList(cards){
+ const {filter,pick}=insightUI
+ const filters=['all',...insightOrder].map(s=>{
+  const total=s==='all'?cards.length:cards.filter(r=>r.status===s).length
+  const [name,color]=marks[s]||['全部','neutral']
+  return `<button class="${color}" data-act="insight:filter:${s}" aria-pressed="${filter===s}">${s==='all'?icon('radar',16):dot(color)}${name}<b>${total}</b></button>`
+ }).join('')
+ const rank=r=>insightOrder.indexOf(r.status)*2-Number(
+  r.id==='recovery'&&r.status==='blocked'||r.id==='domain'&&r.status==='review')
+ const rows=cards.filter(r=>filter==='all'||r.status===filter).sort((a,b)=>rank(a)-rank(b))
+ const current=rows.find(r=>r.id===pick)||rows[0]
+ const list=rows.map(r=>`<button class="insightItem" data-act="insight:pick:${r.id}" data-id="${r.id}" data-state="${r.status}" aria-pressed="${current===r}">${esc(r.title)}<span class="flex"></span>${badge(r.status)}${icon('right',14)}</button>`).join('')
+ return `<div class="panel insightFilters">${filters}</div>`+(current?
+  `<div class="insightGrid"><section class="panel" id="insightList" aria-label="诊断项目">${list}</section>${insightDetail(current)}</div>`:
+  `<section class="panel insightEmpty">${icon('check',23)}当前没有「${marks[filter][0]}」项${button('insight:filter:all','查看全部','right','textBtn')}</section>`)
+}
+function insightDetail(row){
+ const {title,status,evidence,cause,steps,target:dest}=row
+ const link=insightUI.mode==='current'?button('insight:link:'+dest,'查看 '+insightTargets[dest][0],'arrow','textBtn'):tag('独立演练','amber')
+ return `<section class="panel insightDetail" aria-live="polite">
+  ${panelHead(esc(title),badge(status))}
+  <div class="insightFact ${marks[status][1]}"><h3>观察依据</h3><p>${esc(evidence)}</p></div>
+  <h3>可能原因与限制</h3><p>${esc(cause)}</p>
+  <h3>核对步骤</h3><ol>${steps.map(s=>'<li>'+esc(s)+'</li>').join('')}</ol>
+  <div class="insightNext">${icon('lock',14)}仅供核对，未执行修复<span class="flex"></span>${link}</div>
+ </section>`
+}
+function insightChanged(){
+ if(page!==9)return
+ if(modalKind){watch.dirty=true;nav();return}
+ const focused=document.activeElement
+ const act=focused?.dataset?.act
+ draw()
+ if(act)document.querySelector('[data-act="'+act+'"]')?.focus({preventScroll:true})
+ else if(focused?.id==='insightScenario')$('insightScenario')?.focus({preventScroll:true})
+}
+function bindInsights(){
+ clearTimeout(insightUI.timer)
+ if(insightUI.tab===1)return
+ const scenario=$('insightScenario')
+ if(scenario)scenario.onchange=()=>{
+  if(!Object.hasOwn(insightModes,scenario.value))return
+  Object.assign(insightUI,{mode:scenario.value,filter:'all',pick:''})
+  insightChanged()
+ }
+ const selected=document.querySelector('.insightItem[aria-pressed="true"]')
+ if(selected){
+  const list=$('insightList')
+  list.scrollTop=selected.offsetTop-(list.clientHeight-selected.offsetHeight)/2
+ }
+ if(insightUI.mode!=='current')return
+ const times=[observation?.at,gatewaySample?.at].map(t=>t+300001)
+ for(const rows of coverage.rows)for(const row of rows)times.push(row.at+1800001,row.at+300001)
+ const now=Date.now(),next=Math.min(...times.filter(t=>t>now))
+ if(Number.isFinite(next))insightUI.timer=setTimeout(insightChanged,Math.min(next-now,300000))
+}
+function insightAction(k){
+ if(k==='open'){Object.assign(insightUI,{tab:0,filter:'all',pick:'',mode:'current'});go(9);return}
+ if(page!==9)return
+ const [action,value]=k.split(':')
+ switch(action){
+ case 'tab':
+  if(['0','1','2'].includes(value)){insightUI.tab=+value;draw(true)}
+  break
+ case 'filter':
+  if(value==='all'||insightOrder.includes(value)){insightUI.filter=value;insightUI.pick='';insightChanged()}
+  break
+ case 'pick':{
+  const compare=insightUI.tab===2
+  insightUI.tab=0;insightUI.pick=value
+  if(compare)insightUI.filter='all'
+  draw(compare)
+  document.querySelector('.insightItem[aria-pressed="true"]')?.focus({preventScroll:true})
+  break
+ }
+ case 'pin':
+  if(!loading&&!insightUI.pinned){
+   insightUI.pinned=insightSnapshot()
+   draw();toast('已记录 12 项状态，刷新配置或退出时清除')
+  }
+  break
+ case 'clear':
+  if(insightUI.pinned)dialog('insightClear','清除本次对照','<p>仅清除本次会话保存的 12 项对照状态，保留当前诊断结果与采样记录。</p>',button('insight:confirm','确认清除','','primary'))
+  break
+ case 'confirm':
+  if(modalKind==='insightClear'){insightUI.pinned=null;close();draw()}
+  break
+ case 'link':
+  if(insightUI.mode!=='current'||!Object.hasOwn(insightTargets,value))return
+  if(value==='rescue'){rescue();return}
+  if(insightTargets[value][1]===2)coverage.tab=insightTargets[value][2]
+  go(insightTargets[value][1])
+  break
+ case 'report':
+  if(loading)return
+  insightUI.report={schema:'RouteDeck.Insight/1',source:demo?'demo':'desktop',readOnly:true,checks:insightSnapshot().checks}
+  dialog('insightReport','脱敏运维报告',`<p>${demo?'示例演练 · '+insightModes[insightUI.mode]+'。':''}已固定打开时的 12 项状态。报告不含地址、日志、采样时间、观察依据或对照记录。</p>
+   <pre class="codeBox" id="insightJSON" tabindex="0">${esc(JSON.stringify(insightUI.report,null,2))}</pre>`,button('insight:export','保存 JSON','save','primary'))
+  break
+ case 'export':{
+  const report=insightUI.report
+  if(!report||modalKind!=='insightReport')return
+  if(!demo){send('insight|'+report.checks.map(r=>r.status).join(','));return}
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
+  a.download='RouteDeck-Insight-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
+  break
+ }
+ }
+}
+function insightCompare(cards){
+ const pin=insightUI.pinned
+ if(!pin)return `<section class="panel insightEmpty">${icon('history',24)}<h2>尚未设置对照</h2>
+  <p>先保存当前 12 项状态，${demo?'再采样或切换演练场景':'再采样核对变化'}。刷新配置或退出后清除对照。</p>${button('insight:pin','设为对照','history','',loading)}</section>`
+ const name=mode=>demo?' · '+insightModes[mode]:''
+ const rows=cards.map((r,i)=>{
+  const before=pin.checks[i].status,after=r.status
+  const delta=before===after?['无变化','muted',4]:after==='unknown'?['缺少数据','muted',1]:
+   after==='ok'?(before==='unknown'?['已核实','teal',3]:['转为通过','teal',2]):
+   before==='blocked'?['仍需核对','amber',0]:[after==='blocked'?'转为受阻':'转为需核对',marks[after][1],0]
+  return {r,before,delta}
+ }).sort((a,b)=>a.delta[2]-b.delta[2])
+ const changed=rows.filter(d=>d.delta[2]!==4).length
+ return `<section class="panel insightCompare">${panelHead('复查结果',tag(changed+' 项变化',changed?'amber':'muted'),'仅本次会话')}
+  <div class="insightDiff"><span>诊断项目</span><span>对照 ${date(pin.at)}${name(pin.mode)}</span><span>当前${name(insightUI.mode)}</span><span>状态变化</span></div>
+  ${rows.map(({r,before,delta})=>`<button class="insightDiff" data-diff="${r.id}" data-act="insight:pick:${r.id}"><span>${esc(r.title)}</span><span>${badge(before)}</span><span>${badge(r.status)}</span><span class="${delta[1]}">${delta[0]}${icon('right',14)}</span></button>`).join('')}
+ </section>`
+}
 </script>
 <script>'use strict'
 const $=id=>document.getElementById(id)
 const demo=typeof window.sampleDeck==='object'
 const bridge=demo?null:window.chrome?.webview
 const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
-const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流','健康中心','代理线路']
+const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','智能运维','代理分流','健康中心','代理线路']
 const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch','pulse','paths']
 const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
@@ -3926,10 +4334,10 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.16.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.17.0</span>`
 }
 function heading(){
- const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
+ const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
  page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?coverageActions():page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -4098,13 +4506,14 @@ function draw(reset=false){
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
  ()=>coverageToolbar()+(coverage.tab?coveragePanel():traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>'),
- ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage,watchPage,proxyPage]
+ ()=>events(true),linux,safety,settings,assetPage,assetPage,insightPage,rulePage,watchPage,proxyPage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
  connectors()
  if(page===7||page===8)assetRender()
  if(page===10)ruleBind()
  if(page===11)bindWatch()
+ if(page===9)bindInsights()
  if(page===2)bindCoverage()
  if($('plot')){
   $('plot').onpointermove=e=>{
@@ -4131,6 +4540,7 @@ function dialog(kind,title,body,actions=''){
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='insightReport')insightUI.report=null
  if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
  if(modalKind==='ruleBatch'||modalKind==='ruleCase')journal.exported=null
@@ -4140,7 +4550,7 @@ function close(){
  }
  if($('modal').open)$('modal').close()
  modalKind=''
- if(watch.dirty){watch.dirty=false;if([2,3,4,5,11,12].includes(page))draw()}
+ if(watch.dirty){watch.dirty=false;if([2,3,4,5,9,11,12].includes(page))draw()}
  if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
 }
 function adapter(){
@@ -4197,6 +4607,7 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('insight:'))return insightAction(k.slice(8))
  if(k.startsWith('cover:'))return coverageAction(k.slice(6))
  if(k.startsWith('proxy:'))return proxyAction(k.slice(6))
  if(k.startsWith('lineReview:')){
@@ -4271,6 +4682,7 @@ function receive(m){
   }
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
   if(page===4||page===12||page===2&&coverage.tab)draw()
+  if(page===9)insightChanged()
   break
  case 'connections':
   observing=false
@@ -4278,13 +4690,15 @@ function receive(m){
   if(observation)coverageRecord(0,observation,observation.at||Date.now())
   if(modalKind==='lineReview'){close();toast('本机路径已更新，请重新预检。')}
   if(page===5||page===12||page===2&&coverage.tab)draw()
+  if(page===9)insightChanged()
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
- case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
+ case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
+  resetInsights()
   observation=null;gatewaySample=null;gatewayBusy=false;watchReset();coverageReset();proxyUpdate(null,true);invalidatePresence()
   reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip

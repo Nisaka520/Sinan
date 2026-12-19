@@ -28,10 +28,13 @@ internal sealed partial class ConsoleHost {
         await Expect("hide && !document.body.innerText.includes(state.ip) && !!$('diagram')");
         await core.ExecuteScriptAsync("act('page2')");
         await Expect("samples.length>1 && !!$('stats') && $('stats').innerText.includes('峰值')");
-        File.WriteAllText(Path.Combine("work","console-read.log"),"PASS real read-only renderer, display masking and live counters");
+        await core.ExecuteScriptAsync("act('page9');act('insight:report')");
+        await Expect("insightUI.report.source==='desktop' && insightUI.report.checks.length===12 && !$('insightJSON').innerText.includes(state.ip) && !watch.gateway.active && !watch.local.active");
+        File.WriteAllText(Path.Combine("work","console-read.log"),"PASS real read-only renderer, display masking, live counters and local Insight preview");
 #else
         await Expect("!demo && state && plans[1] && which()===0 && !loading");
         TestCatalog();
+        TestInsightReport();
         TestAppRoutes();
         TestCoverageLocal();
         TestTraffic();
@@ -40,6 +43,7 @@ internal sealed partial class ConsoleHost {
         await CheckHealthWatch();
         await CheckProxyPanel();
         await CheckCoveragePanel();
+        await CheckInsights();
         await TestAssetPage();
         await TestSafetyFeatures();
         await TestSettings();
@@ -65,7 +69,7 @@ internal sealed partial class ConsoleHost {
         RestoreWindow();
         await core.ExecuteScriptAsync("act('refresh')");
         await Expect("revision===3 && !loading");
-        File.WriteAllText(Path.Combine("work","console-test.log"),"PASS native WebView2, commands, profile draft, evidence, rehearsal, counters, tray, refresh, SQLite, DPAPI, identity boundaries, proxy snapshot, application routes, traffic counters, IPv6, UDP, trend, read-only preflight, rollback, protected backup, merge conflicts, classification, Harness and offline rules");
+        File.WriteAllText(Path.Combine("work","console-test.log"),"PASS native WebView2, commands, profile draft, evidence, rehearsal, counters, tray, refresh, SQLite, DPAPI, identity boundaries, proxy snapshot, application routes, traffic counters, insight reports and comparison, IPv6, UDP, trend, read-only preflight, rollback, protected backup, merge conflicts, classification, Harness and offline rules");
 #endif
         Environment.ExitCode=0;exiting=true;Close();
     }

@@ -191,7 +191,7 @@ function preflightPage(){
   <p>手动填写已有名称，用逗号分隔。仅核对引用，不读取配置文件。</p>
   <label for="controlName">需保持连接的应用</label><input id="controlName" maxlength="63" autocomplete="off" value="${esc(profiles.control)}">
   <p>初始值为示例进程名。此处按名称试算，不会识别应用的实际连接。</p>
-  <div class="labActions">${button('archive:case','隔离校验','shield')}${button('page9','网络诊断','radar','textBtn')}</div></section>
+  <div class="labActions">${button('archive:case','隔离校验','shield')}${button('insight:open','智能运维','radar','textBtn')}</div></section>
  <section class="panel" id="preflightReport" aria-live="polite"></section></div>
  <div class="hint">${icon('lock',16)}此处只做静态检查。未调用代理内核、访问端口或验证模型响应。不会应用方案。</div>`
 }

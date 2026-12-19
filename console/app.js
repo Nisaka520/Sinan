@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const demo=typeof window.sampleDeck==='object'
 const bridge=demo?null:window.chrome?.webview
 const esc=s=>String(s??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
-const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','网络诊断','代理分流','健康中心','代理线路']
+const pages=['总览与切换','设备拓扑','实时流量','运维日志','小主机','断网保护','系统设置','设备资产','凭据管理','智能运维','代理分流','健康中心','代理线路']
 const symbols=['overview','topo','traffic','log','linux','shield','settings','dns','lock','radar','branch','pulse','paths']
 const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
@@ -50,10 +50,10 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.16.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.17.0</span>`
 }
 function heading(){
- const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
+ const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
  page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?coverageActions():page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -222,13 +222,14 @@ function draw(reset=false){
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
  ()=>coverageToolbar()+(coverage.tab?coveragePanel():traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>'),
- ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage,watchPage,proxyPage]
+ ()=>events(true),linux,safety,settings,assetPage,assetPage,insightPage,rulePage,watchPage,proxyPage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
  connectors()
  if(page===7||page===8)assetRender()
  if(page===10)ruleBind()
  if(page===11)bindWatch()
+ if(page===9)bindInsights()
  if(page===2)bindCoverage()
  if($('plot')){
   $('plot').onpointermove=e=>{
@@ -255,6 +256,7 @@ function dialog(kind,title,body,actions=''){
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='insightReport')insightUI.report=null
  if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
  if(modalKind==='ruleBatch'||modalKind==='ruleCase')journal.exported=null
@@ -264,7 +266,7 @@ function close(){
  }
  if($('modal').open)$('modal').close()
  modalKind=''
- if(watch.dirty){watch.dirty=false;if([2,3,4,5,11,12].includes(page))draw()}
+ if(watch.dirty){watch.dirty=false;if([2,3,4,5,9,11,12].includes(page))draw()}
  if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
 }
 function adapter(){
@@ -321,6 +323,7 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('insight:'))return insightAction(k.slice(8))
  if(k.startsWith('cover:'))return coverageAction(k.slice(6))
  if(k.startsWith('proxy:'))return proxyAction(k.slice(6))
  if(k.startsWith('lineReview:')){
@@ -395,6 +398,7 @@ function receive(m){
   }
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
   if(page===4||page===12||page===2&&coverage.tab)draw()
+  if(page===9)insightChanged()
   break
  case 'connections':
   observing=false
@@ -402,13 +406,15 @@ function receive(m){
   if(observation)coverageRecord(0,observation,observation.at||Date.now())
   if(modalKind==='lineReview'){close();toast('本机路径已更新，请重新预检。')}
   if(page===5||page===12||page===2&&coverage.tab)draw()
+  if(page===9)insightChanged()
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
- case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
+ case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
+  resetInsights()
   observation=null;gatewaySample=null;gatewayBusy=false;watchReset();coverageReset();proxyUpdate(null,true);invalidatePresence()
   reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip

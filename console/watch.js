@@ -66,6 +66,7 @@ function watchMessage(m){
  }else if(localChange&&modalKind==='lineReview'){
   close();toast('本机路径监测结果已变化，请重新预检。')
  }
+ if(page===9){insightChanged();return}
  const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
@@ -144,7 +145,7 @@ function watchPage(){
  <span class="flex"></span>${n?`<time>${date(watch.history.slice(-watch.range)[0].at)} — ${date(watch.history.at(-1).at)}</time>`:''}</div>
  </section>
  <section class="panel content watchHistory">
- ${panelHead('监测时间线',button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'状态变化 · 最近 120 条')}
+ ${panelHead('监测时间线',button('insight:open','智能运维','radar','textBtn')+button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'状态变化 · 最近 120 条')}
  ${list.length?`<div class="watchList">${list.map(e=>`<div class="watchRow"><time>${date(e.when)}</time>${tag(watchLabel[e.source],watchTone(e.level))}<span>${esc(e.title)}</span></div>`).join('')}</div>`:
  `<div class="watchPlaceholder">${watch.alertsOnly?'没有异常记录':'监测开启后，在这里查看异常和恢复时间。'}</div>`}
  </section>

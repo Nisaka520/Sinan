@@ -59,7 +59,7 @@ with sync_playwright() as p:
         assert not t.locator('[data-act="ops:accept"]').count()
         done()
         act('files');check('files');done()
-        click('page9');shot('diagnostics');check('diagnosis')
+        click('page9');click('insight:tab:1');shot('diagnostics');check('diagnosis')
         assert t.locator('.checkRow[data-state=ok]').count()==8
         act('report');check('report')
         data=json.loads(t.inner_text('#reportJSON'))
@@ -134,7 +134,7 @@ with sync_playwright() as p:
         act('confirmMerge');assert t.evaluate('book.devices.length===8 && !assetFind(book.pick).parent && !assetFind(book.pick).bound')
         act('files');act('merge')
         assert t.is_disabled('[data-act="ops:confirmMerge"]');done()
-        click('page9')
+        click('page9');click('insight:tab:1')
         assert t.get_attribute('[data-check=links]','data-state')=='review'
         t.evaluate("receive({kind:'config',state:null,plans:[],snapshot:'pending',revision:72})")
         assert t.get_attribute('[data-check=recovery]','data-state')=='blocked'

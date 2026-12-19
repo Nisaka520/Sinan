@@ -12,7 +12,7 @@ function Invoke-CheckedCommand {
 & .\scripts\desktop.ps1
 & .\scripts\live.ps1
 & .\scripts\console.ps1
-Invoke-CheckedCommand 'node.exe' @('--test','tests/model.test.js','tests/workspace.test.js','tests/line_review.js','tests/coverage.test.js')
+Invoke-CheckedCommand 'node.exe' @('--test','tests/model.test.js','tests/workspace.test.js','tests/line_review.js','tests/coverage.test.js','tests/insight.test.js')
 Invoke-CheckedCommand '.\work\LiveChecks.exe'
 Invoke-CheckedCommand 'python.exe' @('tests/host.py')
 Invoke-CheckedCommand 'python.exe' @('tests/rollback.py')
@@ -21,6 +21,8 @@ $consoleArgs=@('tests/console_ui.py')
 if($FullTime){$consoleArgs+='--real'}
 Invoke-CheckedCommand 'python.exe' $consoleArgs
 Invoke-CheckedCommand 'python.exe' @('tests/assets_ui.py')
+Invoke-CheckedCommand 'python.exe' @('tests/insight_report.py')
+Invoke-CheckedCommand 'python.exe' @('tests/insight_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/ops_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/profiles_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/journal_ui.py')
