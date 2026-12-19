@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.24.0'
+out=dist/'release'/'0.25.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.24.0-Source.zip'
-console='RouteDeck-Console-0.24.0-x64.zip'
-preview='RouteDeck-0.24.0.html'
+source='RouteDeck-0.25.0-Source.zip'
+console='RouteDeck-Console-0.25.0-x64.zip'
+preview='RouteDeck-0.25.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -63,7 +63,7 @@ for page_bytes in (embedded,fixture):
 if not all(x.startswith(b'192.0.2.') for x in re.findall(rb'\b(?:\d{1,3}\.){3}\d{1,3}\b',fixture)):
     raise RuntimeError('Unexpected address in console fixture')
 (out/preview).write_bytes(fixture)
-lab=['lab/replay.py','lab/matrix.py','lab/traffic_lab.py','lab/policy-trial-demo.json','lab/kernel_lab.py','lab/使用说明.md','lab/corecase-demo.json']
+lab=['lab/replay.py','lab/matrix.py','lab/traffic_lab.py','lab/udp_fixture.py','lab/policy-trial-demo.json','lab/kernel_lab.py','lab/使用说明.md','lab/corecase-demo.json']
 archive(console,[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]+
         [(f,f) for f in lab]+
         [('console/使用说明.md','先读我-控制台.md'),('断网自救.md','断网自救.md'),('验收记录.md','验收记录.md'),('console/Harness.md','Harness.md'),

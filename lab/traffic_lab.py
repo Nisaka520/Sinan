@@ -1,4 +1,4 @@
-"""Run anonymous process rules against local TCP fixtures on Linux."""
+"""Run anonymous process rules against local fixtures on Linux."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -15,6 +15,7 @@ import threading
 import time
 
 import replay
+import udp_fixture
 
 HOST = "127.0.0.1"
 ENGINES = ("sing-box", "mihomo")
@@ -76,6 +77,125 @@ def client(inbound, target_host, target_port):
     return marker.decode("ascii")
 
 
+def udp_client(inbound, target_host, target_port, transaction):
+    with socket.create_connection((HOST, inbound), timeout=3) as control, socket.socket(type=socket.SOCK_DGRAM) as udp:
+        udp.bind((HOST, 0))
+        udp.settimeout(0.8)
+        control.sendall(b"\x05\x01\x00")
+        if read_exact(control, 2) != b"\x05\x00":
+            raise LabError("SOCKS UDP 握手失败")
+        control.sendall(b"\x05\x03\x00" + udp_fixture.address(*udp.getsockname()))
+        try:
+            if read_exact(control, 3) != b"\x05\x00\x00":
+                return "closed"
+            relay, port = udp_fixture.recv_address(lambda length: read_exact(control, length))
+            if relay not in (HOST, "0.0.0.0"):
+                raise LabError("SOCKS UDP 中继地址不在 IPv4 回环")
+            udp.connect((HOST, port))
+            prefix = b"\0\0\0" + udp_fixture.address(target_host, target_port)
+            qtype = 28 if target_host == "::1" else 1
+            query = udp_fixture.question(qtype, transaction)
+            udp.send(prefix + query)
+            response = udp.recv(4096)
+        except (EOFError, ConnectionResetError, ConnectionRefusedError, BrokenPipeError):
+            return "closed"
+        except socket.timeout:
+            return "timeout"
+    for mode in ("direct", "proxy"):
+        if response == prefix + udp_fixture.answer(query, mode):
+            return mode
+    raise LabError("DNS 回执与目标或请求不一致")
+
+
+def available_port(kind=socket.SOCK_STREAM):
+    with socket.socket(type=kind) as candidate:
+        candidate.bind((HOST, 0))
+        return candidate.getsockname()[1]
+
+
+def resolver_config(engine, listen, upstream):
+    if engine == "sing-box":
+        return json.dumps({
+            "log": {"disabled": True},
+            "dns": {"servers": [{"type": "udp", "tag": "fixture", "server": HOST,
+                                 "server_port": upstream}], "final": "fixture", "disable_cache": True},
+            "inbounds": [{"type": "direct", "listen": HOST, "listen_port": listen, "network": "udp"}],
+            "route": {"rules": [{"action": "hijack-dns"}]},
+        }).encode("ascii")
+    return f"""log-level: info
+ipv6: true
+dns:
+  enable: true
+  listen: {HOST}:{listen}
+  ipv6: true
+  enhanced-mode: redir-host
+  nameserver:
+    - udp://{HOST}:{upstream}
+  default-nameserver:
+    - udp://{HOST}:{upstream}
+  use-hosts: false
+  use-system-hosts: false
+""".encode("ascii")
+
+
+def resolver_probe(port, qtype, transaction, name):
+    query = udp_fixture.question(qtype, transaction, name)
+    with socket.socket(type=socket.SOCK_DGRAM) as conn:
+        conn.connect((HOST, port))
+        conn.settimeout(0.4)
+        try:
+            conn.send(query)
+            reply = conn.recv(4096)
+        except (socket.timeout, ConnectionRefusedError):
+            return "timeout"
+    expected = udp_fixture.answer(query, "direct")
+    # Engines may re-encode the owner name or adjust header flags.
+    if len(reply) < 12:
+        raise LabError("内核 DNS 响应太短")
+    tx, flags, questions, answers = struct.unpack("!4H", reply[:8])
+    if tx == transaction and flags & 0x8000 and flags & 0xF == 2 and answers == 0:
+        return "servfail"
+    length = 4 if qtype == 1 else 16
+    if (tx != transaction or not flags & 0x8000 or flags & 0x000F or
+            questions != 1 or answers != 1 or reply[-length:] != expected[-length:]):
+        raise LabError(f"内核 DNS 响应不符合预期，ID={tx}，flags={flags:04x}，"
+                       f"问答数={questions}/{answers}，类型={qtype}，样本={name}")
+    return "answer"
+
+
+def simulate_resolver(engine, binary, work):
+    work.mkdir()
+    port = available_port(socket.SOCK_DGRAM)
+    with udp_fixture.fixture("direct") as upstream:
+        server_port = upstream.server_address[1]
+        config = resolver_config(engine, port, server_port)
+        with running(engine, binary, config, work / "config", None, work):
+            verify_dns_answers(port, upstream, name=0)
+            print(f"{engine} resolver A AAAA", flush=True)
+            upstream.shutdown()
+            upstream.server_close()
+            outage = tuple(resolver_probe(port, qtype, 31000 + qtype, name=1) for qtype in (1, 28))
+            if any(result not in ("timeout", "servfail") for result in outage):
+                raise LabError(f"{engine} DNS 上游不可用时返回了地址")
+            print(f"{engine} resolver unavailable {' '.join(outage)}", flush=True)
+            with udp_fixture.fixture("direct", port=server_port) as restored:
+                verify_dns_answers(port, restored, name=2)
+            print(f"{engine} resolver restored A AAAA", flush=True)
+
+
+def verify_dns_answers(port, upstream, name):
+    for qtype in (1, 28):
+        deadline = time.monotonic() + 12
+        transaction = 30000 + name * 100 + qtype
+        while time.monotonic() < deadline:
+            if resolver_probe(port, qtype, transaction, name) == "answer":
+                break
+        else:
+            raise LabError(f"DNS 类型 {qtype} 未收到回执")
+        if not any(hit[12:] == udp_fixture.question(qtype, name=name)[12:] for hit in upstream.hits):
+            raise LabError(f"DNS 类型 {qtype} 未到达本地解析上游")
+
+
 class Listener(socketserver.ThreadingTCPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -131,16 +251,17 @@ def fixture(mode, host=HOST, target=None, port=0):
             thread.join()
 
 
-def runtime_config(policy, engine, inbound, upstream):
+def runtime_config(policy, engine, inbound, upstream, use_udp=False):
     generated = replay.round_trip(policy)[engine]
     if engine == "sing-box":
         config = json.loads(generated)
         config["inbounds"] = [{"type": "socks", "listen": HOST, "listen_port": inbound}]
-        config["outbounds"][1] = {"type": "http", "tag": "PROXY",
+        config["outbounds"][1] = {"type": "socks" if use_udp else "http", "tag": "PROXY",
                                   "server": HOST, "server_port": upstream}
         return json.dumps(config).encode("ascii")
     # Keep the generated rule list and final MATCH. PROXY selects the loopback fixture.
     rules = generated.decode("ascii").split("rules:\n", 1)[1]
+    outbound = "socks5\n    udp: true" if use_udp else "http"
     return f"""mode: rule
 log-level: debug
 ipv6: true
@@ -150,7 +271,7 @@ socks-port: {inbound}
 find-process-mode: always
 proxies:
   - name: LAB
-    type: http
+    type: {outbound}
     server: {HOST}
     port: {upstream}
 proxy-groups:
@@ -175,7 +296,7 @@ def running(engine, binary, payload, config, port, work):
                               stderr=subprocess.STDOUT) as process:
             try:
                 deadline = time.monotonic() + 15
-                while time.monotonic() < deadline:
+                while port is not None and time.monotonic() < deadline:
                     if process.poll() is not None:
                         break
                     try:
@@ -184,7 +305,8 @@ def running(engine, binary, payload, config, port, work):
                     except OSError:
                         time.sleep(0.05)
                 else:
-                    raise LabError(f"{engine} 启动超时")
+                    if port is not None:
+                        raise LabError(f"{engine} 启动超时")
                 if process.poll() is not None:
                     raise LabError(f"{engine} 启动失败")
                 yield
@@ -201,7 +323,7 @@ def running(engine, binary, payload, config, port, work):
                         process.kill()
 
 
-def simulate(engine, binary, work, target_host):
+def simulate(engine, binary, work, target_host, use_udp=False):
     clients = []
     for index in range(1, 5):
         binary_path = work / f"rd{index:03d}.exe"
@@ -213,19 +335,25 @@ def simulate(engine, binary, work, target_host):
         ("after", replay.Policy("PROXY", ((1, "PROXY"), (2, "REJECT"), (3, "DIRECT"))),
          ("proxy", "closed", "direct", "proxy")),
     ]
+    open_fixture = udp_fixture.fixture if use_udp else fixture
     for stage, policy, expected in cases:
         stage_dir = work / stage
         stage_dir.mkdir()
-        with fixture("direct", target_host) as direct, fixture("proxy", target=direct.server_address[:2]) as proxy:
-            with socket.socket() as candidate:
-                candidate.bind((HOST, 0))
-                inbound = candidate.getsockname()[1]
+        with open_fixture("direct", target_host) as direct, open_fixture("proxy", target=direct.server_address[:2]) as proxy:
+            inbound = available_port()
             target, upstream = direct.server_address[1], proxy.server_address[1]
-            config = runtime_config(policy, engine, inbound, upstream)
+            config = runtime_config(policy, engine, inbound, upstream, use_udp)
             with running(engine, binary, config, stage_dir / "config", inbound, stage_dir):
+                transaction = 0
+
                 def query(executable):
-                    command = DROP + [str(executable), "-Bs", str(Path(__file__).resolve()), "--client",
+                    nonlocal transaction
+                    option = "--udp-client" if use_udp else "--client"
+                    command = DROP + [str(executable), "-Bs", str(Path(__file__).resolve()), option,
                                       str(inbound), target_host, str(target)]
+                    if use_udp:
+                        transaction += 1
+                        command.append(str(transaction))
                     env = {"PATH": "/usr/bin:/bin", "HOME": str(work)}
                     result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=6)
                     if result.returncode:
@@ -244,24 +372,38 @@ def simulate(engine, binary, work, target_host):
                 direct.hits.clear()
                 proxy.hits.clear()
                 actual = tuple(query(program) for program in clients)
-                if actual != expected:
+                checked = tuple("closed" if use_udp and result == "timeout" else result for result in actual)
+                if checked != expected:
                     raise LabError(f"{engine} {stage} 预期 {expected}，实测 {actual}")
                 if (len(direct.hits), len(proxy.hits)) != (expected.count("direct"), expected.count("proxy")):
                     raise LabError(f"{engine} {stage} 出口计数与回执不一致")
                 family = "IPv6" if target_host == "::1" else "IPv4"
+                if use_udp:
+                    family += " UDP/DNS"
                 print(f"{engine} {family} {stage} {' '.join(actual)}", flush=True)
                 if stage == "after":
                     proxy.shutdown()
                     proxy.server_close()
-                    outcome = query(clients[0])
-                    if outcome not in ("closed", "timeout") or len(direct.hits) != expected.count("direct"):
+                    if use_udp:
+                        proxy.relay.shutdown()
+                        proxy.relay.server_close()
+                    outcome = (query(clients[0]), query(clients[3]))
+                    if (any(result not in ("closed", "timeout") for result in outcome)
+                            or len(direct.hits) != expected.count("direct")):
                         raise LabError(f"{engine} 代理故障时意外改走直连")
                     if query(clients[2]) != "direct":
                         raise LabError(f"{engine} 代理故障时直连规则无法使用")
-                    print(f"{engine} {family} upstream-unavailable {outcome} direct", flush=True)
-                    with fixture("proxy", target=direct.server_address[:2], port=upstream) as restored:
+                    print(f"{engine} {family} upstream-unavailable {' '.join(outcome)} direct", flush=True)
+                    with open_fixture("proxy", target=direct.server_address[:2], port=upstream) as restored:
                         after = (query(clients[0]), query(clients[3]))
-                        if after != ("proxy", "proxy") or len(restored.hits) != 2:
+                        # An engine may retry the old UDP transaction after the upstream returns.
+                        if use_udp:
+                            received = {int.from_bytes(hit[len(restored.relay.prefix):][:2], "big")
+                                        for hit in restored.hits}
+                            matched = {transaction - 1, transaction} <= received
+                        else:
+                            matched = len(restored.hits) == 2
+                        if after != ("proxy", "proxy") or not matched:
                             raise LabError(f"{engine} 上游恢复后代理规则与默认代理未恢复")
                     print(f"{engine} {family} upstream-restored proxy proxy", flush=True)
 
@@ -270,9 +412,13 @@ def main():
     if len(sys.argv) == 5 and sys.argv[1] == "--client" and sys.argv[3] in (HOST, "::1"):
         print(client(int(sys.argv[2]), sys.argv[3], int(sys.argv[4])))
         return 0
-    parser = argparse.ArgumentParser(description="在 Linux 的隔离网络中测试代理内核的本地 TCP 规则")
+    if len(sys.argv) == 6 and sys.argv[1] == "--udp-client" and sys.argv[3] in (HOST, "::1"):
+        print(udp_client(int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), int(sys.argv[5])))
+        return 0
+    parser = argparse.ArgumentParser(description="在 Linux 的隔离网络中测试代理内核的 TCP 与 UDP 规则")
     for engine in ENGINES:
         parser.add_argument("--" + engine, type=Path, required=True, help="已核验的 Linux 可执行文件")
+    parser.add_argument("--protocol", choices=("tcp", "udp", "dns", "all"), default="all")
     parser.add_argument("--isolated-from", help=argparse.SUPPRESS)
     parser.add_argument("--scratch", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -285,7 +431,7 @@ def main():
             command = ["unshare", "--net", "--mount", "--pid", "--fork", "--kill-child", "--mount-proc",
                        sys.executable, "-B", str(Path(__file__).resolve()), *sys.argv[1:],
                        "--isolated-from", namespace(), "--scratch", tmp]
-            return subprocess.run(command, timeout=220).returncode
+            return subprocess.run(command, timeout=300).returncode
     if (args.scratch is None or namespace() == args.isolated_from
             or [name for _, name in socket.if_nameindex()] != ["lo"] or os.getpid() != 1):
         raise LabError("未取得独立网络和进程命名空间。")
@@ -295,10 +441,15 @@ def main():
         binary = args.scratch / engine
         shutil.copyfile(source, binary)
         binary.chmod(0o500)
-        for target_host, name in ((HOST, "ipv4"), ("::1", "ipv6")):
-            work = args.scratch / f"{engine}-{name}"
-            work.mkdir()
-            simulate(engine, binary, work, target_host)
+        protocols = ("tcp", "udp", "dns") if args.protocol == "all" else (args.protocol,)
+        for protocol in protocols:
+            if protocol == "dns":
+                simulate_resolver(engine, binary, args.scratch / f"{engine}-dns")
+                continue
+            for target_host, name in ((HOST, "ipv4"), ("::1", "ipv6")):
+                work = args.scratch / f"{engine}-{protocol}-{name}"
+                work.mkdir()
+                simulate(engine, binary, work, target_host, protocol == "udp")
     return 0
 
 

@@ -166,4 +166,22 @@ assert clash.split("rules:\n")[1] == static_configs["mihomo"].decode("ascii").sp
 assert 'bind-address: "127.0.0.1"' in clash and "server: 127.0.0.1" in clash
 assert "allow-lan: false" in clash and "external-controller:" not in clash
 print("PASS traffic fixtures preserve generated rules and only configure loopback endpoints")
+
+udp_configs = {engine: traffic.runtime_config(policy, engine, 15000, 15001, use_udp=True)
+               for engine in lab.ENGINES}
+assert json.loads(udp_configs["sing-box"])["outbounds"][1]["type"] == "socks"
+udp_clash = udp_configs["mihomo"].decode("ascii")
+assert "type: socks5\n    udp: true" in udp_clash and udp_clash.split("rules:\n")[1] == clash.split("rules:\n")[1]
+dns = traffic.udp_fixture
+for name in range(3):
+    for qtype, (family, direct, proxy) in dns.DNS_TYPES.items():
+        query = dns.question(qtype, 2345, name)
+        for mode, ip in (("direct", direct), ("proxy", proxy)):
+            response = dns.answer(query, mode)
+            assert response[:2] == query[:2] and response[12:len(query)] == query[12:]
+            assert response.endswith(traffic.socket.inet_pton(family, ip))
+        assert dns.answer(query[:-1], "direct") is None
+        assert dns.answer(query.replace(b"test", b"else"), "proxy") is None
+    assert dns.answer(dns.question(15, name=name), "direct") is None
+print("PASS UDP config, DNS transaction IDs, A and AAAA fixtures and bounded question parsing")
 print("PASS offline CoreCase validation, two config generators, mocked local-only runner, limits, timeouts and cleanup; no Docker or kernel invoked")
