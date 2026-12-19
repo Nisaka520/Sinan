@@ -20,9 +20,9 @@ using System.Reflection;
 [assembly: AssemblyProduct("RouteDeck Live")]
 #endif
 #if DECK
-[assembly: AssemblyVersion("0.28.0.0")]
+[assembly: AssemblyVersion("0.29.0.0")]
 #else
-[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.6.0.0")]
 #endif
 
 namespace RouteDeckLive {
@@ -285,13 +285,19 @@ internal sealed class Dashboard : ScreenBase {
         status.Text="   正在重新读取接口与路由…";
         try{
             int idx=0;
+            bool pendingUnreadable=false;
             if(Vault.Exists("pending")){
-                var interrupted=Vault.Load<Change>("pending");
-                if(interrupted!=null)idx=interrupted.before.index;
+                try{
+                    var interrupted=Vault.Load<Change>("pending");
+                    if(interrupted==null)throw new InvalidDataException();
+                    interrupted.Validate();
+                    idx=interrupted.before.index;
+                }catch{pendingUnreadable=true;}
             }
             var a=await Task.Run(()=>ReadOnlyProbe.Read(idx));
             Display(a);
-            Reconcile(a);
+            if(pendingUnreadable)Message("待处理快照无法读取，已保留并锁定新切换。当前显示本机只读网卡信息。",true);
+            else Reconcile(a);
         }catch(Exception ex){
             state=null;
             status.Text="   "+ex.Message;
@@ -302,17 +308,30 @@ internal sealed class Dashboard : ScreenBase {
     }
     void Reconcile(State a){
         if(!Vault.Exists("pending"))return;
-        var job=Vault.Load<Change>("pending");
+        Change job;
+        try{
+            job=Vault.Load<Change>("pending");
+            if(job==null)return;
+            job.Validate();
+        }catch{
+            Message("待处理快照无法读取，已保留并锁定新切换。请打开离线救援核对。",true);
+            return;
+        }
         if(ElevatedWorker.Running()){
             Message("独立保护窗口仍在工作，请等它完成后刷新。",true);
             return;
         }
-        if(job.before.Same(a)){
+        var review=Recovery.Assess(job,a,true);
+        if(review==RecoveryState.Restored){
             if(BuildPolicy.CanChange)Vault.Clear("pending");
             Message("已核对原配置，与上次待处理的快照一致。");return;
         }
-        if(job.before.Bound(a)&&!SwitchTransaction.HasCompleteDns(job,a)){
+        if(review==RecoveryState.DnsConflict){
             Message("待处理快照的 DNS 与当前列表不一致，已锁定新切换。请打开离线救援并手动核对。",true);
+            return;
+        }
+        if(review==RecoveryState.Ready){
+            Message("发现未完成的变更，已核对同一网卡和快照。请打开离线救援查看原值与当前值。",true);
             return;
         }
         Message("检测到未完成的变更，已锁定新切换。请先核对快照并恢复，或手动恢复后刷新。",true);

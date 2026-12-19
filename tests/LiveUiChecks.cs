@@ -107,6 +107,11 @@ internal class UiChecks {
             rescue.Display(req,adapter.value,true);
             Capture(rescue,"live-rescue");
             if(rescue.Controls.OfType<Button>().Any(b=>b.Enabled))throw new Exception("rescue sample actions");
+            adapter.value.dns=req.target.dns.Concat(new[]{"192.0.2.222"}).ToArray();
+            rescue.Display(req,adapter.value,true);
+            if(!rescue.Controls.OfType<Label>().Any(l=>l.Text.Contains("已保留快照")))
+                throw new Exception("missing DNS conflict guidance");
+            if(rescue.Controls.OfType<Button>().Any(b=>b.Enabled))throw new Exception("DNS conflict actions");
         }
         using(var dash=new Dashboard(true)){
             dash.Display(req.before);

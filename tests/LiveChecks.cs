@@ -76,6 +76,15 @@ class Checks{
         copy.api=true;
         Check(!Vault.Matches(job,copy)&&Recovery.Stamp(job)!=Recovery.Stamp(copy),"detection target and snapshot fingerprint bound");
         Check(!Vault.Matches(job,null),"missing stored snapshot blocks change");
+        var reviewAdapter=new Fake();
+        Check(Recovery.Assess(job,null,true)==RecoveryState.Unread,"missing current reading remains unavailable");
+        Check(Recovery.Assess(job,reviewAdapter.value,true)==RecoveryState.Restored,"original configuration needs no writes");
+        new SwitchTransaction(job,reviewAdapter).Apply();
+        Check(Recovery.Assess(job,reviewAdapter.value,true)==RecoveryState.Ready,"pending target can be restored");
+        reviewAdapter.value.dns=job.target.dns.Take(1).ToArray();
+        Check(Recovery.Assess(job,reviewAdapter.value,true)==RecoveryState.DnsConflict,"DNS prefix has a distinct recovery status");
+        reviewAdapter.value.guid=Guid.NewGuid().ToString();
+        Check(Recovery.Assess(job,reviewAdapter.value,true)==RecoveryState.AdapterMismatch,"identify mismatched adapter before DNS");
         for(int at=1;at<=4;at++){
             var f=new Fake{inject=at};
             Reject(new SwitchTransaction(job,f).Apply);

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.ComponentModel;
 
 namespace RouteDeckLive {
+internal enum RecoveryState { Unread, Restored, AdapterMismatch, DnsConflict, Conflict, Ready }
 internal static class Recovery {
     internal static string Stamp(Change job){
         job.Validate();
@@ -25,8 +26,16 @@ internal static class Recovery {
         job.Validate();return job;
     }
     internal static bool Allowed(Change job,State current,bool pending=true){
-        if(!SwitchTransaction.CanRepair(job,current))return false;
-        return pending||(current.Problem()==null&&job.target.Same(current.Current()));
+        return Assess(job,current,pending)==RecoveryState.Ready;
+    }
+    internal static RecoveryState Assess(Change job,State current,bool pending){
+        if(current==null)return RecoveryState.Unread;
+        if(job.before.Same(current))return RecoveryState.Restored;
+        if(!job.before.Bound(current))return RecoveryState.AdapterMismatch;
+        if(!SwitchTransaction.HasCompleteDns(job,current))return RecoveryState.DnsConflict;
+        if(!SwitchTransaction.CanRepair(job,current))return RecoveryState.Conflict;
+        return pending||(current.Problem()==null&&job.target.Same(current.Current()))?
+            RecoveryState.Ready:RecoveryState.Conflict;
     }
     internal static bool Repair(Change job,IAdapter link){
         SwitchTransaction tx=null;
@@ -73,6 +82,7 @@ internal sealed class RescueWindow:ScreenBase {
     readonly Label intro,nic,source,original,observed,message;
     readonly Button read,apply;
     Change job;
+    bool displayedPending;
     readonly bool sample;
     bool busy;
     internal RescueWindow(bool fixture=false):base("枢径   /   离线救援",756,538){
@@ -103,42 +113,62 @@ internal sealed class RescueWindow:ScreenBase {
     }
     internal void Display(Change saved,State current,bool pending){
         job=saved;
+        displayedPending=pending;
         var s=job.before;
         source.Text=pending?"待处理快照    /    恢复到变更前":"上次保留的变更    /    恢复到变更前";
         nic.Text=s.name+"   ·   "+s.ip+"/"+s.prefix+"   ·   接口 "+s.index+"\n"+s.guid;
         original.Text="   网关   "+s.active[0].gateway+"    跃点数   "+s.active[0].metric+"\n   DNS   "+String.Join(" → ",s.dns);
         observed.Text=current==null?"   未取得当前配置":"   网关   "+String.Join("、",current.active.Select(x=>x.gateway))+
           "\n   DNS   "+String.Join(" → ",current.dns);
-        bool matched=current!=null&&s.Same(current);
-        bool safe=current!=null&&Recovery.Allowed(saved,current,pending);
+        var status=Recovery.Assess(saved,current,pending);
+        bool matched=status==RecoveryState.Restored;
+        bool safe=status==RecoveryState.Ready;
         apply.Enabled=safe&&!sample&&BuildPolicy.CanRescue;
         message.ForeColor=matched?Green:Amber;
         message.Text=matched?"与原配置一致，无需恢复。":safe?"接口与快照一致。仅恢复原网关和 DNS，确认后将实际修改网络。":
-          current!=null&&s.Bound(current)&&!SwitchTransaction.HasCompleteDns(saved,current)?
-          "当前 DNS 与快照中的完整列表均不匹配。已保留快照，请在同一网卡上手动核对。":
-          "无法核对接口或检测到其他变更，已阻止自动覆盖。";
+          status==RecoveryState.Unread?"正在读取原网卡的当前配置…":
+          status==RecoveryState.DnsConflict?"当前 DNS 与快照中的完整列表均不匹配。已保留快照，请在同一网卡上手动核对。":
+          status==RecoveryState.AdapterMismatch?"当前网卡与快照不匹配。请核对网卡标识和 IPv4 地址。":
+          "当前配置包含与快照不一致的变更。请手动核对原值。";
     }
     async Task RefreshSnapshot(string prefix){
         if(sample||busy)return;
         Busy(true);job=null;
         nic.Text="正在核对快照…";observed.Text=original.Text="—";source.Text="原始配置";
+        bool pending=Vault.Exists("pending");
         try{
             var entry=Recovery.Local();
-            Display(entry,null,Vault.Exists("pending"));
+            string stamp=Recovery.Stamp(entry);
+            Display(entry,null,pending);
             var current=await Task.Run(()=>ReadOnlyProbe.Read(entry.before.index));
-            Display(entry,current,Vault.Exists("pending"));
+            if(!SnapshotMatches(stamp,pending)){
+                job=null;observed.Text=original.Text="—";source.Text="快照已变化";
+                nic.Text="请重新读取快照";
+                message.Text="读取期间快照有变化。请重新读取后再核对。";
+                return;
+            }
+            Display(entry,current,pending);
             if(ElevatedWorker.Running()){apply.Enabled=false;message.Text="保护进程正在工作，请等待完成再重新读取。";}
         }catch(Exception){
-            message.Text=job==null?"未找到可解密的快照。请使用保存快照的 Windows 用户运行。":"无法读取对应网卡。请根据上方原始配置手动核对。";
+            message.Text=job!=null?"无法读取对应网卡。请根据上方原始配置手动核对。":
+                pending?"待处理快照无法读取，已保留。请使用保存快照的 Windows 用户重新读取。":
+                "未找到可用的快照。请使用保存快照的 Windows 用户运行。";
             message.ForeColor=Red;apply.Enabled=false;
         }finally{Busy(false);message.Text=prefix+message.Text;}
+    }
+    static bool SnapshotMatches(string stamp,bool pending){
+        try{
+            return pending==Vault.Exists("pending")&&stamp==Recovery.Stamp(Recovery.Local())&&
+                pending==Vault.Exists("pending");
+        }catch{return false;}
     }
     async Task Restore(){
         if(sample||busy||!BuildPolicy.CanRescue||!apply.Enabled||job==null)return;
         Busy(true);
         string result="未能确认恢复结果。";
         try{
-            if(Recovery.Stamp(Recovery.Local())!=Recovery.Stamp(job))throw new InvalidOperationException();
+            if(!SnapshotMatches(Recovery.Stamp(job),displayedPending))throw new InvalidOperationException();
+            if(ElevatedWorker.Running())throw new InvalidOperationException("保护进程仍在运行");
             var start=new ProcessStartInfo(Application.ExecutablePath,"--recover "+Recovery.Stamp(job)){
                 UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory
             };
