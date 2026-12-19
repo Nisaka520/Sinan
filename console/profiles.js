@@ -11,17 +11,18 @@ function installProfiles(index,pairs){
  profiles.index=index;profiles.compare=profiles.list.findIndex((_,i)=>i!==index)
 }
 installProfiles(0,[['默认方案',blankRules()]])
-function loadProfiles(text){
+function parseProfiles(text){
  const [selected,...items]=text.split('\n')
- installProfiles(Number(selected),items.map(line=>{
+ return [Number(selected),items.map(line=>{
   const [name,wire]=line.split('\t')
   const [fallback,...rules]=wire.split('|')
   return [name,{fallback,rules:rules.map(item=>{
    const [enabled,name,target]=item.split(',')
    return {name,target,enabled:enabled==='1'}
   })}]
- }))
+ })]
 }
+function loadProfiles(text){installProfiles(...parseProfiles(text))}
 function profilesWire(){
  return [profiles.index,...profiles.list.map(p=>p.name+'\t'+ruleWire(p.model))].join('\n')
 }
@@ -39,6 +40,7 @@ function profileBar(){
  return `<div class="profileBar"><span class="profileLabel">方案</span>
   <select id="profilePick" aria-label="当前分流方案" ${hide?'disabled':''}>${assetOptions(options,String(profiles.index))}</select>
   ${button('profile:manage','管理','settings','',hide)}
+  ${button('archive:list','历史','history','',hide||ruleUI.locked)}
   ${title?tag(title,'amber'):''}
   <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查'],'profile:view:',profiles.view)}
  </div>${ruleUI.locked?'<div class="warning">本机方案无法读取。为保留原文件，本次禁止保存。</div>':''}`
@@ -90,7 +92,7 @@ function profileAction(key){
 function rulePage(){
  const view=profiles.view
  const hidden=hide&&view!==0
- return profileBar()+(hidden?`<section class="panel assetEmpty">${icon('hidden',32)}<h2>分流详情已隐藏</h2><p>关闭标题栏的遮罩后可查看方案和试算结果。</p></section>`:
+ return profileBar()+(journal.rollback&&!hide?restoreBanner():'')+(hidden?`<section class="panel assetEmpty">${icon('hidden',32)}<h2>分流详情已隐藏</h2><p>关闭标题栏的遮罩后可查看方案和试算结果。</p></section>`:
  [ruleEditorPage,diffPage,batchPage,preflightPage][view]())
 }
 function ruleBind(){
@@ -149,7 +151,7 @@ function diffPage(){
  <div class="hint">${icon('info',16)}只比较进程名、启用状态和路径，不计规则顺序。停用或未列出的应用使用默认路径。</div>`
 }
 function batchPage(){
- return `<section class="panel"><div class="reviewTop">${baselineMenu()}${tag('本地试算','teal')}</div>
+ return `<section class="panel"><div class="reviewTop">${baselineMenu()}${button('archive:batch','导出报告','down')}</div>
  <div class="batchLayout"><div class="batchInput">
  <label for="batchNames">进程清单 <small>每行一个，最多 128 行</small></label>
  <textarea id="batchNames" autocomplete="off" spellcheck="false" placeholder="输入 .exe 文件名，或填入两套方案中的应用">${esc(profiles.batch)}</textarea>
@@ -158,22 +160,21 @@ function batchPage(){
  <div class="hint">${icon('lock',16)}试算保留输入顺序，不区分大小写。重复行单独计算。清单仅在本次会话使用。</div>`
 }
 function renderBatch(){
- const lines=profiles.batch.split(/\r?\n/).map((s,i)=>({name:s.trim(),line:i+1})).filter(x=>x.name)
- if(lines.length>128||profiles.batch.length>10000){
+ const lines=batchLines()
+ document.querySelector('[data-act="archive:batch"]').disabled=!lines?.length
+ if(!lines){
   $('batchReport').innerHTML='<div class="emptyReview">清单超过 128 个非空行或 10000 个字符，请分批试算。</div>';return
  }
- const source=baseline().model,target=currentProfile().model
  let changed=0,invalid=0,defaults=0
- const rows=lines.map(({name,line})=>{
-  const a=routeLookup(source,name),b=routeLookup(target,name)
-  if(!a||!b){
+ const rows=lines.map(({name,line,from,to,rule})=>{
+  if(!name){
    invalid++
    return `<div class="batchRow badRow"><b>第 ${line} 行</b><span>文件名无效，请使用单个 .exe 文件名</span></div>`
   }
-  if(a.target!==b.target)changed++
-  if(b.index===-1)defaults++
-  return `<div class="batchRow ${a.target!==b.target?'different':''}"><b title="${esc(name)}">${esc(name)}</b>
-   ${routeBadge(a.target)}${icon('arrow',14)}${routeBadge(b.target)}<span>${b.index===-1?'默认路径':'第 '+(b.index+1)+' 条'}</span></div>`
+  if(from!==to)changed++
+  if(!rule)defaults++
+  return `<div class="batchRow ${from!==to?'different':''}"><b title="${esc(name)}">${esc(name)}</b>
+   ${routeBadge(from)}${icon('arrow',14)}${routeBadge(to)}<span>${!rule?'默认路径':'第 '+rule+' 条'}</span></div>`
  }).join('')
  $('batchReport').innerHTML=`<div class="batchSummary">${lines.length} 条输入　·　${changed} 条改道　·　${defaults} 条默认　·　${invalid} 条无效</div>
  <div class="batchRow tableTitle"><span>应用程序</span><span>基准</span><span></span><span>当前</span><span>匹配来源</span></div>
@@ -189,7 +190,7 @@ function preflightPage(){
   <p>手动填写已有名称，用逗号分隔。仅核对引用，不读取配置文件。</p>
   <label for="controlName">需保持连接的应用</label><input id="controlName" maxlength="63" autocomplete="off" value="${esc(profiles.control)}">
   <p>初始值为示例进程名。此处按名称试算，不会识别应用的实际连接。</p>
-  ${button('page9','查看网络诊断','radar','textBtn')}</section>
+  <div class="labActions">${button('archive:case','隔离校验','shield')}${button('page9','网络诊断','radar','textBtn')}</div></section>
  <section class="panel" id="preflightReport" aria-live="polite"></section></div>
  <div class="hint">${icon('lock',16)}此处只做静态检查。未调用代理内核、访问端口或验证模型响应。不会应用方案。</div>`
 }

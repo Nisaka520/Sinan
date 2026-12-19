@@ -16,6 +16,9 @@ node_modules/
 *.db
 *.db-*
 *.rdassets
+rule-history.bin
+rulesets.bin
+rules.bin
 __pycache__/
 *.pyc
 *.next

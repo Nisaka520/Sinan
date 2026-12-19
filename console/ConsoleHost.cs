@@ -61,6 +61,7 @@ internal sealed partial class ConsoleHost:Form {
             if(File.Exists(catalogFile))File.Delete(catalogFile);
             if(File.Exists(DraftFile))File.Delete(DraftFile);
             if(File.Exists(RuleFile))File.Delete(RuleFile);
+            if(File.Exists(JournalFile))File.Delete(JournalFile);
         };
         ShowInTaskbar=false;Opacity=0;
 #endif
@@ -118,7 +119,7 @@ internal sealed partial class ConsoleHost:Form {
             try{cmd=e.TryGetWebMessageAsString();}catch{return;}
             if(String.IsNullOrEmpty(cmd)||cmd.Length>38006)return;
             int limit=cmd.StartsWith("inv:",StringComparison.Ordinal)?8192:cmd.StartsWith("report|",StringComparison.Ordinal)?1024:
-                      cmd.StartsWith("draft|",StringComparison.Ordinal)?38006:256;
+                      cmd.StartsWith("batch|",StringComparison.Ordinal)?16000:cmd.StartsWith("draft|",StringComparison.Ordinal)?38006:256;
             if(cmd.Length>limit)return;
             // Dispatch after the WebView callback returns. Native modal dialogs require a free message loop.
             BeginInvoke((Action)(async delegate{try{await Dispatch(cmd);}catch{Error("未能完成操作，请刷新后重试。");}}));
@@ -233,6 +234,14 @@ internal sealed partial class ConsoleHost:Form {
         }
         if(!ready)return;
         if(command.StartsWith("draft|",StringComparison.Ordinal)){WriteRules(command.Substring(6));return;}
+        if(command.StartsWith("version|",StringComparison.Ordinal)){ReviewRules(command.Substring(8));return;}
+        if(command.StartsWith("prune|",StringComparison.Ordinal)){WriteRules(command.Substring(6),true);return;}
+        if(command.StartsWith("batch|",StringComparison.Ordinal)||command.StartsWith("case|",StringComparison.Ordinal)){
+#if !DECKTEST
+            SavePolicyFile(command);
+#endif
+            return;
+        }
         if(command.StartsWith("inv:",StringComparison.Ordinal)){Inventory(command);return;}
         if(command.StartsWith("report|",StringComparison.Ordinal)){
 #if !DECKTEST

@@ -79,6 +79,40 @@ internal sealed partial class ConsoleHost {
             }
         }finally{if(File.Exists(file))File.Delete(file);}
     }
+    static void TestJournal(string file,string large){
+        var rows=RuleJournal.Read(file);
+        RequireTest(rows.Length==0,"empty history");
+        for(int i=0;i<12;i++)
+            rows=RuleJournal.Update(file,rows,i+large.Substring(2),false);
+        var stale=RuleJournal.Read(file);
+        RequireTest(stale.Length==10&&stale[0].wire==large&&stale.Last().wire.StartsWith("2\n"),"history retention");
+        RequireTest(!Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains("worker1.exe"),"history encryption");
+        rows=RuleJournal.Update(file,rows,large,false);
+        RequireTest(rows[1].id==stale[1].id,"duplicate head");
+        Reject(()=>RuleJournal.Update(file,stale,large,true));
+        Reject(()=>RuleJournal.Update(file,stale,"0\n旧\tDIRECT",false));
+        Reject(()=>RuleJournal.Update(file,rows,"0\n旧\tDIRECT",true));
+        var compact=RuleJournal.Update(file,rows,large,true);
+        RequireTest(RuleJournal.Read(file).Single().wire==large,"prune retains only latest");
+        Reject(()=>RuleJournal.Update(file,rows,large,false));
+        Reject(()=>RuleJournal.Update(file,compact,large,true));
+        byte[] bad=File.ReadAllBytes(file);
+        bad[bad.Length-1]^=1;
+        File.WriteAllBytes(file,bad);
+        bool stopped=false;
+        try{RuleJournal.Update(file,compact,large,false);}catch(CryptographicException){stopped=true;}
+        RequireTest(stopped&&File.ReadAllBytes(file).SequenceEqual(bad),"corrupt history preserved");
+        string ext;bool named;
+        var csv=TrialFile("csv|0|1,PROXY,DIRECT,0,;2;4,DIRECT,REJECT,1,",out ext,out named);
+        RequireTest(ext=="csv"&&!named&&Encoding.UTF8.GetString(csv)=="\uFEFFline,from,to,rule,name\r\n1,PROXY,DIRECT,0,\r\n2,,,,\r\n4,DIRECT,REJECT,1,\r\n","exact CSV");
+        foreach(string input in new[]{"sql|0|1","csv|0|","csv|1|0","json|1|1;1","csv|0|3;1","csv|0|1,PROXY,DIRECT,0,a.exe",
+            "csv|1|1,DIRECT,PROXY,32,=bad.exe","json|1|1,DIRECT,PROXY,32,../a.exe","csv|0|1,DIRECT,REJECT,0,",
+            "csv|0|2,PROXY,DIRECT,33,","json|1|3,PROXY,bad,1,a.exe","json|0|"+String.Join(";",Enumerable.Range(1,129))})
+            Reject(()=>TrialFile(input,out ext,out named));
+        Reject(()=>CaseFile("REJECT"));Reject(()=>CaseFile("DIRECT,PROXY,x.exe"));
+        Reject(()=>CaseFile("DIRECT"+String.Concat(Enumerable.Repeat(",PROXY",33))));
+        RequireTest(Encoding.UTF8.GetString(CaseFile("PROXY")).Contains("\"targets\":[]"),"no enabled rules");
+    }
     static void TestTransfer(){
         string path=Path.GetFullPath(Path.Combine("work","transfer-"+Guid.NewGuid().ToString("N")));
         try{
@@ -99,6 +133,7 @@ internal sealed partial class ConsoleHost {
             string many=String.Join("",Enumerable.Range(1,32).Select(i=>"|1,worker"+i+".exe,DIRECT"));
             string max="11"+String.Join("",Enumerable.Range(1,12).Select(i=>"\n计划"+i+"\tPROXY"+many));
             RequireTest(max.Length>8192&&RuleCollection.Validate(max)==12,"collection limit");
+            TestJournal(path+".history",max);
             Reject(()=>RuleCollection.Validate(max+"\n计划13\tDIRECT"));
             RuleCollection.Save(target,null,sets);
             Reject(()=>RuleCollection.Save(target,null,max));
@@ -148,7 +183,7 @@ internal sealed partial class ConsoleHost {
             Reject(()=>Harness("257,0,0,0|"+checks));Reject(()=>Harness("8,1,9,0|"+checks+",token"));
             Reject(()=>Harness("8,1,9,0|"+checks.Replace("blocked","user@example")));
         }finally{
-            foreach(string suffix in new[]{".db","-copy.db",".rdassets",".draft",".sets"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            foreach(string suffix in new[]{".db","-copy.db",".rdassets",".draft",".sets",".history"})if(File.Exists(path+suffix))File.Delete(path+suffix);
         }
     }
     async Task TestAssetPage(){
@@ -176,6 +211,10 @@ internal sealed partial class ConsoleHost {
         RuleDraft.Save(DraftFile,"DIRECT|1,legacy.exe,DIRECT");
         ReadRules();
         await Expect("ruleUI.legacy && ruleUI.model.rules[0].name==='legacy.exe'");
+        const string prior="0\n旧方案\tDIRECT|1,legacy.exe,DIRECT";
+        RuleCollection.Save(RuleFile,null,prior);
+        ReadRules();
+        await Expect("ruleUI.legacy && currentProfile().name==='旧方案' && journal.versions.length===1");
         await core.ExecuteScriptAsync("act('profile:manage');act('profile:new');$('profileName').value='测试二';act('profile:commit:new')");
         await Expect("profiles.list.length===2 && profiles.index===1 && !ruleUI.model.rules.length");
         await core.ExecuteScriptAsync("act('rule:new');$('procInput').value='test.exe';act('rule:store:-1');act('rule:format:1')");
@@ -183,18 +222,43 @@ internal sealed partial class ConsoleHost {
         await core.ExecuteScriptAsync("act('rule:toggle:0');act('rule:save')");
         await Expect("!ruleUI.legacy && ruleUI.saved===profilesWire() && ruleWire()==='DIRECT|0,test.exe,PROXY'");
         RequireTest(RuleDraft.Read(DraftFile)=="DIRECT|1,legacy.exe,DIRECT","read-only migration");
+        RequireTest(RuleCollection.Read(RuleFile)==prior&&RuleJournal.Read(JournalFile).Last().wire==prior,"sets migration");
         await core.ExecuteScriptAsync("installProfiles(0,[['空',blankRules()]]);ruleUI.saved=null");
         ReadRules();
         await Expect("profiles.list.length===2 && profiles.index===1 && !ruleUI.model.rules[0].enabled && profilesWire()===ruleUI.saved");
         await core.ExecuteScriptAsync("act('profile:view:2');$('batchNames').value='test.exe';$('batchNames').dispatchEvent(new Event('input'))");
         await Expect("$('batchReport').innerText.includes('默认路径')");
+        await core.ExecuteScriptAsync("profiles.batch='test.exe\\n\\n=x.exe\\nlegacy.exe';act('archive:batch')");
+        string ext;bool named;
+        foreach(string format in new[]{"csv","json"})foreach(bool names in new[]{true,false}){
+            await core.ExecuteScriptAsync("$('batchType').value='"+format+"';$('batchNamesOpt').checked="+(names?"true":"false")+";$('batchType').onchange()");
+            string input=json.Deserialize<string>(await core.ExecuteScriptAsync("journal.exported.wire.slice(6)"));
+            string result=Encoding.UTF8.GetString(TrialFile(input,out ext,out named));
+            RequireTest(ext==format&&named==names&&!result.Contains("=x.exe"),"report options");
+            if(format=="csv")RequireTest(result=="\uFEFF"+json.Deserialize<string>(await core.ExecuteScriptAsync("journal.exported.text")),"CSV preview");
+            else await Expect("(()=>{let a="+result+",b=JSON.parse(journal.exported.text);return a.schema===b.schema && a.source===b.source && a.includesNames===b.includesNames && a.rows.length===3 && a.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===b.rows[i][k]))})()");
+        }
+        await core.ExecuteScriptAsync("act('dismiss')");
         await core.ExecuteScriptAsync("act('profile:view:3')");
         await Expect("document.querySelector('[data-id=engine]').dataset.status==='unknown'");
+        await core.ExecuteScriptAsync("act('archive:case')");
+        var sample=CaseFile(json.Deserialize<string>(await core.ExecuteScriptAsync("journal.exported.wire.slice(5)")));
+        await Expect("JSON.stringify(JSON.parse(journal.exported.text))===JSON.stringify("+Encoding.UTF8.GetString(sample)+")");
+        await core.ExecuteScriptAsync("act('dismiss')");
         await core.ExecuteScriptAsync("act('profile:view:0');installProfiles(11,Array.from({length:12},(_,i)=>['方案'+i,{fallback:'DIRECT',rules:Array.from({length:32},(_,j)=>({name:'sample-process-'+j+'.exe',target:'PROXY',enabled:true}))}]));act('rule:save')");
         await Expect("profilesWire().length>8192 && ruleUI.saved===profilesWire()");
         await core.ExecuteScriptAsync("installProfiles(0,[['空',blankRules()]]);ruleUI.saved=null");
         ReadRules();
         await Expect("profiles.list.length===12 && profiles.index===11 && profiles.list.every(p=>p.model.rules.length===32) && ruleUI.saved===profilesWire()");
+        await Expect("journal.versions.length===3 && journal.versions[2].when===0");
+        await core.ExecuteScriptAsync("act('archive:list')");
+        await Expect("journal.wire && $('revPreview').innerText.includes('测试二')");
+        await core.ExecuteScriptAsync("act('archive:restore')");
+        await Expect("profiles.list.length===2 && profiles.index===1 && ruleUI.saved!==profilesWire()");
+        RequireTest(RuleJournal.Read(JournalFile).Length==3,"restore changes editor only");
+        await core.ExecuteScriptAsync("act('archive:undo');act('archive:list');act('archive:prune');act('archive:confirmPrune')");
+        await Expect("journal.versions.length===1 && profiles.list.length===12 && ruleUI.saved===profilesWire() && !$('modal').open");
+        RequireTest(RuleJournal.Read(JournalFile).Length==1&&RuleCollection.Read(RuleFile)==prior,"old file untouched");
         await core.ExecuteScriptAsync("act('page0')");
     }
 }

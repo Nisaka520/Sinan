@@ -1,0 +1,10 @@
+{
+  "schema": "RouteDeck.CoreCase/1",
+  "fallback": "DIRECT",
+  "targets": [
+    "PROXY",
+    "DIRECT",
+    "PROXY",
+    "REJECT"
+  ]
+}

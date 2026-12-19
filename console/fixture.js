@@ -1,5 +1,12 @@
 'use strict'
 window.sampleDeck=(()=>{
+ let versions=[],turn=0
+ function remember(wire,when){
+  if(versions[0]?.wire===wire)return
+  versions.unshift({id:String(++turn),when,wire,count:wire.split('\n').length-1,rules:wire.split('|').length-1})
+  versions=versions.slice(0,10)
+ }
+ const metadata=()=>versions.map(({wire,...rest})=>rest)
  let plans=[{gateway:'192.0.2.1',dns:['192.0.2.1']},{gateway:'192.0.2.50',dns:['192.0.2.50','192.0.2.1']}]
  const state={name:'以太网 2',index:8,guid:'8a4c2b10-9f11-4e2a-9b01-000000008f3a',ip:'192.0.2.57',prefix:24,manual:true,hardware:true,active:[{gateway:'192.0.2.50',metric:1}],dns:['192.0.2.50','192.0.2.1'],v6Gateway:['fe80::1'],v6Dns:['2001:db8::1']}
  let revision=0,seed=22,buf=[],count=0,received=983014010,sent=224103763
@@ -29,6 +36,19 @@ window.sampleDeck=(()=>{
  }
  const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
  return {receive(cmd,emit){
+  if(cmd.startsWith('draft|')){
+   remember(cmd.slice(6),Date.now())
+   return emit({kind:'ruleNotice',saved:cmd.slice(6),versions:metadata(),text:'已暂存版本，刷新后重置'})
+  }
+  if(cmd.startsWith('version|')){
+   const r=versions.find(v=>v.id===cmd.slice(8))
+   if(r)emit({kind:'ruleVersion',id:r.id,wire:r.wire})
+   return
+  }
+  if(cmd.startsWith('prune|')){
+   versions=versions.slice(0,1)
+   return emit({kind:'rulePruned',versions:metadata()})
+  }
   if(cmd.startsWith('inv:'))return window.assetSample(cmd,emit)
   let [op,...args]=cmd.split('|')
   const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
@@ -42,6 +62,10 @@ window.sampleDeck=(()=>{
    ])
    profiles.batch='browser.exe\nmeeting.exe\nsync.exe\nupdater.exe\nmusic.exe\neditor.exe'
    profiles.outputs=['PROXY','DIRECT, PROXY']
+   remember('0\n日常办公\tDIRECT|1,meeting.exe,DIRECT',Date.now()-7200000)
+   remember(profilesWire().split('\n').slice(0,3).join('\n'),Date.now()-3600000)
+   remember(profilesWire(),Date.now())
+   emit({kind:'ruleDraft',versions:metadata(),saved:profilesWire()})
    window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()

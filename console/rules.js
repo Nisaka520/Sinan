@@ -66,6 +66,7 @@ function ruleWire(model=ruleUI.model){
  return [d.fallback,...d.rules.map(r=>[Number(r.enabled),r.name,r.target].join(','))].join('|')
 }
 function receiveRules(m){
+ if(m.versions)journal.versions=m.versions
  if(m.kind==='ruleDraft'){
   loadProfiles(m.saved);ruleUI.legacy=!!m.legacy
  }
@@ -73,6 +74,7 @@ function receiveRules(m){
  if(m.saved){
   ruleUI.saved=m.saved
   if(m.kind==='ruleNotice'){
+   journal.rollback=null
    ruleUI.legacy=false
    if(m.saved===profilesWire())for(const p of profiles.list){p.base=cloneRules(p.model);p.original=p.name}
   }
@@ -89,7 +91,7 @@ function ruleUpdate(next){
 }
 function ruleHeading(){
  const same=!ruleUI.legacy&&ruleUI.saved===profilesWire()
- const save=demo?'':button('rule:save',same?'已保存':'保存全部','save','',hide||ruleUI.locked||same)
+ const save=button('rule:save',same?(demo?'已暂存':'已保存'):(demo?'暂存版本':'保存全部'),'save','',hide||ruleUI.locked||same)
  if(profiles.view)return button('profile:view:0','返回编辑','back')+save
  return button('rule:undo','撤销','history','',hide||!ruleUI.past)+button('rule:import','导入片段','files','',hide)+save+
  button('rule:new','添加规则','plus','primary',hide||ruleUI.model.rules.length>=32)
@@ -139,7 +141,7 @@ function ruleAction(key){
  if(hide&&op!=='format')return toast('请先关闭遮罩再操作')
  try{
   switch(op){
-  case 'save':if(!demo&&!ruleUI.locked)send('draft|'+profilesWire());break
+  case 'save':if(!ruleUI.locked)send('draft|'+profilesWire());break
   case 'format':ruleUI.format=i;draw();break
   case 'undo':if(ruleUI.past){ruleUI.model=ruleUI.past;ruleUI.past=null;draw()}break
   case 'new':ruleEditor(-1);break

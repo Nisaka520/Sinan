@@ -72,6 +72,7 @@ internal static class RuleCollection {
             Validate(text);return text;
         }finally{Array.Clear(bytes,0,bytes.Length);}
     }
+#if DECKTEST
     internal static void Save(string file,string expected,string value){
         Validate(value);
         byte[] cipher=ProtectedData.Protect(Encoding.UTF8.GetBytes(value),Context,DataProtectionScope.CurrentUser);
@@ -91,6 +92,7 @@ internal static class RuleCollection {
             }
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
+#endif
 }
 internal sealed partial class ConsoleHost {
     string DraftFile {
@@ -110,33 +112,6 @@ internal sealed partial class ConsoleHost {
             return Path.Combine(Path.GetDirectoryName(catalogFile),"rulesets.bin");
 #endif
         }
-    }
-    bool rulesReadable;
-    string lastCollection;
-    void ReadRules(){
-        rulesReadable=false;
-        try{
-            lastCollection=RuleCollection.Read(RuleFile);
-            string previous=lastCollection==null?RuleDraft.Read(DraftFile):null;
-            string saved=previous==null?lastCollection:"0\n原有草稿\t"+previous;
-            if(saved!=null)Emit(new{kind="ruleDraft",saved,legacy=previous!=null});
-            rulesReadable=true;
-        }catch{Emit(new{kind="ruleNotice",locked=true,text="无法读取分流方案，已锁定保存并保留原文件。"});}
-    }
-    void WriteRules(string value){
-        inDialog=true;
-        try{
-            Catalog.Check(rulesReadable,"未能读取现有方案，已阻止覆盖。");
-            int count=RuleCollection.Validate(value);
-#if !DECKTEST
-            if(!Ask("在本机保存全部 "+count+" 套分流方案及当前选择？\n\n这将替换已保存的多方案文件，包含停用项和删除操作。旧版草稿保持原样。保存不会启动代理或改变网络。","枢径  /  保存全部方案"))return;
-#endif
-            RuleCollection.Save(RuleFile,lastCollection,value);
-            lastCollection=value;
-            Emit(new{kind="ruleNotice",text="已在本机加密保存 "+count+" 套分流方案",saved=value});
-        }catch(InventoryIssue e){Emit(new{kind="ruleNotice",text=e.Message});}
-         catch{Emit(new{kind="ruleNotice",text="分流方案保存失败，原文件已保留。"});}
-        finally{inDialog=false;}
     }
 }
 }

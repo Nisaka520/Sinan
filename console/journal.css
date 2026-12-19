@@ -1,0 +1,39 @@
+.archiveHead,.exportHead,.restoreBanner,.labActions,.revTitle,.revList button>span{display:flex;align-items:center;gap:10px}
+.archiveHead,.exportHead{margin-bottom:13px}
+.archiveHead button,.restoreBanner button,.exportHead small{margin-left:auto}
+.restoreBanner{background:#30291f;border:1px solid #624924;border-radius:6px;padding:5px 14px;color:#efb361;font-size:12px}
+.revGrid{display:grid;grid-template-columns:202px minmax(0,1fr);border:1px solid var(--border-strong);border-radius:7px;overflow:hidden;min-height:242px}
+.revList{border-right:1px solid var(--border-strong);background:#1b1d21;max-height:min(350px,47vh);overflow:auto;scrollbar-width:thin}
+.revList button{display:grid;width:100%;text-align:left;justify-content:stretch;gap:7px;border-radius:0;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 13px;min-height:68px}
+.revList button[aria-pressed=true]{background:#31291f;box-shadow:inset 3px 0 var(--accent-split);color:#f0b158}
+.revList button>span{font:13px var(--font-mono);justify-content:space-between}
+.revList button:focus-visible{outline-offset:-3px}
+#revPreview{padding:14px;min-width:0}
+.revTitle{justify-content:space-between}
+.revProfiles{margin-block:10px;max-height:min(224px,29vh);overflow:auto;scrollbar-width:thin}
+.revProfile{display:grid;grid-template-columns:minmax(0,1fr) 98px 54px;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}
+.revProfile>span:first-child{overflow-wrap:anywhere}
+.revProfile .icon{color:#45c4ac}
+.revProfile .tag{justify-content:center}
+.revProfile small{font-size:11px}
+#revPreview p{margin-bottom:0;color:var(--text-secondary)}
+.exportHead label{font-size:12px}
+.exportHead input{vertical-align:middle}
+#batchPreview,#casePreview{max-height:38vh}
+#casePreview{user-select:text}
+.labActions{flex-wrap:wrap}
+.profileBar .tag{white-space:nowrap}
+@media(max-width:1000px){
+ .profileBar>button{padding-inline:9px;gap:5px}
+ .profileBar>.seg button{padding-inline:8px}
+ .profileBar .tag{display:none}
+ .profileBar select{max-width:157px}
+}
+@media(max-height:650px){
+ .revList{max-height:223px}
+ .revGrid{min-height:198px}
+ #revPreview{padding:10px}
+ .revProfiles{max-height:125px}
+ .revList button{padding-block:8px;min-height:57px}
+ dialog:has(.revGrid) .dialogEnd{position:sticky;bottom:0}
+}
