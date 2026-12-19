@@ -13,7 +13,13 @@ $LASTEXITCODE
 
 返回码为 `0` 表示验证通过。验证其他文件时，只替换命令里的 ZIP 路径。例如在解压目录中可以改为 `.\RouteDeck.Console.exe` 或 `.\Setup.ps1`。若验证失败，请先核对路径、网络、登录状态和版本。仍无法验证时，请暂停运行并从[发布页](https://github.com/Nisaka520/Sinan/releases)重新下载。
 
-## 签名范围
+## 0.36.0 预发布版
+
+验证切换版时，将上方命令的文件名换成 `Sinan-Switch-0.36.0-x64.zip` 或解压后的 `Sinan.Switch.exe`。如需限定本次签名所用的源码提交，在命令末尾加上 `--source-digest 12d31bf1b8e73e8380997a761682c19f69f837e8`。本地单独生成的实机验收包不属于 GitHub 发布附件。
+
+[本次签名任务](https://github.com/Nisaka520/Sinan/actions/runs/50468518482) 核对全部 51 个发布附件，包括本次 10 个。内容相同的文件共用摘要。三组签名覆盖 [49 个发布附件摘要](https://github.com/Nisaka520/Sinan/attestations/83855125)、[199 个归档内容摘要](https://github.com/Nisaka520/Sinan/attestations/83855131) 和 [341 个程序及脚本摘要](https://github.com/Nisaka520/Sinan/attestations/83855137)。已在本机核对三个签名中的摘要清单，原始切换版 ZIP 验签通过，修改后的副本被拒绝。
+
+## 历史签名范围
 
 2026-12-19 对 v0.1.0 至 v0.34.4 共 33 个已发布版本补签。相同内容复用一条摘要。点击下表的记录可查看 GitHub 保存的签名证明。
 
