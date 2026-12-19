@@ -63,6 +63,10 @@ function inspectLine(proxy,groupId,candidateId,context={}){
  if(context.match!==true)block('path','当前 IPv4 路径未匹配本机保护基准。')
  if(context.pending)block('pending','有待处理的恢复快照，请先在断网保护中核对。')
  if(context.local==='other')block('other','本机监测发现应用使用其他 IPv4 下一跳。')
+ if(context.local==='v6other')block('v6other','本机监测发现 IPv6 目标的路由指向其他网卡。')
+ if(context.local==='read'||context.local==='drift')block('localRead','本机路径核对未完成，请重新读取本机连接。')
+ if(context.local==='stale')review('localAge','本机路径样本已超过 5 分钟，请重新核对。')
+ if(context.udpDirect>0)review('udpDirect','网关见到同一来源地址的 UDP 直连，具体应用未知。')
  if(context.local==='v6'||context.local==='scope')review('coverage','本机监测发现 IPv6 或未核实的连接。')
  if(context.stale||age===null||age>lineAgeLimit)block('stale','联查快照已过期或时间无法确认，请重新联查。')
 
@@ -135,9 +139,18 @@ function inspectLine(proxy,groupId,candidateId,context={}){
 
 function lineReviewContext(sample){
  const age=Number.isFinite(sample?.at)?(Date.now()-sample.at)/1000:null
+ const recent=typeof observation==='object'?observation:null
+ let local=typeof watch==='object'?watch.local.finding?.code:null
+ if(recent?.error)local='read'
+ else if(recent?.counts){
+  const elapsed=Date.now()-recent.at
+  local=elapsed<0||elapsed>300000?'stale':recent.counts[1]?'other':
+   recent.apps?.some(a=>a.v6Other>0)?'v6other':recent.counts[2]||recent.ipv6?.[4]?'v6':
+   !recent.ipv6||recent.more||recent.counts[3]||recent.counts[4]?'scope':null
+ }
  return {match:reference[0]==='match',pending:snapshot==='pending',ready:!!state&&!loading&&!problem,
   stale:age===null||age<0||age>lineAgeLimit,age,counts:sample?.counts,skipped:sample?.skipped,
-  forward:sample?.stats?.[0],mihomo:sample?.states?.[0],local:typeof watch==='object'?watch.local.finding?.code:null}
+  forward:sample?.stats?.[0],udpDirect:sample?.udp?.[1],mihomo:sample?.states?.[0],local}
 }
 const lineTypeLabels={
  selector:'Selector',urltest:'URLTest',fallback:'Fallback',loadbalance:'LoadBalance',relay:'Relay',

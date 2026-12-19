@@ -17,6 +17,7 @@ internal sealed class WatchFinding {
         if(sample==null)return new WatchFinding("read","warn","无法读取当前路径");
         int[] c=sample.counts;
         if(c[1]>0)return new WatchFinding("other","bad","应用连接使用其他 IPv4 下一跳");
+        if(sample.apps!=null&&sample.apps.Any(a=>a.v6Other>0))return new WatchFinding("v6other","bad","IPv6 目标的本机路由指向其他网卡");
         if(c[2]>0||(sample.ipv6!=null&&sample.ipv6[4]>0))return new WatchFinding("v6","warn","应用存在 IPv6 连接");
         if(c[3]+c[4]+sample.more>0||sample.ipv6==null)return new WatchFinding("scope","warn","部分连接或 IPv6 条件未核实");
         if(c[0]==0)return new WatchFinding("empty","idle","本次未见应用连接");
@@ -33,6 +34,7 @@ internal sealed class WatchFinding {
         if(g.stats[5]>=90)return new WatchFinding("disk","warn","根分区占用达到 90%");
         if(g.stats[4]>=90)return new WatchFinding("memory","warn","内存占用达到 90%");
         if(g.cpu>=90)return new WatchFinding("cpu","warn","CPU 占用达到 90%");
+        if(g.udp!=null&&g.udp[1]>0)return new WatchFinding("udpDirect","warn","来源地址有 UDP 直连记录，应用归属未知");
         if(g.status=="empty")return new WatchFinding("empty","idle","未见可比对的 IPv4 连接");
         if(c==null||g.status!="ok")return new WatchFinding("audit","warn","无法确认 Mihomo 出口");
         if(c[3]+c[4]+g.skipped>0)return new WatchFinding("incomplete","warn","部分连接未核实");

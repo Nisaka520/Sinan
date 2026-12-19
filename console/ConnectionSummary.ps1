@@ -48,22 +48,71 @@ if ($fields[5] -eq 'pairs') {
     return
 }
 $destinations=@($selected | Select-Object -ExpandProperty RemoteAddress -Unique)
-$via=0
-$other=0
-$v6=0
-$loop=0
-$unknown=0
+$totals=@{via=0;other=0;v6=0;loop=0;unknown=0}
+$byTarget=@{}
 foreach ($target in ($destinations | Select-Object -First 32)) {
+    $kind='unknown'
+    $v6Other=$null
     try {
         $ip=[ipaddress]$target
         if ($ip.IsIPv4MappedToIPv6) {$ip=$ip.MapToIPv4()}
-        if ([ipaddress]::IsLoopback($ip)) {$loop++;continue}
-        if ($ip.AddressFamily -eq 'InterNetworkV6') {$v6++;continue}
-        $best=@(Find-NetRoute -RemoteIPAddress $ip.ToString() | Where-Object {$_.PSObject.Properties.Name -contains 'NextHop'})
-        if ($best.Count -ne 1) {$unknown++;continue}
-        if ($best[0].NextHop -eq $gateway.ToString() -and $best[0].InterfaceIndex -eq $idx) {$via++}else{$other++}
-    }catch{$unknown++}
+        if ([ipaddress]::IsLoopback($ip)) {$kind='loop'}
+        elseif ($ip.AddressFamily -eq 'InterNetworkV6') {
+            $kind='v6'
+            $best=@(Find-NetRoute -RemoteIPAddress $ip.ToString() | Where-Object {$_.PSObject.Properties.Name -contains 'NextHop'})
+            if ($best.Count -eq 1 -and $best[0].InterfaceIndex -gt 0) {$v6Other=[int]($best[0].InterfaceIndex -ne $idx)}
+        } else {
+            $best=@(Find-NetRoute -RemoteIPAddress $ip.ToString() | Where-Object {$_.PSObject.Properties.Name -contains 'NextHop'})
+            if ($best.Count -eq 1 -and $best[0].InterfaceIndex -gt 0) {
+                $kind=if ($best[0].NextHop -eq $gateway.ToString() -and $best[0].InterfaceIndex -eq $idx) {'via'}else{'other'}
+            }
+        }
+    }catch{}
+    $totals[$kind]++
+    $byTarget[$target]=@{Kind=$kind;V6Other=$v6Other}
 }
+$appStats=@(0..2 | ForEach-Object {
+    @{App=$_;via=0;other=0;v6=0;loop=0;unknown=0;udp4=0;udp6=0;V6Other=0}
+})
+foreach ($row in $selected) {
+    $stat=$appStats[$apps[[int]$row.OwningProcess]]
+    $answer=$byTarget[[string]$row.RemoteAddress]
+    if (!$answer) {
+        $stat.unknown++
+        $ip=$null
+        if ([ipaddress]::TryParse([string]$row.RemoteAddress,[ref]$ip) -and
+            $ip.AddressFamily -eq 'InterNetworkV6' -and !$ip.IsIPv4MappedToIPv6 -and ![ipaddress]::IsLoopback($ip)) {
+            $stat.V6Other=$null
+        }
+        continue
+    }
+    $stat[$answer.Kind]++
+    if ($answer.Kind -eq 'v6') {
+        if ($null -eq $answer.V6Other) {$stat.V6Other=$null}
+        elseif ($null -ne $stat.V6Other) {$stat.V6Other+=$answer.V6Other}
+    }
+}
+if ($apps.Count) {
+    try {
+        foreach ($row in @(Get-NetUDPEndpoint -ErrorAction Stop)) {
+            $owner=[int]$row.OwningProcess
+            if (!$apps.ContainsKey($owner)) {continue}
+            $ip=[ipaddress]$row.LocalAddress
+            if ($ip.IsIPv4MappedToIPv6) {$ip=$ip.MapToIPv4()}
+            if ([ipaddress]::IsLoopback($ip)) {continue}
+            $stat=$appStats[$apps[$owner]]
+            if ($ip.AddressFamily -eq 'InterNetworkV6') {$stat.udp6++}
+            else {$stat.udp4++}
+        }
+    } catch {
+        foreach ($stat in $appStats) {$stat.udp4=$null;$stat.udp6=$null}
+    }
+}
+$appInfo=($appStats | ForEach-Object {
+    ($_.App,$_.via,$_.other,$_.v6,$_.loop,$_.unknown,$_.udp4,$_.udp6,$_.V6Other | ForEach-Object {
+        if ($null -eq $_) {'-'}else{$_}
+    }) -join ','
+}) -join ';'
 $peer='unknown'
 $v6info='-|-|-|-|-'
 try {
@@ -93,4 +142,4 @@ try {
 }catch{$peer='unknown'}
 Assert-ReferencePath
 $remaining=[Math]::Max(0,$destinations.Count-32)
-[Console]::Out.WriteLine((@($via,$other,$v6,$loop,$unknown,$remaining,$peer,$v6info) -join '|'))
+[Console]::Out.WriteLine((@($totals.via,$totals.other,$totals.v6,$totals.loop,$totals.unknown,$remaining,$peer,$v6info,$appInfo) -join '|'))

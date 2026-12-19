@@ -30,7 +30,7 @@ window.sampleWatch=(()=>{
   if(n==='0'){end(key);return}
   if(jobs[key])return
   periods[key]=Number(n)
-  const readLocal=()=>send('local','sample',{code:'same',level:'ok',title:'样本下一跳与基准一致'},{counts:[6,0,0,0,0],more:0,peer:'different',ipv6:[1,0,0,0,0]})
+  const readLocal=()=>send('local','sample',{code:'same',level:'ok',title:'样本下一跳与基准一致'},{apps:window.coverageExample.local(false),counts:[6,0,0,0,0],more:0,peer:'different',ipv6:[1,0,0,0,0]})
   if(key==='local'){send(key,'started',null,null);readLocal()}
   else{
    if(!watch.history.length){

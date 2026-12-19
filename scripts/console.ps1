@@ -22,7 +22,7 @@ $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe
     '.\live\HostProbe.cs','.\live\LinuxStatus.cs','.\live\Health.cs','.\console\ConsoleHost.cs','.\console\Catalog.cs','.\console\AssetBridge.cs','.\console\Transfer.cs','.\console\RuleDraft.cs','.\console\RuleJournal.cs','.\console\PolicyFiles.cs'
 & $compiler /define:DECK /out:dist\Console\RouteDeck.Console.exe @common
 if ($LASTEXITCODE -ne 0){throw 'Console build failed'}
-& $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common .\tests\ConsoleChecks.cs .\tests\CatalogChecks.cs .\tests\CloudChecks.cs .\tests\GatewayWatchChecks.cs .\tests\HealthWatchChecks.cs .\tests\AppRouteChecks.cs .\tests\ProxySnapshotChecks.cs .\tests\ProxyChecks.cs
+& $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common .\tests\ConsoleChecks.cs .\tests\CatalogChecks.cs .\tests\CloudChecks.cs .\tests\GatewayWatchChecks.cs .\tests\HealthWatchChecks.cs .\tests\AppRouteChecks.cs .\tests\ProxySnapshotChecks.cs .\tests\ProxyChecks.cs .\tests\TrafficChecks.cs .\tests\CoverageLocalChecks.cs .\tests\CoverageChecks.cs
 if ($LASTEXITCODE -ne 0){throw 'Console checks failed to compile'}
 & $compiler /define:DECK,DECKTEST,DECKREAD /out:work\Console-Test\ReadChecks.exe @common .\tests\ConsoleChecks.cs
 if ($LASTEXITCODE -ne 0){throw 'Read-only console checks failed to compile'}

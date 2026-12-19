@@ -12,7 +12,7 @@ namespace RouteDeckLive {
 internal sealed class GatewayReadingData {
     public string status,kernel;
     public int size,skipped;
-    public int[] counts;
+    public int[] counts,udp;
     public int?[] stats;
     public int? cpu;
     public ProxySnapshot proxy;
@@ -38,13 +38,14 @@ internal sealed partial class ConsoleHost {
         return HostProbe.Script()+
             "if command -v python3 >/dev/null 2>&1; then\npython3 -I -B - <<'RD_COLLECT'\n"+
             Collector("ProbeGateway.py").Replace("__RD_PAIRS__",pairs)+
-            "\nRD_COLLECT\nelse\nprintf 'metrics=-|-|-|-|-|-\\naudit=missing\\nproxy=-\\napps=\\n'\nfi\n";
+            "\nRD_COLLECT\nelse\nprintf 'metrics=-|-|-|-|-|-\\naudit=missing\\nproxy=-\\napps=\\nbytes=\\nudp=-\\n'\nfi\n";
     }
-    internal static GatewayReadingData GatewayResult(string raw,int size,int skipped,string owners=null){
+    internal static GatewayReadingData GatewayResult(string raw,int size,int skipped,string owners=null,bool requireTraffic=false){
         const string error="小主机数据格式无效，未保留结果。";
-        Catalog.Check(!String.IsNullOrEmpty(raw)&&raw.Length<=8192,error);
+        Catalog.Check(!String.IsNullOrEmpty(raw)&&Encoding.UTF8.GetByteCount(raw)<=8192,error);
         var lines=raw.Replace("\r\n","\n").TrimEnd('\n').Split('\n');
-        Catalog.Check(size>=0&&size<=64&&skipped>=0&&lines.Length==(owners==null?8:10)&&
+        bool hasTraffic=owners!=null&&lines.Length==12;
+        Catalog.Check(size>=0&&size<=64&&skipped>=0&&(hasTraffic||!requireTraffic&&lines.Length==(owners==null?8:10))&&
             lines[6].StartsWith("metrics=",StringComparison.Ordinal)&&lines[7].StartsWith("audit=",StringComparison.Ordinal),error);
         var sys=LinuxSnapshot.Parse(String.Join("\n",lines.Take(6)));
         var limits=new[]{1,1,100000000,100000,100,100};
@@ -69,14 +70,27 @@ internal sealed partial class ConsoleHost {
             (status!="empty"||size==0),error);
         ProxySnapshot proxy=null;
         AppRoute[] apps=null;
+        int[] udp=null;
         if(owners!=null){
             ValidateAppRouteOwners(owners,size);
             proxy=ParseProxySnapshot(lines[8]);
-            apps=ParseAppRoutes(owners,lines[9],counts);
+            apps=ParseAppRoutes(owners,lines[9],counts,hasTraffic?lines[10]:null);
             Catalog.Check(status!="ok"||proxy!=null,error);
             Catalog.Check(status!="partial"||proxy==null,error);
         }
-        return new GatewayReadingData{status=status,size=size,skipped=skipped,counts=counts,stats=stats,cpu=cpu,proxy=proxy,apps=apps,
+        if(hasTraffic){
+            Catalog.Check(lines[11].StartsWith("udp=",StringComparison.Ordinal),error);
+            string value=lines[11].Substring(4);
+            if(counts==null)Catalog.Check(value=="-",error);
+            else{
+                const int responseLimit=4*1024*1024;
+                var fieldsUdp=value.Split(',');
+                Catalog.Check(fieldsUdp.Length==4,error);
+                udp=fieldsUdp.Select(v=>NumberField(v,responseLimit)).ToArray();
+                Catalog.Check(udp.Sum()<=responseLimit&&(status!="partial"||udp.Take(3).Sum()==0),error);
+            }
+        }
+        return new GatewayReadingData{status=status,size=size,skipped=skipped,counts=counts,udp=udp,stats=stats,cpu=cpu,proxy=proxy,apps=apps,
             kernel=sys.kernel,seconds=sys.seconds,
             states=sys.states.Select(x=>LinuxSnapshot.States[x]).ToArray()};
     }
@@ -135,7 +149,7 @@ internal sealed partial class ConsoleHost {
         }catch(InvalidOperationException e){if(watch==null)throw;throw new GatewayWatchError(reason,e.Message);}
         finally{Array.Clear(bytes,0,bytes.Length);}
         GatewayPath(original,file,login,watch,"采样期间配置已变化，结果已丢弃。请刷新网卡。");
-        try{return GatewayResult(raw,size,skipped,data[2]);}
+        try{return GatewayResult(raw,size,skipped,data[2],true);}
         catch{if(watch==null)throw;throw new GatewayWatchError("data","网关返回无效数据，已丢弃本次结果。");}
     }
     static State GatewayPath(State original,string file,LinuxProfile login,GatewayWatchSession watch,string error){
@@ -169,7 +183,7 @@ internal sealed partial class ConsoleHost {
         try{
             if(loading||observing||probing||PathReference.Inspect(ReferenceFile,state,plans)[0]!="match")return;
 #if DECKTEST
-            result=GatewayResult("kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=ok|2|0|0|0|1|1|2|2|1|0\nproxy=1,2|selector,n1,2,n1,n2|hysteria2,1,32,60;trojan,1,111,180\napps=Ppm",3,1,"012");
+            result=GatewayResult("kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=ok|2|0|0|0|1|1|2|2|1|0\nproxy=1,2|selector,n1,2,n1,n2|hysteria2,1,32,60;trojan,1,111,180\napps=Ppm\nbytes=2048,4194304;0,8192;-\nudp=1,2,0,1",3,1,"012",true);
 #else
             using(var dialog=new GatewayWindow(state,ReferenceFile)){
                 if(dialog.ShowDialog(this)==DialogResult.OK)result=dialog.Result;

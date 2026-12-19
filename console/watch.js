@@ -39,17 +39,22 @@ function watchMessage(m){
   channel.at=finding?when:0
   channel.finding=finding;channel.sample=sample
   if(finding&&prior?.code!==finding.code)watchLog(source,finding,when)
-  if(local&&finding)observation=sample?{...sample,at:when}:{error:true}
+  if(local&&finding){
+   observation=sample?{...sample,at:when}:{error:true}
+   coverageRecord(0,observation,when)
+  }
   if(!local&&sample){
    gatewaySample={...sample,at:when}
    proxyUpdate(gatewaySample)
    recordHealth(sample,when)
+   coverageRecord(1,sample,when)
   }
  }else{
   channel.active=false;channel.at=stage==='failed'?when:0
   channel.finding=finding;channel.sample=null
   if(stage==='failed'){
    if(!local){gatewaySample=null;proxyUpdate(null)}
+   coverageRecord(local?0:1,null,when)
    watchLog(source,finding,when)
   }else if(stage==='stopped'){
    watchLog(source,{level:'idle',title:'已停止监测'},when)
@@ -61,7 +66,7 @@ function watchMessage(m){
  }else if(localChange&&modalKind==='lineReview'){
   close();toast('本机路径监测结果已变化，请重新预检。')
  }
- const changed=page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
+ const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true

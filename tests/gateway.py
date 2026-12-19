@@ -33,27 +33,39 @@ rows = [row(1, host='API.OpenAI.COM.'), row(2, 'local', 'fakeopenai.com'), row(3
         row(4, 'another'), row(5), row(5), row(6, 'group'), row(7, host='chatgpt.com'),
         row(8, source='192.0.2.55'), row(8, network='udp'), row(9, host='oaistatic.com.example.org'),
         row(10, 'local')]
-assert c.classify(client,c.PAIRS.split(','),rows,proxies)==((3,1,1,3,1,2,3,7,2,0),'PdruuuPmp')
-assert c.classify(client,['5:443'],[row(5,'local','openai.com')],proxies)==((0,1,0,0,0,1,0,1,0,1),'D')
+for connection in rows:
+    connection.update(upload=0,download=c.MAX_SAFE_BYTES)
+rows[1]['upload']=True
+rows[2]['download']=c.MAX_SAFE_BYTES+1
+rows[3]['upload']='0'
+rows[6]['download']=-1
+rows[7]['download']=1.0
+del rows[-2]['download']
+rows.extend([row(1,'local',network='UDP'),row(2,'reject',network='udp'),
+             row(3,'group',network='udp'),row(4,source='192.0.2.55',network='udp')])
+traffic='0,9007199254740991;-;-;-;-;-;-;-;-'
+assert c.classify(client,c.PAIRS.split(','),rows,proxies)==((3,1,1,3,1,2,3,7,2,0),'PdruuuPmp',traffic,'1,1,1,1')
+assert c.classify(client,['5:443'],[row(5,'local','openai.com')],proxies)==((0,1,0,0,0,1,0,1,0,1),'D','-','0,0,0,0')
 with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'):
     with patch.object(c,'get_json',side_effect=[{'connections':rows},{'proxies':proxies}]) as get:
         stdout=io.StringIO()
         with contextlib.redirect_stdout(stdout),patch.object(c,'read',return_value='0'),patch.object(c,'disk',return_value=12),patch.object(c.os,'cpu_count',return_value=4):
             c.main()
         assert stdout.getvalue()==('metrics=0|0|0|4|-|12|-\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
-            'proxy=1,3|selector,,0|hysteria2,-,-,-;direct,-,-,-;reject,-,-,-\napps=PdruuuPmp\n')
+            'proxy=1,3|selector,,0|hysteria2,-,-,-;direct,-,-,-;reject,-,-,-\napps=PdruuuPmp\n'
+            'bytes='+traffic+'\nudp=1,1,1,1\n')
         assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']
     with patch.object(c,'get_json',side_effect=[{'connections':rows},PermissionError()]):
-        assert c.audit()==('partial|0|0|0|8|1|2|0|7|0|0',None,'UuuuuuUmu')
+        assert c.audit()==('partial|0|0|0|8|1|2|0|7|0|0',None,'UuuuuuUmu',traffic,'0,0,0,4')
     for issue,result in [(PermissionError(),'auth'),(OSError(),'unavailable'),(ValueError(),'invalid')]:
         with patch.object(c,'get_json',side_effect=issue) as get:
-            assert c.audit()==(result,None,'') and get.call_count==1
+            assert c.audit()==(result,None,'','','-') and get.call_count==1
     with patch.object(c,'PAIRS',''),patch.object(c,'get_json',return_value={'proxies':proxies}) as get:
-        assert c.audit()==('empty',proxies,'')
+        assert c.audit()==('empty',proxies,'','','-')
         get.assert_called_once_with('/proxies')
     for issue,result in [(PermissionError(),'auth'),(OSError(),'unavailable'),(ValueError(),'invalid')]:
         with patch.object(c,'PAIRS',''),patch.object(c,'get_json',side_effect=issue) as get:
-            assert c.audit()==(result,None,'')
+            assert c.audit()==(result,None,'','','-')
             get.assert_called_once_with('/proxies')
     for status,content,key in [(302,b'{}','unavailable'),(403,b'{}','auth'),(200,b'b'*(4194304+1),'invalid'),(200,b'{"connections":{}}','invalid')]:
         with patch.object(c.http.client,'HTTPConnection') as adapter:
@@ -61,7 +73,7 @@ with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'):
             response=conn.getresponse.return_value
             response.status=status
             response.read.return_value=content
-            assert c.audit()==(key,None,'')
+            assert c.audit()==(key,None,'','','-')
             adapter.assert_called_once_with('127.0.0.1',9090,timeout=2)
             conn.request.assert_called_once_with('GET','/connections',headers={'Connection':'close'})
             conn.close.assert_called_once()
@@ -100,6 +112,18 @@ assert totals=='18,60' and len(groups)==12 and len(nodes)==48
 assert groups[0].startswith('selector,g2,61,g2,') and groups[1].startswith('fallback,n1,60,')
 assert all(len(g.split(','))<=19 for g in groups) and 'n1' in groups[1].split(',')[3:]
 assert len('|'.join((totals,';'.join(groups),';'.join(nodes))))<5000
+wide_pairs=','.join('%d:443' % i for i in range(1,65))
+wide_rows=[dict(row(i),upload=c.MAX_SAFE_BYTES,download=c.MAX_SAFE_BYTES) for i in range(1,65)]
+stdout=io.StringIO()
+with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'),patch.object(c,'PAIRS',wide_pairs), \
+     patch.object(c,'get_json',side_effect=[{'connections':wide_rows},{'proxies':wide}]) as get, \
+     patch.object(c,'metric',return_value='-'),contextlib.redirect_stdout(stdout):
+    c.main()
+wire=stdout.getvalue()
+assert len(wire.encode('ascii'))<8192-512  # Leave room for the host status section.
+assert wire.count('9007199254740991')==128 and wire.endswith('udp=0,0,0,0\n')
+assert client not in wire and all(name not in wire for name in wide)
+assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']
 print('PASS anonymous proxy snapshot, nested selection priority, latest history, truncation and empty TCP path')
 
 start='cpu 100 10 20 200 30 5 4 1 30 10\ncpu0 1 2 3'

@@ -77,7 +77,7 @@ window.sampleDeck=(()=>{
    for(let i=0;i<60;i++)measure()
    const meter=()=>emit({kind:'meter',samples:[...buf],revision})
    meter();setInterval(()=>{measure();meter()},1000)
-  }else if(op==='observe')emit({kind:'connections',revision,summary:{counts:[6,0,1,0,0],more:0,peer:'different',ipv6:[1,0,0,2,1]}})
+  }else if(op==='observe')emit({kind:'connections',revision,summary:{apps:window.coverageExample.local(true),counts:[6,0,1,0,0],more:0,peer:'different',ipv6:[1,0,0,2,1]}})
   else if(op==='refresh')setTimeout(()=>config(false),350)
   else if(op==='gateway')emit({kind:'gateway',revision,result:{...window.sampleProxy('once'),kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],cpu:32,stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
   else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})

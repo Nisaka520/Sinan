@@ -135,6 +135,10 @@ test('forwarding, service, direct, reject and incomplete application evidence',(
  expect(review(fixture(),{skipped:1}),'review','incomplete')
  expect(review(fixture(),{local:'other'}),'blocked','other')
  expect(review(fixture(),{local:'v6'}),'review','coverage')
+ expect(review(fixture(),{local:'v6other'}),'blocked','v6other')
+ expect(review(fixture(),{local:'read'}),'blocked','localRead')
+ expect(review(fixture(),{local:'stale'}),'review','localAge')
+ expect(review(fixture(),{udpDirect:1}),'review','udpDirect')
  expect(review(fixture(),{counts:[3,0,0,0,1,3,1,2,3,0]}),'review','incomplete')
 })
 test('the modal renders aliases and only offers local navigation',()=>{

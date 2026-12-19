@@ -1002,6 +1002,76 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 .lineReview section p,.lineReview p.lineReviewNote{margin:4px 0 0;overflow-wrap:anywhere}
 .lineReviewNote{padding-top:9px;border-top:1px solid var(--line)}
 @media(max-width:480px){.lineReviewCompare{grid-template-columns:minmax(0,1fr)}}
+
+.covToolbar,.covStamp,.covFoot,.covLegend,.covLabels,.covTop small{display:flex;align-items:center;gap:9px}
+.covStamp,.covFoot,.covLegend,.covLabels{color:var(--text-secondary);font-size:12px}
+.covStamp time{font-size:13px}
+.covTop,.covPair,.covFacts,.covInspect{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.covTop{padding:20px 0}
+.covTop>div,.covFacts>div,.covInspect>div{padding:0 var(--pad)}
+.covTop>div+div,.covFacts>div+div,.covInspect>div+div{border-left:1px solid var(--line)}
+.covTop small{gap:6px;color:var(--text-secondary)}
+.covTop .icon,.covTop b,.covMeter b,.covApp .red,.covApp .amber,.covNet .red,.covNet .amber,.covFacts b:not([class=""]),.covInspect b:not([class=""]){color:var(--accent)}
+.covTop b,.covFacts b,.covInspect b,.covInspect time{display:block;margin-top:8px;font:600 21px/1.3 var(--font-mono)}
+.covFoot{min-height:51px;padding:11px var(--pad);border-top:1px solid var(--line);line-height:1.7;font-size:12px}
+.covApp,.covNet{display:grid;align-items:center;padding:0 var(--pad);border-top:1px solid var(--line);gap:10px;font-size:13px}
+.covApp{grid-template-columns:minmax(124px,1.55fr) 1.65fr 1.65fr minmax(80px,1.2fr) repeat(4,.64fr);min-height:84px}
+.covApp>b,.covNet>b{font-size:13px;font-weight:550}
+.covApp>span:nth-child(n+4),.covNet>span:not(:first-child){text-align:center}
+.covApp[data-volume]:hover,.covNet[data-path]:hover{background:var(--bg-panel-hover)}
+.covMeter b{font:500 15px var(--font-mono)}
+.covMeter span,.covMeter i{display:block;border-radius:3px;height:4px}
+.covMeter span{background:#16191c;max-width:86%;margin-top:8px;overflow:hidden}
+.covMeter i{background:var(--accent)}
+.covNet{grid-template-columns:minmax(134px,1.65fr) repeat(2,1fr) .7fr .95fr .7fr 1.4fr .9fr .9fr;min-height:53px}
+.covCols{color:var(--text-secondary);font-size:11px;min-height:35px;background:var(--section)}
+.covPair{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.covFacts{padding:12px 0 20px}
+.covFacts>div{padding-inline:min(var(--pad),1.5vw)}
+.covFacts small{white-space:nowrap}
+.covFacts b,.covInspect b{font-size:18px}
+.covEmpty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;min-height:clamp(190px,32vh,410px);padding:20px;text-align:center;color:var(--text-secondary)}
+.covEmpty>.icon{color:var(--accent-split);margin-bottom:6px}
+.covEmpty b{color:var(--text-primary);font-size:15px}
+.covLegend{padding:10px var(--pad) 14px}
+.covLegend i:not(:first-child){margin-left:10px}
+.covTrend{display:flex;gap:15px;margin:0 var(--pad);height:clamp(140px,27vh,320px);outline:none}
+.covTrend:focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px}
+.covScale{font:12px var(--font-mono);width:28px;display:flex;flex-direction:column;justify-content:space-between;color:var(--text-muted);text-align:right;align-items:flex-end}
+.covBars{flex:1;display:grid;grid-template-columns:repeat(var(--length),minmax(0,1fr));background:repeating-linear-gradient(to top,var(--border-strong) 0px,var(--border-strong) 1px,transparent 1px,transparent 25%);border-top:1px solid var(--border-strong)}
+.covColumn{display:flex;align-items:flex-end;justify-content:center;gap:2%;cursor:pointer;position:relative}
+.covColumn i{display:block;background:var(--accent);width:23%;min-width:1px;max-width:12px;border-radius:2px 2px 0 0}
+.covColumn.clean:after{content:"";position:absolute;bottom:0;height:3px;width:64%;background:#32998a}
+.covColumn.gap{background:repeating-linear-gradient(135deg,transparent,transparent 4px,#8b93a345 4px,#8b93a345 6px)}
+.covLegend em,.covColumn em{display:block;width:7px;height:7px;background:#73aef4;transform:rotate(45deg);margin-left:10px;flex-shrink:0}
+.covColumn em{position:absolute;top:4%;margin:0;width:clamp(3px,calc(48vw / var(--length)),7px);aspect-ratio:1;height:auto}
+.covColumn:hover{background-color:#ffffff08}
+.covColumn.chosen{background-color:var(--accent-split-soft);box-shadow:inset 0 0 0 1px #e5922e80}
+.covLabels{margin:9px var(--pad) 20px calc(var(--pad) + 43px);justify-content:space-between;font-size:11px}
+.covInspect{grid-template-columns:1.22fr repeat(4,1fr) 1.32fr;background:var(--section);padding:16px 0}
+.covInspect time{font-size:15px}
+.p2 .hint{align-items:flex-start}
+.p2 .hint .icon{margin-top:3px}
+@media(max-width:980px){
+ .covNet,.covApp{gap:4px;padding-inline:12px}
+ .covApp>b,.covNet>b{font-size:12px}
+ .covNet{grid-template-columns:119px 1fr 1fr .65fr 1fr .73fr 1.32fr .82fr .82fr}
+ .covMeter b{font-size:13px}
+ .covTop b{font-size:17px}
+ .covFacts small,.covInspect small,.covFoot{font-size:11px}
+ .covFacts>div,.covInspect>div{padding-inline:10px}
+ .covTop>div{padding-inline:13px}
+ .covPair .panelHead{gap:5px}
+}
+@media(max-height:780px){
+ .p2{gap:12px}
+ .covNet[data-path]{min-height:44px}
+ .covApp[data-volume]{min-height:68px}
+ .covTop{padding:14px 0}
+ .covFacts{padding:6px 0 14px}
+ .p2 .panelHead{padding-block:10px}
+ .p2 .expanded .plot{min-height:clamp(145px,24vh,350px)}
+}
 </style>
 </head>
 <body>
@@ -1018,7 +1088,27 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
 <footer id="foot"></footer>
 <dialog id="modal" aria-labelledby="dtitle"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<script>// Local preview only. All identifiers are specific to one synthetic read.
+<script>// Only the standalone preview registers these synthetic examples.
+window.coverageExample={
+ local:risk=>[
+  {app:0,via:5,other:0,loop:0,v6:0,unknown:0,v6Other:0,udp4:3,udp6:1},
+  {app:1,via:5,other:0,loop:0,v6:risk?1:0,unknown:0,v6Other:risk?1:0,udp4:2,udp6:1},
+  {app:2,via:2,other:0,loop:0,v6:0,unknown:0,v6Other:0,udp4:0,udp6:0}
+ ],
+ history(source){
+  const now=Date.now()
+  return Array.from({length:24},(_,i)=>{
+   const values=source?[i>=6&&i<=8?i-5:i===17?1:0,i===12?1:0,i%4===0?2:i%5===3?1:0]:
+    [i===10?2:i===11?1:0,i>11&&i<18?2:0,i%7===1?1:0]
+   const at=now-(23-i)*(source?120000:60000)
+   const extra=source?Number(i===8):Number(i===12)
+   return i===14?{at,values:null,main:null,extra:null,warning:false}:
+    {at,values,main:7+i%5,extra,warning:values.some(Boolean)||extra>0}
+  })
+ }
+}
+
+// Local preview only. All identifiers are specific to one synthetic read.
 window.sampleProxy=mode=>{
  const group=(id,type,now,...members)=>({id,type,now,members,total:members.length})
  const node=(id,type,alive,delay=null,age=null)=>({id,type,alive,delay,age})
@@ -1035,7 +1125,9 @@ window.sampleProxy=mode=>{
  const row=(app,proxy,related,direct=0,unknown=0,missing=0)=>({app,proxy,direct,reject:0,unknown,missing,related,relatedProxy:related-direct,relatedDirect:direct})
  const apps=mode==='once'?[row(0,5,5),row(1,4,4,0,1),row(2,1,0,0,0,1)]:
   [row(0,5,5),row(1,mode==='direct'?3:5,4,mode==='direct'?2:0),row(2,2,0)]
- return {proxy,apps}
+ const bytes=[[3407872,126615552],[5452595,80740352],[730112,11665408]]
+ apps.forEach((a,i)=>Object.assign(a,{upload:bytes[i][0],download:bytes[i][1],measured:a.proxy+a.direct}))
+ return {proxy,apps,udp:mode==='once'?[7,1,0,2]:[8,0,0,1]}
 }
 
 // The shipping executable contains neither these simulated timers nor the scenario controls.
@@ -1070,7 +1162,7 @@ window.sampleWatch=(()=>{
   if(n==='0'){end(key);return}
   if(jobs[key])return
   periods[key]=Number(n)
-  const readLocal=()=>send('local','sample',{code:'same',level:'ok',title:'样本下一跳与基准一致'},{counts:[6,0,0,0,0],more:0,peer:'different',ipv6:[1,0,0,0,0]})
+  const readLocal=()=>send('local','sample',{code:'same',level:'ok',title:'样本下一跳与基准一致'},{apps:window.coverageExample.local(false),counts:[6,0,0,0,0],more:0,peer:'different',ipv6:[1,0,0,0,0]})
   if(key==='local'){send(key,'started',null,null);readLocal()}
   else{
    if(!watch.history.length){
@@ -1254,7 +1346,7 @@ window.sampleDeck=(()=>{
    for(let i=0;i<60;i++)measure()
    const meter=()=>emit({kind:'meter',samples:[...buf],revision})
    meter();setInterval(()=>{measure();meter()},1000)
-  }else if(op==='observe')emit({kind:'connections',revision,summary:{counts:[6,0,1,0,0],more:0,peer:'different',ipv6:[1,0,0,2,1]}})
+  }else if(op==='observe')emit({kind:'connections',revision,summary:{apps:window.coverageExample.local(true),counts:[6,0,1,0,0],more:0,peer:'different',ipv6:[1,0,0,2,1]}})
   else if(op==='refresh')setTimeout(()=>config(false),350)
   else if(op==='gateway')emit({kind:'gateway',revision,result:{...window.sampleProxy('once'),kernel:'6.6.32-amd64',seconds:1146300,states:['运行中','未找到服务','运行中','未运行'],cpu:32,stats:[1,0,28,4,38,41],size:12,skipped:1,status:'ok',counts:[10,0,0,1,1,9,8,11,9,0]}})
   else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
@@ -2531,7 +2623,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.15.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.16.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2579,7 +2671,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.15.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.16.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2593,7 +2685,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.15.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.16.0',order:0});break
  }
 }
 
@@ -2787,7 +2879,7 @@ function connectionPanel(){
   ${ipv6Evidence(observation)}`
  }
  return `<section id="connectionSummary" class="panel content">${panelHead('GPT 连接路径',button('risk:observe',observing?'核对中…':demo?'查看示例':'检查现有连接','radar','',!ready||observing),subtitle)}
- ${body}<p>仅比对 ChatGPT、Codex 和 codex-app-server 现有 TCP 连接的目标地址，去重后最多核对 32 个。只读本机路由和邻居缓存，不发起探测。下一跳一致也不能证明代理规则命中。</p>${button('page4','到小主机核对分流','right','textBtn')}</section>`
+ ${body}<p>仅比对 ChatGPT、Codex 和 codex-app-server 现有 TCP 连接的目标地址，去重后最多核对 32 个。只读本机路由和邻居缓存，不发起探测。下一跳一致也不能证明代理规则命中。</p>${button('page4','到小主机核对分流','right','textBtn')}${button('cover:open','查看 IPv6 与 UDP','traffic','textBtn')}</section>`
 }
 
 'use strict'
@@ -2919,17 +3011,22 @@ function watchMessage(m){
   channel.at=finding?when:0
   channel.finding=finding;channel.sample=sample
   if(finding&&prior?.code!==finding.code)watchLog(source,finding,when)
-  if(local&&finding)observation=sample?{...sample,at:when}:{error:true}
+  if(local&&finding){
+   observation=sample?{...sample,at:when}:{error:true}
+   coverageRecord(0,observation,when)
+  }
   if(!local&&sample){
    gatewaySample={...sample,at:when}
    proxyUpdate(gatewaySample)
    recordHealth(sample,when)
+   coverageRecord(1,sample,when)
   }
  }else{
   channel.active=false;channel.at=stage==='failed'?when:0
   channel.finding=finding;channel.sample=null
   if(stage==='failed'){
    if(!local){gatewaySample=null;proxyUpdate(null)}
+   coverageRecord(local?0:1,null,when)
    watchLog(source,finding,when)
   }else if(stage==='stopped'){
    watchLog(source,{level:'idle',title:'已停止监测'},when)
@@ -2941,7 +3038,7 @@ function watchMessage(m){
  }else if(localChange&&modalKind==='lineReview'){
   close();toast('本机路径监测结果已变化，请重新预检。')
  }
- const changed=page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
+ const changed=page===2&&coverage.tab||page===11||page===3||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true
@@ -3417,6 +3514,10 @@ function inspectLine(proxy,groupId,candidateId,context={}){
  if(context.match!==true)block('path','当前 IPv4 路径未匹配本机保护基准。')
  if(context.pending)block('pending','有待处理的恢复快照，请先在断网保护中核对。')
  if(context.local==='other')block('other','本机监测发现应用使用其他 IPv4 下一跳。')
+ if(context.local==='v6other')block('v6other','本机监测发现 IPv6 目标的路由指向其他网卡。')
+ if(context.local==='read'||context.local==='drift')block('localRead','本机路径核对未完成，请重新读取本机连接。')
+ if(context.local==='stale')review('localAge','本机路径样本已超过 5 分钟，请重新核对。')
+ if(context.udpDirect>0)review('udpDirect','网关见到同一来源地址的 UDP 直连，具体应用未知。')
  if(context.local==='v6'||context.local==='scope')review('coverage','本机监测发现 IPv6 或未核实的连接。')
  if(context.stale||age===null||age>lineAgeLimit)block('stale','联查快照已过期或时间无法确认，请重新联查。')
 
@@ -3489,9 +3590,18 @@ function inspectLine(proxy,groupId,candidateId,context={}){
 
 function lineReviewContext(sample){
  const age=Number.isFinite(sample?.at)?(Date.now()-sample.at)/1000:null
+ const recent=typeof observation==='object'?observation:null
+ let local=typeof watch==='object'?watch.local.finding?.code:null
+ if(recent?.error)local='read'
+ else if(recent?.counts){
+  const elapsed=Date.now()-recent.at
+  local=elapsed<0||elapsed>300000?'stale':recent.counts[1]?'other':
+   recent.apps?.some(a=>a.v6Other>0)?'v6other':recent.counts[2]||recent.ipv6?.[4]?'v6':
+   !recent.ipv6||recent.more||recent.counts[3]||recent.counts[4]?'scope':null
+ }
  return {match:reference[0]==='match',pending:snapshot==='pending',ready:!!state&&!loading&&!problem,
   stale:age===null||age<0||age>lineAgeLimit,age,counts:sample?.counts,skipped:sample?.skipped,
-  forward:sample?.stats?.[0],mihomo:sample?.states?.[0],local:typeof watch==='object'?watch.local.finding?.code:null}
+  forward:sample?.stats?.[0],udpDirect:sample?.udp?.[1],mihomo:sample?.states?.[0],local}
 }
 const lineTypeLabels={
  selector:'Selector',urltest:'URLTest',fallback:'Fallback',loadbalance:'LoadBalance',relay:'Relay',
@@ -3540,6 +3650,229 @@ function lineReviewAction(key){
  if(key==='lineReview:health'){close();go(11)}
 }
 if(typeof module==='object'&&module.exports)module.exports={inspectLine}
+
+'use strict'
+// Router and Windows reads have separate clocks, scopes and denominators.
+const coverage={tab:0,source:0,range:24,pick:-1,rows:[[],[]],timer:0,example:false}
+const coverageNames=['ChatGPT','Codex','codex-app-server']
+const coverageKeys=[['其他 IPv4','IPv6 连接','路由未定'],['直连','拒绝','出口未定']]
+function coverageBytes(apps,key){
+ let total=0,present=false
+ for(const app of apps||[]){
+  if(!app.measured)continue
+  const value=app[key]
+  if(!Number.isSafeInteger(value)||value<0||!Number.isSafeInteger(total+value))return null
+  total+=value;present=true
+ }
+ return present?total:null
+}
+function coveragePoint(source,sample,at){
+ const c=sample?.counts
+ const gap={at,values:null,main:null,extra:null,warning:false}
+ if(!c)return gap
+ if(source===1){
+  if(!['ok','partial'].includes(sample.status))return gap
+  const values=[c[1],c[2],c[3]+c[4]+sample.skipped]
+  return {at,values,main:c[0],extra:sample.udp?.[1]??null,warning:values.some(Boolean)||!!sample.udp?.[1]}
+ }
+ if(!sample.apps?.length)return gap
+ const sum=k=>sample.apps.reduce((n,x)=>n+x[k],0)
+ const values=[sum('other'),sum('v6'),sum('unknown')]
+ const extra=sample.apps.every(a=>a.v6Other!=null)?sum('v6Other'):null
+ return {at,values,main:sum('via'),extra,warning:values.some(Boolean)}
+}
+function coverageRecord(source,sample,at){
+ const rows=coverage.rows[source]
+ rows.push(coveragePoint(source,sample,at))
+ if(rows.length>120)rows.shift()
+ if(coverage.source===source&&!coverage.example)coverage.pick=-1
+}
+function coverageReset(){
+ clearTimeout(coverage.timer)
+ coverage.rows=[[],[]];coverage.pick=-1;coverage.example=false
+}
+function coverageActions(){
+ if(!coverage.tab)return button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause')
+ const localOff=reference[0]!=='match'||!state||loading||observing||gatewayBusy||probing||watch.local.pending||watch.local.active
+ return button('risk:observe',watch.local.active?'本机监测中':observing?'核对中…':demo?'本机示例':'检查本机','radar','',localOff)+
+  button('gateway',watch.gateway.active?'联查中':gatewayBusy?'读取中…':demo?'网关示例':'网关联查…','linux','primary',!gatewayReady())
+}
+function coverageToolbar(){
+ return `<div class="covToolbar">${seg(['网卡速率','应用流量','IPv6 与 UDP','异常趋势'],'cover:tab:',coverage.tab)}
+ <span class="flex"></span>${button('page11','健康中心','pulse','textBtn')}${button('page12','代理线路','paths','textBtn')}</div>`
+}
+function covStamp(sample){
+ if(!sample?.at)return tag('未采样','muted')
+ const age=Date.now()-sample.at
+ const stale=age<0||age>300000
+ return `<span class="covStamp">${tag(stale?'快照已过期':demo?'示例快照':'只读快照',stale?'amber':'muted')}<time>${date(sample.at)}</time></span>`
+}
+function covFormat(n){
+ if(n==null)return '—'
+ const units=['B','KiB','MiB','GiB','TiB','PiB']
+ let i=0
+ while(i<units.length-1&&n>=1024){n/=1024;i++}
+ return n.toFixed(i?2:0)+' '+units[i]
+}
+const covHint=t=>`<div class="hint">${icon('info',15)}<span>${t}</span></div>`
+function covEmpty(local){
+ const needsPath=reference[0]!=='match'
+ const label=needsPath?'先核对工作路径':!local&&hide?'地址已隐藏':local&&observation?.error?'本机核对未完成':
+  !local&&gatewaySample?gatewayStatus(gatewaySample)[0]:local?'等待本机采样':'等待网关样本'
+ const detail=needsPath?'请在断网保护中确认当前网卡、网关和 DNS 符合保护基准。':
+  !local&&hide?'请先显示地址，在原生窗口核对保护网关。':
+  local?demo?'点击「本机示例」查看三款应用的本机路径与 UDP 绑定。':'选择「检查本机」读取现有连接和本机路由，不建立网络连接。':
+  gatewaySample?'本次未取得应用计数，详情见小主机页面。':
+  demo?'点击「网关示例」查看已匹配连接的上下行字节数。':'选择「网关联查」并在原生窗口确认，或复用健康中心的定时联查结果。'
+ return `<div class="covEmpty">${icon(local?'pc':'linux',25)}<b>${label}</b><span>${detail}</span>
+ ${needsPath?button('page5','断网保护','shield','textBtn'):gatewaySample&&!local?button('page4','小主机','right','textBtn'):''}</div>`
+}
+function covApps(){
+ const g=gatewaySample,apps=g?.apps
+ if(!apps?.length)return `<section class="panel">${panelHead('应用流量',covStamp(g))}${covEmpty(false)}</section>`
+ const measured=apps.reduce((n,a)=>n+(a.measured||0),0)
+ const metric=(name,value,tone,ico)=>`<div class="${tone}"><small>${icon(ico,16)}${name}</small><b>${value}</b></div>`
+ const values=['download','upload']
+ const peak=Math.max(1,...apps.flatMap(a=>values.map(k=>a.measured?a[k]:0)))
+ const meter=(a,k)=>`<div class="covMeter ${k==='download'?'teal':'amber'}">
+ <b>${covFormat(a.measured?a[k]:null)}</b><span><i style="width:${a.measured&&a[k]?Math.max(1,100*a[k]/peak):0}%"></i></span></div>`
+ const table=apps.map(a=>{
+  const total=a.proxy+a.direct+a.reject+a.unknown+a.missing
+  return `<div class="covApp" data-volume="${a.app}"><b>${coverageNames[a.app]}</b>${values.map(k=>meter(a,k)).join('')}
+  <span>${a.measured??'—'} / ${total}</span><span>${a.proxy}</span><span class="${a.direct?'red':''}">${a.direct}</span><span class="${a.reject?'red':''}">${a.reject}</span>
+  <span class="${a.unknown+a.missing?'amber':''}">${a.unknown+a.missing}</span></div>`
+ }).join('')
+ return `<section class="panel covTop">
+  ${metric('下载量',covFormat(coverageBytes(apps,'download')),'teal','down')}
+  ${metric('上传量',covFormat(coverageBytes(apps,'upload')),'amber','up')}
+  ${metric('有字节计数 / 已选 TCP',measured+' / '+g.size,'neutral','port')}
+  ${metric('未纳入 TCP',g.skipped,g.skipped?'amber':'neutral','branch')}
+ </section>
+ <section class="panel">${panelHead('活动连接流量',covStamp(g),'Mihomo · IPv4 TCP')}
+ <div class="covApp covCols">${['应用','下载','上传','有计数 / 已选','代理','直连','拒绝','未定'].map(k=>`<span>${k}</span>`).join('')}</div>${table}
+ <div class="covFoot">${measured===0?'本次没有可用的双向计数。':'仅统计两方向字节数都可用的唯一匹配记录。'}未定含待核实和未匹配的连接。
+ <span class="flex"></span>${button('cover:records','查看分流记录','right','textBtn')}</div></section>
+ ${covHint('数值为当前活动连接从建立至采样时的累计字节。连接关闭后会从样本中消失。请勿累加多次快照或用相邻差值估算速率。')}`
+}
+function covNetwork(){
+ const o=observation,g=gatewaySample
+ const val=(n,tone='')=>`<span class="${n?tone:''}">${n??'—'}</span>`
+ const cols=['应用','保护网关','其他 IPv4','回环','路由未定','IPv6','IPv6 其他网卡','UDP v4','UDP v6']
+ const rows=o?.apps?.map(a=>`<div class="covNet" data-path="${a.app}"><b>${coverageNames[a.app]}</b>
+ ${val(a.via)}${val(a.other,'red')}${val(a.loop)}${val(a.unknown,'amber')}${val(a.v6,'amber')}${val(a.v6Other,'red')}${val(a.udp4)}${val(a.udp6)}</div>`).join('')
+ const udp=g?.udp
+ const summary=(name,n,tone='')=>`<div><small>${name}</small><b class="${n?tone:''}">${n??'—'}</b></div>`
+ const sample=o?.ipv6
+ const v6=sample?.[4]??o?.apps?.reduce((n,a)=>n+a.v6,0),different=o?.apps?.some(a=>a.v6Other>0)
+ const label=different?'发现跨网卡路径':v6?'存在 IPv6 连接':sample?'未见应用 IPv6':'待核对'
+ const text=sample||v6?different?'本机为部分 IPv6 目标选择了其他网卡。':v6?'IPv6 连接超出 IPv4 保护范围。':sample[2]?'存在 IPv6 分段路由。':'路由存在与否不能证明代理覆盖。':'等待本机 IPv6 路由和连接统计。'
+ const udpText=udp?'按 SSH 来源地址汇总，含本机其他应用，无法逐项归属。':g?.status==='empty'?'没有已选 TCP，本次未读取网关连接表。':'等待网关联查取得连接表。'
+ return `<section class="panel">${panelHead('应用路径与绑定',covStamp(o),'Windows · TCP 连接与 UDP 端点')}
+ ${rows?`<div class="covNet covCols">${cols.map(k=>val(k)).join('')}</div>${rows}
+ <div class="covFoot">IPv6 其他网卡为 IPv6 连接的子集。UDP 仅统计非回环本地绑定，含通配地址。破折号表示未核实。</div>`:covEmpty(true)}</section>
+ <div class="covPair">
+ <section class="panel">${panelHead('IPv6 路径',tag(label,different?'red':v6?'amber':'muted'))}
+ <div class="covFacts">${summary('默认路由',sample?.[0])}${summary('其他网卡',sample?.[1],'amber')}${summary('分段路由',sample?.[2],'amber')}${summary('应用 TCP',v6,'amber')}</div>
+ <div class="covFoot">${text}</div></section>
+ <section class="panel">${panelHead('网关 UDP',covStamp(g))}
+ <div class="covFacts">${['代理','直连','拒绝','未定'].map((k,i)=>summary(k,udp?.[i],['','amber','amber',''][i])).join('')}</div>
+ <div class="covFoot">${udpText}</div></section></div>
+ ${covHint('本机和网关独立采样。UDP 端点数不能推算流量、远端或出口，网关未见的 UDP 也可能绕开小主机。')}`
+}
+
+function coverageHistory(){
+ const v=coverage
+ const rows=v.example&&demo?window.coverageExample.history(v.source):v.rows[v.source]
+ return rows.slice(-v.range)
+}
+function covTrends(){
+ const v=coverage,source=v.source
+ const rows=coverageHistory()
+ const controls=seg(['本机路径','网关出口'],'cover:source:',source)
+ const periods=v.example?tag('独立示例 · 24 次','amber'):seg(['24 次','60 次','120 次'],'cover:range:',[24,60,120].indexOf(v.range))
+ const menu=`<div class="covFoot">${button('page11','监测设置','pulse','textBtn')}
+ ${demo?button('cover:demo',v.example?'返回本次记录':'演练趋势','play','textBtn'):''}
+ <span class="flex"></span>${button('cover:clear','清空趋势','history','textBtn',!v.rows.some(r=>r.length)||v.example)}</div>`
+ const head=`<div class="panelHead"><h2>${v.example?'趋势演练':'异常趋势'}</h2>${controls}<span class="flex"></span>${periods}</div>`
+ if(!rows.length)return `<section class="panel">${head}<div class="covEmpty">${icon('chart',26)}<b>尚无${source?'网关出口':'本机路径'}记录</b>
+ <span>执行一次${source?'网关联查':'本机检查'}，或在健康中心启用相应监测。${demo?'也可点击「演练趋势」查看独立示例。':''}</span></div>${menu}</section>`
+ const keys=coverageKeys[source]
+ const width=Math.max(rows.length,1)
+ const peak=Math.max(1,...rows.flatMap(p=>p.values||[]))
+ const current=rows[v.pick]||rows.at(-1)
+ const n=rows.indexOf(current)
+ const markers=rows.map((p,i)=>{
+  const bars=p.values?.map((count,k)=>`<i class="${['red','amber','muted'][k]}" style="height:${count?Math.max(3,count/peak*88):0}%"></i>`).join('')
+  return `<span data-idx="${i}" class="covColumn ${i===n?'chosen':''} ${!p.values?'gap':p.warning?'':'clean'}">${bars||''}${p.extra>0?'<em></em>':''}</span>`
+ }).join('')
+ const missing=rows.filter(p=>!p.values).length
+ return `<section class="panel">${head}
+ <div class="covLegend">${keys.map((key,k)=>dot(['red','amber','muted'][k])+key).join('')}<em></em>${source?'UDP 直连':'IPv6 其他网卡'}
+ <span class="flex"></span>${rows.length} 次采样　${missing} 次缺失</div>
+ <div id="covTrend" class="covTrend" role="slider" tabindex="0" aria-label="按采样顺序查看趋势" aria-valuemin="1" aria-valuemax="${rows.length}" aria-valuenow="${n+1}" style="--length:${width}">
+ <div class="covScale"><span>${peak}</span><span>0</span></div><div class="covBars" id="covBars">${markers}</div></div>
+ <div class="covLabels"><time>${date(rows[0].at)}</time><span>按采样顺序　·　斜纹为缺失，菱形为额外提示</span><time>${date(rows.at(-1).at)}</time></div>
+ <div class="covInspect" id="covInspect" aria-live="polite"></div>${menu}</section>
+ ${covHint('方向键或点击图表核对每次采样。三组柱形共用刻度，按连接条数计。'+(source?'出口未定含未匹配、类型不明与未纳入样本。UDP 为同一来源地址的记录，应用未知。':'路由未定包含超出查询上限的连接。IPv6 使用其他网卡的条数已计入 IPv6 连接。')+'每个来源在本次会话各保留 120 次。')}`
+}
+function coveragePanel(){return [null,covApps,covNetwork,covTrends][coverage.tab]()}
+function coverageAction(key){
+ const [action,arg]=key.split(':'),v=coverage
+ if(action==='open'){v.tab=2;go(2);return}
+ if(page!==2)return
+ if(action==='tab'&&/^[0-3]$/.test(arg)){
+  v.tab=Number(arg);paused=false;hover=-1
+  if(v.tab!==3)v.example=false
+ }else if(action==='records'){proxyView.tab=2;go(12);return}
+ else if(action==='range'&&/^[012]$/.test(arg))v.range=[24,60,120][Number(arg)]
+ else if(action==='source'&&/^[01]$/.test(arg))v.source=Number(arg)
+ else if(action==='demo'&&demo)v.example=!v.example
+ else if(action==='clear'){
+  dialog('covClear','清空异常趋势','<p>清空本机与网关的趋势样本。保留最新读数、分流记录和健康中心的时间线，不中止监测。</p>',button('cover:purge','确认清空','','dangerText'))
+  return
+ }else if(action==='purge'&&modalKind==='covClear'){coverageReset();close()}
+ else return
+ v.pick=-1
+ draw(true)
+}
+function bindCoverage(){
+ const v=coverage
+ clearTimeout(v.timer)
+ if(v.tab===1||v.tab===2){
+  const now=Date.now()
+  const expiry=Math.min(...[gatewaySample?.at,observation?.at].filter(Number.isFinite).map(t=>t+300001).filter(t=>t>now))
+  if(Number.isFinite(expiry))v.timer=setTimeout(()=>{
+   if(page===2&&(v.tab===1||v.tab===2)){
+    if(modalKind)watch.dirty=true
+    else draw()
+   }
+  },expiry-now)
+ }
+ const chart=$('covTrend')
+ if(!chart)return
+ const rows=coverageHistory()
+ const keys=coverageKeys[v.source]
+ function pick(i){
+  i=Math.max(0,Math.min(rows.length-1,i))
+  v.pick=i
+  const p=rows[i]
+  const fields=[v.source?'代理':'保护网关',...keys,v.source?'UDP 直连':'IPv6 其他网卡']
+  const values=[p.main,...(p.values||[null,null,null]),p.extra]
+  const reading=fields.map((k,j)=>`<div><small>${k}</small><b class="${values[j]?['teal','red','amber','muted','amber'][j]:''}">${values[j]??'—'}</b></div>`).join('')
+  $('covInspect').innerHTML=`<div><small>${p.values?'采样时间':'数据缺失'}</small><time>${date(p.at)}</time></div>${reading}`
+  chart.setAttribute('aria-valuenow',String(i+1))
+  chart.setAttribute('aria-valuetext',$('covInspect').innerText)
+  for(const el of chart.querySelectorAll('.covColumn'))el.classList.toggle('chosen',+el.dataset.idx===i)
+ }
+ chart.onclick=e=>{const el=e.target.closest('[data-idx]');if(el)pick(+el.dataset.idx)}
+ chart.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+  e.preventDefault()
+  pick(e.key==='Home'?0:e.key==='End'?rows.length-1:v.pick+(e.key==='ArrowLeft'?-1:1))
+ }
+ pick(v.pick<0?rows.length-1:v.pick)
+}
+if(typeof module==='object'&&module.exports)module.exports={coveragePoint,coverageBytes,covFormat,coverageRecord,coverageReset,coverage}
 </script>
 <script>'use strict'
 const $=id=>document.getElementById(id)
@@ -3593,11 +3926,11 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.15.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.16.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
- page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
+ page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?coverageActions():page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
 function seg(labels,cmd,active){
@@ -3764,7 +4097,7 @@ function draw(reset=false){
  const saved=$('main').scrollTop
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
- ()=>traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>',
+ ()=>coverageToolbar()+(coverage.tab?coveragePanel():traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>'),
  ()=>events(true),linux,safety,settings,assetPage,assetPage,opsPage,rulePage,watchPage,proxyPage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
@@ -3772,6 +4105,7 @@ function draw(reset=false){
  if(page===7||page===8)assetRender()
  if(page===10)ruleBind()
  if(page===11)bindWatch()
+ if(page===2)bindCoverage()
  if($('plot')){
   $('plot').onpointermove=e=>{
    let rect=$('plot').getBoundingClientRect()
@@ -3806,7 +4140,7 @@ function close(){
  }
  if($('modal').open)$('modal').close()
  modalKind=''
- if(watch.dirty){watch.dirty=false;if([3,4,5,11,12].includes(page))draw()}
+ if(watch.dirty){watch.dirty=false;if([2,3,4,5,11,12].includes(page))draw()}
  if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
 }
 function adapter(){
@@ -3859,10 +4193,11 @@ function rescue(){
  snapshot?button('evidence','查看原配置','history','primary'):'' )
 }
 function go(i){
- if(page===2&&i!==2)paused=false
+ if(page===2&&i!==2){paused=false;coverage.tab=0}
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('cover:'))return coverageAction(k.slice(6))
  if(k.startsWith('proxy:'))return proxyAction(k.slice(6))
  if(k.startsWith('lineReview:')){
   const ids=k.match(/^lineReview:(g[1-9]\d*):([gn][1-9]\d*)$/)
@@ -3897,7 +4232,7 @@ function act(k){
  case 'drillClear':if(!exerciseState&&drillHistory.length)dialog('drillClear','清空演练报告','<p>清空本次会话中保留的演练报告。已导出的文件和运维日志不受影响。</p>',button('drillPurge','确认清空','','dangerText'));break
  case 'drillPurge':if(modalKind==='drillClear'){drillHistory.length=0;close();draw()};break
  case 'min':case 'max':case 'close':send(k);break
- case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;invalidatePresence();proxyUpdate(null,true);gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
+ case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;invalidatePresence();coverageReset();proxyUpdate(null,true);gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
  case 'hide':hide=!hide;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
@@ -3930,14 +4265,19 @@ function receive(m){
   gatewayBusy=false
   gatewaySample=m.revision===revision&&m.result&&reference[0]==='match'?{...m.result,at:Date.now()}:null
   proxyUpdate(gatewaySample)
-  if(gatewaySample)recordHealth(gatewaySample,gatewaySample.at)
+  if(gatewaySample){
+   recordHealth(gatewaySample,gatewaySample.at)
+   coverageRecord(1,gatewaySample,gatewaySample.at)
+  }
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
-  if(page===4||page===12)draw()
+  if(page===4||page===12||page===2&&coverage.tab)draw()
   break
  case 'connections':
   observing=false
   observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
-  if(page===5)draw()
+  if(observation)coverageRecord(0,observation,observation.at||Date.now())
+  if(modalKind==='lineReview'){close();toast('本机路径已更新，请重新预检。')}
+  if(page===5||page===12||page===2&&coverage.tab)draw()
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
@@ -3945,7 +4285,7 @@ function receive(m){
  case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
-  observation=null;gatewaySample=null;gatewayBusy=false;watchReset();proxyUpdate(null,true);invalidatePresence()
+  observation=null;gatewaySample=null;gatewayBusy=false;watchReset();coverageReset();proxyUpdate(null,true);invalidatePresence()
   reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}

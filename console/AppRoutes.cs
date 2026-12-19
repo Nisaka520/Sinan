@@ -1,29 +1,45 @@
 using System;
+using System.Globalization;
 using System.Linq;
 
 namespace RouteDeckLive {
 internal sealed class AppRoute {
     public int app,proxy,direct,reject,unknown,missing,related,relatedProxy,relatedDirect;
+    public long upload,download;
+    public int measured;
 }
 
 internal sealed partial class ConsoleHost {
     const string AppRouteError="应用分流数据格式无效，未保留结果。";
+    const long MaxSafeBytes=9007199254740991L;
+
+    static long ByteCount(string value){
+        long count=0;
+        Catalog.Check(value.Length>0&&value.Length<=16&&(value.Length==1||value[0]!='0')&&
+            value.All(c=>c>='0'&&c<='9')&&
+            Int64.TryParse(value,NumberStyles.None,CultureInfo.InvariantCulture,out count)&&count<=MaxSafeBytes,AppRouteError);
+        return count;
+    }
 
     internal static void ValidateAppRouteOwners(string owners,int size){
         Catalog.Check(owners!=null&&size>=0&&size<=64&&owners.Length==size&&
             owners.All(c=>c>='0'&&c<='2'),AppRouteError);
     }
 
-    internal static AppRoute[] ParseAppRoutes(string owners,string line,int[] totals){
+    internal static AppRoute[] ParseAppRoutes(string owners,string line,int[] totals,string traffic=null){
         ValidateAppRouteOwners(owners,owners==null?-1:owners.Length);
         if(line==null)return null;
         const string prefix="apps=";
         Catalog.Check(line.StartsWith(prefix,StringComparison.Ordinal),AppRouteError);
+        const string bytesPrefix="bytes=";
+        Catalog.Check(traffic==null||traffic.StartsWith(bytesPrefix,StringComparison.Ordinal),AppRouteError);
         if(totals==null){
-            Catalog.Check(line.Length==prefix.Length,AppRouteError);
+            Catalog.Check(line.Length==prefix.Length&&(traffic==null||traffic.Length==bytesPrefix.Length),AppRouteError);
             return null;
         }
         Catalog.Check(totals.Length==10&&line.Length==prefix.Length+owners.Length,AppRouteError);
+        var counters=traffic==null?null:traffic.Substring(bytesPrefix.Length).Split(';');
+        Catalog.Check(counters==null||counters.Length==owners.Length,AppRouteError);
         var apps=new[]{new AppRoute{app=0},new AppRoute{app=1},new AppRoute{app=2}};
         for(int i=0;i<owners.Length;i++){
             AppRoute app=apps[owners[i]-'0'];
@@ -40,6 +56,14 @@ internal sealed partial class ConsoleHost {
                 case 'm':app.missing++;break;
                 default:throw new InventoryIssue(AppRouteError);
             }
+            if(counters==null||counters[i]=="-")continue;
+            var pair=counters[i].Split(',');
+            Catalog.Check(result!='m'&&pair.Length==2,AppRouteError);
+            long upload=ByteCount(pair[0]),download=ByteCount(pair[1]);
+            Catalog.Check(upload<=MaxSafeBytes-app.upload&&download<=MaxSafeBytes-app.download,AppRouteError);
+            app.upload+=upload;
+            app.download+=download;
+            app.measured++;
         }
         // The independent gateway totals also contain two metrics that are not encoded per port.
         Catalog.Check(apps.Sum(a=>a.proxy)==totals[0]&&apps.Sum(a=>a.direct)==totals[1]&&
