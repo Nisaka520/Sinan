@@ -3,6 +3,7 @@ $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)
 $env:PSModulePath=[IO.Path]::Combine($PSHOME,'Modules')
 Import-Module NetAdapter,NetTCPIP,DnsClient -ErrorAction Stop
+function Get-CurrentNetworkSnapshot([int]$Index) {
 $table=@(Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore)
 $all=@($table | Where-Object DestinationPrefix -eq '0.0.0.0/0')
 if(!$Index -and $all.Count){ $Index=($all|Sort-Object {$_.RouteMetric+$_.InterfaceMetric}|Select-Object -First 1).InterfaceIndex }
@@ -46,3 +47,13 @@ $dns6=@((Get-DnsClientServerAddress -AddressFamily IPv6 -InterfaceIndex $Index -
  v6Gateway=$routes6
  v6Dns=$dns6
 } | ConvertTo-Json -Depth 5 -Compress
+}
+
+# The adapter index is fixed by the caller before launch. Stdin can request a fresh
+# snapshot or close the pipe. It never contains PowerShell source or parameters.
+$sequence=0
+while ([Console]::ReadLine() -ceq 'read') {
+    $sequence++
+    $snapshot=Get-CurrentNetworkSnapshot $BoundIndex
+    [Console]::WriteLine(('{0}|' -f $sequence)+$snapshot)
+}

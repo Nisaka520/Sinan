@@ -12,7 +12,7 @@ dist=Path('dist')
 out=dist/'release'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
-live='RouteDeck-Live-0.2.0-x64.zip'
+live='RouteDeck-Live-0.3.0-x64.zip'
 source='RouteDeck-0.3.0-Source.zip'
 page='RouteDeck-0.3.0.html'
 
@@ -43,14 +43,14 @@ demos=['RouteDeck.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2
        'WebView2Loader.dll','LICENSE.txt','NOTICE.txt']
 archive(demo,[(dist/'Windows'/f,f) for f in demos]+[('desktop/演练说明.md','演练说明.md')])
 archive(live,[(dist/'Live'/'RouteDeck.Live.exe','RouteDeck.Live.exe'),('live/使用说明.md','先读我-实机版.md')])
-include=['README.md','验收记录.md','package.json','.gitignore',
+include=['README.md','项目进度.md','验收记录.md','package.json','.gitignore',
  'assets/mark.svg','assets/preview.ico','desktop/RouteDeck.cs','desktop/Guard.cs','desktop/演练说明.md',
  'live/Engine.cs','live/Inspect.ps1','live/Main.cs','live/Monitor.cs','live/Vault.cs','live/WindowsLink.cs',
- 'live/Worker.cs','live/使用说明.md','scripts/bundle.ps1','scripts/desktop.ps1','scripts/icon.py',
+ 'live/Worker.cs','live/Preview.cs','live/Status.sh','live/HostProbe.cs','live/LinuxStatus.cs','live/使用说明.md','scripts/bundle.ps1','scripts/desktop.ps1','scripts/icon.py',
  'scripts/live.ps1','scripts/package.py','scripts/verify.ps1','src/app.js','src/model.js','src/guard.js',
  'src/inventory.js','src/workspace.js','src/files.js','src/profile.js','src/policy.js','src/index.html',
  'src/styles.css','src/workspace.css','tests/model.test.js','tests/workspace.test.js','tests/browser.py',
- 'tests/guard.py','tests/workspaces.py','tests/LiveChecks.cs','tests/LiveUiChecks.cs']
+ 'tests/guard.py','tests/host.py','tests/workspaces.py','tests/LiveChecks.cs','tests/LiveUiChecks.cs']
 include+=['vendor/webview2/'+s for s in demos[1:]]
 for entry in include:
     p=Path(entry)

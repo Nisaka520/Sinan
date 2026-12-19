@@ -33,21 +33,22 @@ static class ElevatedWorker {
                 Change job=Data.Decode<Change>(ticket);
                 if(!IsParentAlive(job))return Rejected;
                 job.Validate();
-                var link=new WindowsLink();
-                var tx=new SwitchTransaction(job,link);
-                var actual=link.Read(job.before.index);
-                if(repair?!SwitchTransaction.CanRepair(job,actual):!job.before.Same(actual))return Rejected;
-                using(var preview=new Confirmation(job,repair?actual:null)){
-                    if(preview.ShowDialog()!=DialogResult.OK)return Cancelled;
-                }
-                if(!IsParentAlive(job))return Rejected;
-                if(repair){
-                    try{tx.Revert();return Kept;}
-                    catch{return Rescue;}
-                }
-                using(var progress=new GuardScreen()){
-                    progress.Execute(job,tx);
-                    return progress.Result;
+                using(var link=new WindowsLink()){
+                    var tx=new SwitchTransaction(job,link);
+                    var actual=link.Read(job.before.index);
+                    if(repair?!SwitchTransaction.CanRepair(job,actual):!job.before.Same(actual))return Rejected;
+                    using(var preview=new Confirmation(job,repair?actual:null)){
+                        if(preview.ShowDialog()!=DialogResult.OK)return Cancelled;
+                    }
+                    if(!IsParentAlive(job))return Rejected;
+                    if(repair){
+                        try{tx.Revert();return Kept;}
+                        catch{return Rescue;}
+                    }
+                    using(var progress=new GuardScreen()){
+                        progress.Execute(job,tx);
+                        return progress.Result;
+                    }
                 }
             }catch{return Rejected;}
             finally{mutex.ReleaseMutex();}
@@ -97,11 +98,11 @@ internal sealed class GuardScreen : ScreenBase {
         foot=LabelAt("此窗口独立于主程序，主程序退出时将尝试回退。",24,179,575,52,10,Dim);
         undo=ActionAt("立即撤销并恢复",24,266,270,43,PanelColor);
         keep=ActionAt("保留新配置",326,266,275,43,Amber);
-        keep.Enabled=undo.Enabled=false;
+        keep.Enabled=false;
         undo.Click+=delegate{Decide(false);};
         keep.Click+=delegate{Decide(true);};
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
-            if(!done){e.Cancel=true;if(waiting)Decide(false);}
+            if(!done){e.Cancel=true;Decide(false);}
         };
         KeyPreview=true;
         KeyDown+=delegate(object o,KeyEventArgs e){if(e.KeyCode==Keys.Escape)Decide(false);};
@@ -111,10 +112,14 @@ internal sealed class GuardScreen : ScreenBase {
         };
     }
     void Decide(bool save){
-        if(!waiting||decision.IsSet)return;
+        if(done||decision.IsSet||(save&&!waiting))return;
         retain=save&&timeout.ElapsedMilliseconds<20000;
         decision.Set();
         keep.Enabled=undo.Enabled=false;
+        if(!save&&!waiting){
+            title.Text="已请求撤销，等待当前步骤结束…";
+            clock.Text="停止后续变更";
+        }
     }
     void Note(string text){
         try { BeginInvoke((Action)delegate{
@@ -129,11 +134,12 @@ internal sealed class GuardScreen : ScreenBase {
         using(var owner=Process.GetProcessById(job.owner)){
             try{
                 if(!ElevatedWorker.IsParentAlive(job))return ElevatedWorker.Rejected;
-                tx.OwnerPresent=()=>!owner.HasExited;
+                tx.OwnerPresent=()=>!owner.HasExited&&!decision.IsSet;
                 tx.Apply();
                 timeout.Start();
                 waiting=true;
                 BeginInvoke((Action)delegate{
+                    if(decision.IsSet||!waiting)return;
                     title.Text="配置已回读，连接能正常使用吗？";
                     detail.Text="网关 "+job.target.gateway+"     DNS  "+String.Join(" → ",job.target.dns);
                     foot.Text="尚未检测公网可达性。请验证常用应用，若遇到异常请立即撤销。";
@@ -150,9 +156,10 @@ internal sealed class GuardScreen : ScreenBase {
                     if(!owner.HasExited)return ElevatedWorker.Kept;
                 }
             }catch{
-                if(!tx.Started)return ElevatedWorker.Rejected;
+                if(!tx.Started)return decision.IsSet?ElevatedWorker.Cancelled:ElevatedWorker.Rejected;
             }
             waiting=false;
+            decision.Set();
             Note("正在恢复原配置…");
             for(int i=0;i<2;i++){
                 try{tx.Revert();return ElevatedWorker.Restored;}

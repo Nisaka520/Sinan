@@ -45,6 +45,18 @@ internal class UiChecks {
             }
             if(decision=="fail")adapter.inject=3;
             f.Opacity=0; f.ShowInTaskbar=false;f.TopMost=false;
+            if(decision=="close-early"){
+                adapter.afterWrite=delegate(string action){
+                    if(action=="add")f.Invoke((Action)delegate{f.Close();});
+                };
+            }
+            if(decision=="cancel-early"){
+                adapter.afterWrite=delegate(string action){
+                    if(action=="dns")f.Invoke((Action)delegate{
+                        f.Controls.OfType<Button>().First(b=>b.Text=="立即撤销并恢复").PerformClick();
+                    });
+                };
+            }
             if(decision=="keep"||decision=="undo"){
                 timer.Interval=200;
                 timer.Tick+=delegate{
@@ -60,6 +72,10 @@ internal class UiChecks {
             }else if(f.Result!=ElevatedWorker.Restored||!job.before.Same(adapter.value))throw new Exception(decision);
             if(decision=="timeout"&&watch.ElapsedMilliseconds<19900)throw new Exception("early rollback");
             if(decision=="disconnect"&&watch.ElapsedMilliseconds>10000)throw new Exception("expected parent-loss recovery");
+            if(decision=="close-early"&&(String.Join(",",adapter.log)!="add,remove"||watch.ElapsedMilliseconds>4000))
+                throw new Exception("close should stop before original route removal");
+            if(decision=="cancel-early"&&(String.Join(",",adapter.log)!="add,remove,dns,add,remove,dns,append"||watch.ElapsedMilliseconds>4000))
+                throw new Exception("cancel should stop before new DNS append");
             Console.WriteLine("PASS simulated "+decision+" "+watch.ElapsedMilliseconds+" ms");
         }
     }
@@ -80,7 +96,31 @@ internal class UiChecks {
         using(var graph=new Traffic(req.before,true)){
             Capture(graph,"live-traffic");
         }
-        foreach(var name in new[]{"keep","undo","fail","disconnect"})RunTrial(name);
+        using(var preview=new Preview(req.before,req.before.Current(),req.target)){
+            var faults=preview.Controls.OfType<ComboBox>().Single();
+            var steps=preview.Controls.OfType<Label>().Single(c=>c.AccessibleName=="模拟切换步骤");
+            var back=preview.Controls.OfType<Label>().Single(c=>c.AccessibleName=="模拟恢复步骤");
+            if(faults.Items.Count!=5||!back.Text.Contains("首选 DNS"))throw new Exception("preview steps");
+            preview.Controls.OfType<CheckBox>().Single().Checked=true;
+            if(faults.Items.Count!=6)throw new Exception("preview store split");
+            faults.SelectedIndex=3;
+            Capture(preview,"live-preview");
+            if(!steps.Text.Contains("激活路由")||steps.Text.Contains("设置首选"))throw new Exception("preview interruption");
+            preview.Show();
+            preview.Controls.OfType<Button>().First(b=>b.Text=="主路由直连").PerformClick();
+            if(faults.Enabled||!steps.Text.Contains("无需变更"))throw new Exception("matched preview");
+            Console.WriteLine("PASS non-writing preview and interrupt selector");
+        }
+        using(var host=new LinuxStatus(req.before,req.target.gateway,true)){
+            host.Display(LinuxSnapshot.Parse(Checks.StatusFixture));
+            Capture(host,"live-linux");
+            if(host.Controls.OfType<Button>().Any(b=>b.Enabled))throw new Exception("sample host allowed real operations");
+            host.Controls.OfType<TextBox>().First(x=>x.AccessibleName=="小主机地址").Text="192.0.2.77";
+            if(host.Controls.OfType<Label>().Any(x=>x.Text=="运行中"||x.Text.StartsWith("Linux   6.")))
+                throw new Exception("stale Linux data after address change");
+            Console.WriteLine("PASS isolated Linux snapshot and address reset");
+        }
+        foreach(var name in new[]{"keep","undo","fail","disconnect","close-early","cancel-early"})RunTrial(name);
         if(args.Contains("--real-time"))RunTrial("timeout");
         return 0;
     }

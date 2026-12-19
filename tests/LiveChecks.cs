@@ -3,11 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Web.Script.Serialization;
 using System.Text;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Forms;
 namespace RouteDeckLive {
 class Fake : IAdapter {
     public State value=Fixture();
     public int writes,inject=0;
     public bool separate;
+    public Action<string> afterWrite=null;
     public List<string> log=new List<string>();
     public static State Fixture(){
         var route=new Route{gateway="192.0.2.1",metric=1};
@@ -21,6 +25,7 @@ class Fake : IAdapter {
     }
     void Change(string action){
         log.Add(action);
+        if(afterWrite!=null)afterWrite(action);
         if(++writes==inject)throw new InvalidOperationException("Simulated partial write");
     }
     public void Add(int i,string gw,int metric,bool activeOnly){
@@ -39,6 +44,55 @@ class Fake : IAdapter {
     public void AppendDns(int i,string dns,int pos){value.dns=value.dns.Concat(new[]{dns}).ToArray();Change("append");}
 }
 class Checks{
+    internal const string StatusFixture="kernel=6.1.0-28-amd64\nuptime=1128800\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\n";
+    static LinuxSnapshot SimulatedQuery(string mode,int ms){
+        return HostProbe.Exchange(new ProcessStartInfo(Application.ExecutablePath,"--linux-fixture "+mode),ms);
+    }
+    static void TestHost(){
+        var s=Fake.Fixture();
+        var p=new LinuxProfile{address="192.0.2.50",port=22,user="operator"};
+        var args=HostProbe.Arguments(s,p);
+        Check(args.StartsWith("-F none ")&&args.Contains("BatchMode=yes")&&args.Contains("StrictHostKeyChecking=yes")&&
+            args.Contains("ClearAllForwardings=yes")&&args.Contains("UpdateHostKeys=no")&&args.Contains("PreferredAuthentications=publickey")&&
+            args.EndsWith("-4 -b 192.0.2.57 -p 22 -l operator 192.0.2.50 sh -s"),"fixed SSH options and explicit bind");
+        Check(Data.Decode<LinuxProfile>(Data.Encode(p)).address==p.address,"encrypted single host profile round trip");
+        foreach(var bad in new[]{s.ip,"203.0.113.1","192.0.2.255","192.0.2.0","192.0.2.9 -v","name.local"}){
+            p.address=bad;
+            Check(Reject(()=>HostProbe.Arguments(s,p)),"exclude non-LAN, malformed or self address");
+        }
+        p.address="192.0.2.50";
+        foreach(var bad in new[]{"--config","a\n","a b","a@b","x;id",""}){
+            p.user=bad;
+            Check(Reject(()=>HostProbe.Arguments(s,p)),"reject invalid SSH user");
+        }
+        p.user="operator";p.port=65536;
+        Check(Reject(()=>HostProbe.Arguments(s,p)),"SSH port limit");
+        p.port=2222;p.identity=@"\\server\share\key";
+        Check(Reject(()=>HostProbe.Arguments(s,p)),"exclude network key path");
+        p.identity="C:\\file\" -o test";
+        Check(Reject(()=>HostProbe.Arguments(s,p)),"exclude malformed key path");
+        p.identity=Path.GetFullPath("tests/LiveChecks.cs");
+        Check(HostProbe.Arguments(s,p).Contains("IdentitiesOnly=yes -i \"")&&HostProbe.Arguments(s,p).Contains("-p 2222"),"explicit local file path and alternate port");
+        p.identity=null;s.hardware=false;
+        Check(Reject(()=>HostProbe.Arguments(s,p)),"no virtual LAN probe");
+        var script=HostProbe.Script();
+        Check(!script.Contains("\r")&&script.Length<2048&&script.Contains("/proc/uptime")&&script.Contains("is-active")&&!script.Contains("sudo"),"bounded POSIX status script");
+        var result=SimulatedQuery("ok",3000);
+        Check(result.states[0]=="active"&&result.states[1]=="missing"&&result.seconds==1128800,"parse fixed output over redirected pipes");
+        foreach(var bad in new[]{StatusFixture.Replace("1128800","-1"),StatusFixture.Replace("active\n","garbage\n"),
+            StatusFixture.Replace("hostapd","mihomo"),StatusFixture.Replace("6.1","6\n.1"),StatusFixture+"extra=1\n",""}){
+            Check(Reject(()=>LinuxSnapshot.Parse(bad)),"discard unexpected remote fields and states");
+        }
+        Check(Reject(()=>SimulatedQuery("long",3000)),"oversized response rejected");
+        foreach(var mode in new[]{"unknown","changed","auth","refused","timeout","other"}){
+            var expected=mode=="auth"?"公钥":mode=="refused"?"拒绝":mode=="timeout"?"超时":mode=="other"?"没有取得":"主机身份";
+            try{SimulatedQuery(mode,3000);throw new Exception("accepted failed command");}
+            catch(InvalidOperationException ex){Check(ex.Message.Contains(expected)&&!ex.Message.Contains("SECRET"),"private SSH error "+mode);}
+        }
+        var watch=Stopwatch.StartNew();
+        try{SimulatedQuery("wait",250);throw new Exception("timeout failed");}
+        catch(TimeoutException){Check(watch.ElapsedMilliseconds<3500,"hung child terminated without network access");}
+    }
     static int count;
     static void Check(bool ok,string title){
         if(!ok)throw new Exception(title);
@@ -49,10 +103,33 @@ class Checks{
     }
     static void Main(string[] args){
         Console.OutputEncoding=Encoding.UTF8;
+        if(args.Length==1&&args[0]=="--fixture-options"){
+            Console.Write(HostProbe.Arguments(Fake.Fixture(),new LinuxProfile{address="192.0.2.50",port=2222,user="operator"}));
+            return;
+        }
+        if(args.Length==2&&args[0]=="--linux-fixture"){
+            if(Console.In.ReadToEnd()!=HostProbe.Script()){Environment.ExitCode=5;return;}
+            string mode=args[1];
+            if(mode=="wait"){System.Threading.Thread.Sleep(8000);return;}
+            if(mode=="ok"){Console.Write(StatusFixture);return;}
+            if(mode=="long"){Console.Write(new string('x',64000));return;}
+            Console.Error.Write("SECRET "+(mode=="unknown"?"Host key verification failed":mode=="changed"?"REMOTE HOST IDENTIFICATION HAS CHANGED":
+              mode=="auth"?"Permission denied":mode=="refused"?"Connection refused":mode=="timeout"?"Connection timed out":"unexpected"));
+            Environment.ExitCode=255;
+            return;
+        }
         if(args.Contains("--read-only")){
             try{
+                var watch=Stopwatch.StartNew();
                 State a=ReadOnlyProbe.Read(0);
-                State b=ReadOnlyProbe.Read(a.index);
+                Console.WriteLine("Default adapter query {0} ms",watch.ElapsedMilliseconds);
+                State b;
+                using(var session=new ReadOnlyProbe(a.index)){
+                    b=session.Next();
+                    watch.Restart();
+                    for(int i=0;i<4;i++)Check(b.Same(session.Next()),"fresh sequential snapshot");
+                    Console.WriteLine("Four consecutive reads {0} ms",watch.ElapsedMilliseconds);
+                }
                 Console.WriteLine("READ ONLY | active={0} saved={1} IPv4DNS={2} IPv6GW={3} eligible={4}",a.active.Length,a.saved.Length,a.dns.Length,a.v6Gateway.Length,a.Problem()==null);
                 if(a.Problem()!=null)Console.WriteLine("Reason: "+a.Problem());
                 Check(a.Same(b),"repeatable read; scoped to one interface");
@@ -67,6 +144,21 @@ class Checks{
             }catch(Exception ex){Console.WriteLine(ex.GetType().Name+" / "+ex.Message);Environment.ExitCode=2;}
             return;
         }
+        TestHost();
+        const string target="192.0.2.50";
+        Check(NetworkArgument.Add(8,target,7,false)=="add route prefix=0.0.0.0/0 interface=8 nexthop=192.0.2.50 metric=7 store=persistent","scope persistent route and metric");
+        Check(NetworkArgument.Add(8,target,7,true).EndsWith(" metric=7 store=active"),"scope active route");
+        Check(NetworkArgument.Remove(8,target)=="delete route prefix=0.0.0.0/0 interface=8 nexthop=192.0.2.50","never remove unrelated routes");
+        foreach(string reg in new[]{"both","primary","none"})
+            Check(NetworkArgument.SetDns(8,target,reg)=="set dnsservers name=8 source=static address=192.0.2.50 register="+reg+" validate=no","preserve registration "+reg);
+        Check(NetworkArgument.AppendDns(8,target,4)=="add dnsservers name=8 address=192.0.2.50 index=4 validate=no","DNS position argument");
+        foreach(var bad in new Action[]{
+            ()=>NetworkArgument.Add(0,target,5,true),()=>NetworkArgument.Add(8,target,0,false),
+            ()=>NetworkArgument.Add(8,target,10000,false),()=>NetworkArgument.Remove(8,""),
+            ()=>NetworkArgument.Remove(8,target+" extra"),()=>NetworkArgument.SetDns(0,target,"none"),
+            ()=>NetworkArgument.SetDns(8,target,"custom"),()=>NetworkArgument.AppendDns(8,target,5),
+            ()=>NetworkArgument.AppendDns(8,target,1),()=>NetworkArgument.AppendDns(8,"bad",2)})
+            Check(Reject(bad),"refuse invalid OS arguments without process launch");
         var plan=Plan.Parse("192.0.2.50","192.0.2.50, 192.0.2.1");
         var meter=new Rates();
         meter.Accept(new Reading{Seconds=2,Received=100,Sent=150});
@@ -78,6 +170,18 @@ class Checks{
         Check(meter.Down.Count==60&&meter.Up.Count==60,"bounded graph sample buffer");
         var baseline=Fake.Fixture();
         var req=new Change{before=baseline,target=plan};
+        foreach(var stores in new[]{true,false}){
+            foreach(var dest in new[]{plan,Plan.Parse("192.0.2.20","192.0.2.1,192.0.2.2"),
+                Plan.Parse("192.0.2.1","192.0.2.2"),Plan.Parse("192.0.2.90","192.0.2.2,192.0.2.3,192.0.2.4,192.0.2.5")}){
+                var full=new Rehearsal(baseline,dest,0,stores);
+                Check(full.restored&&!full.interrupted&&full.back.Count>0&&baseline.Same(Fake.Fixture()),"preview restores a copy only");
+                for(int at=1;at<=full.forward.Count;at++){
+                    var partial=new Rehearsal(baseline,dest,at,stores);
+                    Check(partial.restored&&partial.interrupted&&partial.forward.Count==at&&baseline.Same(Fake.Fixture()),"restore after each selected preview step");
+                }
+            }
+        }
+        Check(Reject(()=>new Rehearsal(baseline,baseline.Current(),0,false)),"unchanged preview target rejected by engine");
         Check(baseline.Problem()==null,"single static fixture");
         Check(Data.Decode<Change>(Data.Encode(req)).before.Same(baseline),"current user profile encryption round trip");
         var fake=new Fake();

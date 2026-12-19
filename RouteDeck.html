@@ -1,0 +1,1919 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>枢径 RouteDeck · 离线演练</title>
+<style>:root{
+ --bg-frame:#141517;--bg-canvas:#1B1D20;--bg-panel:#22252A;--bg-panel-hover:#282C33;--bg-active-warm:#27221C;--bg-caution-zone:#1F191A;
+ --text-primary:#ECEEF2;--text-secondary:#A4AAB6;--text-muted:#747B89;--text-disabled:#525864;--text-inverse:#141517;
+ --border-subtle:#2B2F37;--border-strong:#3A404B;--border-active:#E5922E;--border-danger-zone:#7A2E32;
+ --accent-split:#E5922E;--accent-split-soft:rgba(229,146,46,0.14);--accent-direct:#1F9D8B;--accent-direct-soft:rgba(31,157,139,0.14);--sem-warn:#D9A026;--sem-danger:#E05252;--sem-danger-soft:rgba(224,82,82,0.14);--sem-unknown:#8B93A3;--focus-ring:#F4B055;
+ --font-sans:"Microsoft YaHei UI","Segoe UI Variable Text","Segoe UI",sans-serif;--font-mono:"Cascadia Mono","Consolas","Segoe UI Mono",monospace;
+ --rail:208px;--pad:20px;--gap:16px;--tone:var(--text-secondary);--wash:var(--bg-panel);
+ font:13px/1.5 var(--font-sans);font-variant-numeric:tabular-nums;color:var(--text-primary);background:var(--bg-frame);color-scheme:dark
+}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+body,h2,h3,h4,dl,dd,p,pre{margin:0}
+body{height:100dvh;display:grid;grid-template-rows:40px minmax(0,1fr);grid-template-columns:var(--rail) minmax(0,1fr)}
+code,kbd,time,pre,dd,b,.gateway,#seconds,.ip{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.icon{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.icon path{vector-effect:non-scaling-stroke}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--accent-split);font-variant-numeric:tabular-nums}
+button,select{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;min-height:32px;border-radius:4px;padding:5px 12px;border:1px solid var(--border-strong);background:var(--bg-panel);transition:background-color .12s,border-color .12s}
+button:not(:disabled):hover,select:hover{background:var(--bg-panel-hover);border-color:var(--text-muted)}
+button:not(:disabled):active{transform:translateY(1px)}
+button:disabled,select:disabled{color:var(--text-muted);cursor:not-allowed;border-color:var(--border-subtle)}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+:focus:not(:focus-visible){outline:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.split{--tone:var(--accent-split);--wash:var(--accent-split-soft)}
+.direct{--tone:var(--accent-direct);--wash:var(--accent-direct-soft)}
+.warn{--tone:var(--sem-warn);--wash:var(--accent-split-soft)}
+.danger{--tone:var(--sem-danger);--wash:var(--sem-danger-soft)}
+.unknown{--tone:var(--sem-unknown)}
+.dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:999px;background:var(--tone)}
+.row,h2,h3,h4,.sectionTitle,header,.brand,.controls,.perm,.toolbar,.sigTitle,.risk,.banner,.ip,.latch,.reason,.modalHead,footer,.guardHead,.toggle,.tabs{display:flex;align-items:center;gap:8px}
+.row,.modalHead,.guardHead{justify-content:space-between}
+header{position:relative;grid-column:1/-1;background:var(--bg-frame);border-bottom:1px solid var(--border-subtle);padding-left:17px;justify-content:space-between;user-select:none}
+.brand{font-size:15px;font-weight:600;gap:7px;letter-spacing:.5px}
+.brand b{font:600 15px "Segoe UI",sans-serif;letter-spacing:.2px}
+.capsule{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;color:var(--tone);background:var(--wash);border:1px solid transparent;border-radius:999px;padding:2px 11px;min-height:25px}
+.capsule:not(:disabled):active{transform:translateX(-50%)}.capsule:disabled{color:var(--tone)}
+.controls{gap:0}.controls span{height:16px;border-left:1px solid var(--border-subtle);margin:0 6px}
+.window,.manual,.fold{border:0;background:none;color:var(--text-secondary);font-size:12px}
+.window{height:38px;width:42px;border-radius:0;padding:0}
+.window[data-do=close]:hover{background:var(--sem-danger);color:var(--text-primary)}
+.manual{color:var(--accent-split)}.manual:disabled{color:var(--text-muted)}
+aside{border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;justify-content:space-between;padding:18px 0 0;overflow-y:auto}
+aside button{position:relative;width:100%;padding:0 20px;height:43px;border:none;border-radius:0;background:none;color:var(--text-secondary);justify-content:flex-start;gap:14px;font-size:14px}
+aside button.selected{background:var(--bg-active-warm);color:var(--accent-split);font-weight:600}
+.selected:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--border-active)}
+aside button:focus-visible,.window:focus-visible{outline-offset:-3px}
+nav{display:grid;gap:3px}
+.perm{font-size:11px;color:var(--text-secondary);border-top:1px solid var(--border-subtle);padding:17px 16px;margin-top:9px;justify-content:center}
+main{display:flex;flex-direction:column;min-width:0;overflow:auto;background:var(--bg-canvas);container-type:inline-size}
+#status{position:sticky;top:0;z-index:3;background:var(--bg-canvas)}
+.banner{min-height:36px;background:var(--wash);color:var(--tone);padding:6px var(--pad);font-size:12px;border-bottom:1px solid var(--border-subtle)}
+.rescue{flex-wrap:wrap;padding-block:10px}.rescue div{display:flex;gap:7px;flex-wrap:wrap}.rescue b{font:600 13px var(--font-sans)}
+.rescue button{color:var(--text-primary);background:var(--bg-caution-zone);border-color:var(--border-danger-zone);font-size:12px}
+#view{padding:10px var(--pad) var(--gap);display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.toolbar{min-height:44px;gap:10px}
+.toolbar button{font-size:12px;min-height:34px}
+kbd{color:var(--text-muted);font-size:11px;font-weight:400;letter-spacing:0}
+.picker{position:relative;flex:1;max-width:580px;margin-right:auto;min-width:0}
+select{appearance:none;display:block;padding:5px 30px 5px 38px;width:100%;height:34px;text-overflow:ellipsis}
+.picker .icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-secondary);pointer-events:none}
+.picker .icon:last-child{left:auto;right:10px}
+section{border:1px solid var(--border-strong);background:var(--bg-panel);border-radius:6px;min-width:0}
+.signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:16px 0}
+.signal{padding:0 clamp(12px,1.55vw,26px);position:relative;min-width:0}
+.signal+.signal{border-left:1px solid var(--border-strong)}
+.signal>.icon{position:absolute;right:-10px;top:50%;transform:translateY(-50%);z-index:1;background:var(--bg-panel);color:var(--text-muted);width:19px;height:27px;padding:2px}
+.sigTitle{color:var(--text-secondary);font-size:12px}
+.sigTitle span{display:none}
+.signal strong{font-weight:600;font-size:19px;display:block;margin:6px 0 8px;line-height:1.4}
+.signal.split strong,.signal.danger strong,.signal.warn strong{color:var(--tone)}
+.signal.unknown strong{color:var(--text-secondary)}
+.ip{font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.ip span,dd span{font-family:var(--font-sans);color:var(--text-secondary);font-size:12px}
+small{color:var(--text-secondary);font-size:11px;display:block}
+.signal small{margin-top:5px;color:var(--text-secondary);font-size:11px}
+h2{font-size:16px;font-weight:600}h3{font-size:15px;font-weight:600}h4{font-size:12px;font-weight:500;color:var(--text-secondary)}
+.stage{display:grid;grid-template-columns:minmax(0,66fr) minmax(0,34fr);gap:var(--gap)}
+.stage section{padding:17px 18px;display:flex;flex-direction:column}
+.sectionTitle{flex-wrap:wrap;gap:11px}
+.badge,.risk{font-size:11px;font-weight:400;border:1px solid var(--border-strong);color:var(--text-secondary);padding:2px 7px;border-radius:4px}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0 0}
+.plan{border:1px solid var(--border-strong);background:var(--bg-canvas);border-radius:4px;padding:14px 15px;position:relative}
+.plan.current{border-color:var(--tone);background:var(--bg-active-warm)}
+.plan.current.direct{background:var(--accent-direct-soft)}
+.plan h3 svg{color:var(--tone)}
+.plan kbd{border:1px solid var(--border-strong);padding:0 5px;border-radius:2px}
+.gateway{font-size:23px;letter-spacing:.1px;margin:12px 0 1px;line-height:1.35}
+.detail{font-size:12px;color:var(--text-secondary);min-height:20px}
+.switch,.latch{margin-top:15px;width:100%;border-radius:4px;min-height:33px;justify-content:center;font-size:13px;font-weight:600}
+.latch{background:var(--wash);color:var(--tone);border:1px solid transparent}
+.switch:not(:disabled){background:var(--tone);color:var(--text-inverse);border-color:transparent}
+.switch:not(:disabled):hover,.primary:not(:disabled):hover{background:var(--tone);filter:brightness(1.13)}
+.reason{color:var(--sem-warn);margin-top:10px;font-size:12px}
+.scenes{margin-top:15px;border-top:1px solid var(--border-strong);padding-top:13px;display:flex;align-items:flex-start;gap:13px}
+.scenes h4{flex:none;height:26px}
+.scenes>div{display:flex;flex-wrap:wrap;gap:6px}
+.scenes button,.tabs button{font-size:11px;padding:3px 8px;min-height:25px;color:var(--text-secondary);background:var(--bg-canvas)}
+button.chosen{color:var(--accent-split);background:var(--accent-split-soft);border-color:var(--border-active)}
+.scenes button:disabled{color:var(--text-muted)}
+.shared{background:var(--bg-caution-zone);border-color:var(--border-danger-zone);position:relative}
+.shared:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:repeating-linear-gradient(120deg,var(--border-danger-zone) 0 6px,transparent 6px 11px);border-radius:4px 4px 0 0}
+.shared h2 svg{color:var(--sem-danger)}
+.risk{background:var(--sem-danger-soft);color:var(--sem-danger);border:none;align-self:flex-start;margin:10px 0 5px;gap:6px;font-size:12px}
+dl{margin:7px 0 14px}
+dl div,.checks>div{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-subtle);padding:11px 0;gap:8px}
+dt{color:var(--text-secondary)}
+dd{font-size:14px}
+.shared small{margin-top:auto;font-size:12px}
+.sharedBtn{margin-top:12px;color:var(--text-primary);min-height:34px;background:none;border-color:var(--border-danger-zone)}
+.sharedBtn svg:last-child{color:var(--sem-danger)}
+#events{margin-top:auto;background:var(--bg-frame);border-top:1px solid var(--border-strong);padding:8px var(--pad) 12px}
+#events .row{justify-content:flex-start;margin-bottom:4px}
+.fold{font-size:13px;color:var(--text-primary);padding:0 4px 0 0}
+.folded svg{transform:rotate(-90deg)}
+.evidence{margin-left:auto;font-size:12px;padding:4px 10px;min-height:29px;color:var(--text-primary)}
+.evidence svg{color:var(--accent-split)}
+.log{display:grid;grid-template-columns:72px 58px 1fr;align-items:baseline;min-height:23px;line-height:1.8;font-size:12px;color:var(--text-secondary)}
+.log time{color:var(--text-muted)}
+.log b{font-weight:500;color:var(--sem-unknown);font-size:11px}
+.log b.OK{color:var(--accent-direct)}.log b.CHECK,.log b.WARN{color:var(--accent-split)}.log b.FAIL{color:var(--sem-danger)}
+.extension{padding:24px}.placeholder{padding:16px 0;display:flex;gap:12px;border-top:1px solid var(--border-strong)}
+.graph{width:100%;height:320px;margin-top:20px}.graph rect{stroke:var(--border-strong);fill:var(--bg-canvas)}.graph text{text-anchor:middle;fill:var(--text-primary)}
+p{color:var(--text-secondary);margin:14px 0;line-height:1.75}
+dialog{width:min(640px,94vw);max-height:94dvh;background:var(--bg-panel);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:8px;padding:0 24px 22px}
+dialog::backdrop{background:rgba(0,0,0,.64)}
+.modalHead{padding:14px 0;border-bottom:1px solid var(--border-strong);margin-bottom:17px}
+.modalHead h2{font-size:17px}
+.modalHead .window{height:30px;width:30px}
+.scope{color:var(--accent-split)}
+table{width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid var(--border-strong);background:var(--bg-canvas);font-size:12px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--border-strong);overflow-wrap:anywhere}
+th{color:var(--text-secondary);font-weight:400}th:first-child{width:21%}
+td{font-family:var(--font-mono)}thead{background:var(--bg-panel-hover)}
+.delta{color:var(--accent-split);background:var(--bg-active-warm)}
+footer{justify-content:flex-end;margin-top:18px;gap:12px}
+footer button{min-height:36px}
+.primary{--tone:var(--accent-split);background:var(--tone);color:var(--text-inverse);border:none;font-weight:600}
+.primary kbd{color:var(--text-inverse)}
+.guardHead{font-size:17px;font-weight:600}
+.guardHead small{margin-top:4px;font-size:12px;font-weight:400}
+#seconds{font-size:30px;color:var(--accent-split)}
+.meter{height:4px;background:var(--border-strong);margin:16px 0}
+.meter div{height:100%;background:var(--accent-split);transform-origin:left;transition:transform .1s linear}
+.checks b{font-weight:500;color:var(--tone);display:flex;align-items:center;gap:9px}
+.toggle{cursor:pointer;color:var(--text-secondary)}input{margin:0}
+.activity{display:flex;align-items:center;gap:12px;padding:20px 0}
+.activity svg{color:var(--accent-split);animation:spin 1s linear infinite}
+@media(max-height:650px){
+ dialog:not(.drawer){padding:0 17px 14px}
+ .modalHead{padding:9px 0;margin-bottom:10px}
+ dialog p,dialog .meter{margin:10px 0}
+ th,td{padding:7px 9px}
+ .checks>div{padding:8px 0}
+ footer{margin-top:12px}
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+dialog.drawer{margin:0 0 0 auto;height:100dvh;max-height:none;border-radius:0}
+.drawer .modalHead{position:sticky;top:0;background:var(--bg-panel)}
+.drawer .row{margin:20px 0 8px}.drawer button{font-size:12px}
+pre{background:var(--bg-frame);padding:14px;font:12px/1.6 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;border-radius:4px}
+#copyResult{position:sticky;bottom:0;background:var(--bg-panel);color:var(--accent-direct)}
+.bubble{margin:44px 12px auto auto;width:min(420px,94vw)}
+.trays{display:flex;gap:8px;flex-wrap:wrap}
+.trays div,.trays span{display:flex;align-items:center;justify-content:space-around}
+.trays div{flex:1;min-width:140px;background:var(--bg-frame);height:80px;border-radius:4px}
+.trays span{flex-direction:column;gap:5px;font:11px var(--font-mono)}
+.trays .light{background:var(--text-primary);color:var(--text-inverse)}
+.envs{display:grid;gap:12px}.envs button{padding:13px;justify-content:flex-start;color:var(--tone)}
+output{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:var(--bg-panel-hover);padding:10px 20px;border-radius:6px;border:1px solid var(--border-strong);z-index:5}
+@media(max-width:1120px){
+ body{--rail:60px}aside button span,.perm span{display:none}
+ aside button{justify-content:center;padding:0}
+}
+.maximized{--rail:60px}.maximized aside button span,.maximized .perm span{display:none}
+@container (max-width:980px){
+ #view{--gap:12px;--pad:16px}
+ .toolbar kbd{display:none}
+ .stage section{padding:14px}
+ .plan{padding:12px}
+ .signal{padding-inline:12px}.ip{font-size:12px}
+}
+@container (max-width:899px){
+ .signals{grid-template-columns:1fr 1fr;padding:0}
+ .signal{padding:12px 18px}
+ .signal:nth-child(odd){border-left:none}
+ .signal:nth-child(n+3){border-top:1px solid var(--border-strong)}
+ .signal>.icon{display:none}.sigTitle span{display:inline}
+ .signal strong{font-size:16px;margin:4px 0}
+ .signal small{margin-top:2px}.ip{line-height:1.5}
+ .stage{grid-template-columns:minmax(0,1fr)}
+ .shared dl{display:flex;flex-wrap:wrap;justify-content:space-between}
+ .shared dl div{border:0}.gateway{font-size:20px}
+}
+@media(max-width:1040px){
+ .signals{grid-template-columns:1fr 1fr;padding:0}
+ .signal{padding:11px 16px}.signal strong{font-size:16px;margin:4px 0}
+ .signal:nth-child(odd){border-left:none}.signal:nth-child(n+3){border-top:1px solid var(--border-strong)}
+ .signal>.icon{display:none}.sigTitle span{display:inline}
+ .stage{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:860px){
+ .brand b{display:none}.window{width:32px}.capsule{left:40%}
+}
+@media(max-width:700px){
+ .toolbar{flex-wrap:wrap}.picker{flex-basis:100%;max-width:none}.plans{grid-template-columns:1fr}
+ .signals{grid-template-columns:1fr}.signal+.signal{border-left:0;border-top:1px solid var(--border-strong)}
+ .manual{font-size:0;gap:0}.brand{font-size:0}.window{width:25px}.capsule{font-size:10px;padding:3px 5px}
+ .scenes{display:block}.plan kbd,#events small{display:none}
+}
+@media(max-height:680px){#events{padding-block:3px}#events .row{margin:0}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+#events{position:sticky;bottom:0;z-index:2}
+main{scroll-padding-block:48px 132px}
+output{pointer-events:none}
+@media(max-height:680px){main{scroll-padding-bottom:52px}}
+@media(max-width:1040px){.shared dl{display:flex;flex-wrap:wrap;justify-content:space-between}.shared dl div{border:0}}
+@media(max-height:550px){#events{position:static}}
+@media(min-width:1121px) and (max-width:1220px){.plan kbd{display:none}.scenes{display:block}}
+@media(min-width:761px) and (max-width:1040px){
+ .signal{display:grid;grid-template-columns:minmax(105px,36%) minmax(0,1fr);grid-template-rows:auto auto;align-content:center;row-gap:3px;padding:11px 14px}
+ .signal .sigTitle{grid-area:1/1;gap:6px}
+ .signal strong{grid-area:2/1;font-size:14px;line-height:21px;margin:0}
+ .signal .ip{grid-column:2;align-items:center;line-height:19px;font-size:12px}
+ .signal small{grid-column:2;margin-top:0;line-height:16px}
+ .signal:nth-child(3),.signal:nth-child(4){grid-template-rows:20px 21px auto}
+ .signal:nth-child(4).unknown strong{font-size:12px}
+ .scenes{margin-top:12px;padding-top:10px}
+}
+@media(min-width:761px) and (max-height:650px) and (max-width:1040px){
+ .plan{padding:10px}.gateway{margin-top:6px}
+ .switch,.latch{margin-top:9px}
+ .plans{margin-top:10px}
+}
+</style>
+<style>/* Asset and policy workspaces */
+.pageTitle,.actions,.listTools,.nodeHead,.tag,.tokens,.service>span,.defaultRule,.testRule,.placeholder,.warningBlock{display:flex;align-items:center;gap:9px}
+.pageTitle{justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:7px}
+.pageTitle h2{font-size:19px}
+.pageTitle small,.panel small{font-size:12px;margin-top:6px}
+.actions,.listTools,.tokens{flex-wrap:wrap}
+.actions button,.assetDetail button,.panel button:not(.choices button),.service button{font-size:12px;padding-inline:10px}
+.listTools{border-block:1px solid var(--border-subtle);padding:11px 0}
+.listTools input{margin-left:auto;width:225px}
+.listTools select,.actions select,.panel select{width:auto;appearance:auto;padding:5px 8px;background:var(--bg-frame);font-size:12px}
+.tabs{gap:0}
+.tabs button{padding:6px 15px;font-size:13px;margin-left:-1px;border-radius:0}
+.tabs button:first-child{border-radius:4px 0 0 4px;margin-left:0}
+.tabs button:last-child{border-radius:0 4px 4px 0}
+.tabs .chosen{z-index:1}
+input:not([type=checkbox]),textarea{border:1px solid var(--border-strong);border-radius:4px;background:var(--bg-frame);color:var(--text-primary);padding:7px 10px;font:13px/1.5 var(--font-sans);cursor:text;min-width:0}
+input[type=search]::placeholder,input[type=text]::placeholder{color:var(--text-muted)}
+textarea{display:block;width:100%;height:240px;resize:vertical;font:13px/1.5 var(--font-mono);margin-top:14px}
+.formGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}
+.formGrid .full{grid-column:1/-1}
+.formGrid label{display:grid;gap:7px;color:var(--text-secondary);font-size:12px}
+.formGrid label>*{font-size:14px;color:var(--text-primary);min-height:36px;padding:7px 10px}
+.formGrid select{appearance:auto;background:var(--bg-frame)}
+.formGrid input:read-only{color:var(--text-muted)}
+#copyResult:not(:empty),#errorHint:not(:empty){font-size:13px;margin-top:8px;padding:9px}
+#errorHint:not(:empty){color:var(--sem-danger);background:var(--sem-danger-soft)}
+#advice{color:var(--text-secondary)}#advice:empty{display:none}
+.assetWorkspace{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:var(--gap);align-items:start}
+.assetDetail,.panel{padding:18px 20px}
+.mapCard{background:var(--bg-frame);overflow:hidden}
+.mapCard>.row{height:40px;background:var(--bg-panel);border-bottom:1px solid var(--border-strong);padding:0 12px}
+.mapCard small{font-size:12px}
+.zoom{gap:3px;flex-wrap:nowrap}.zoom button{padding:1px 6px;min-width:26px;min-height:24px}
+.mapScroll,.assetList{max-height:clamp(310px,calc(100dvh - 388px),620px);min-height:315px;overflow:auto;overscroll-behavior:contain}
+.mapScroll{background-image:radial-gradient(circle,var(--border-subtle) .8px,transparent 1px);background-size:16px 16px}
+.zoomSpace{margin:auto;overflow:hidden}
+.subpage #view{padding-top:6px;gap:12px}
+.subpage .pageTitle{padding-top:2px}
+.subpage .pageTitle small{margin-top:3px}
+.subpage .listTools{padding-block:8px}
+.subpage .mapScroll{min-height:260px;max-height:clamp(300px,calc(100dvh - 331px),624px)}
+.canvasMap .node .icon{width:16px}
+.canvasMap .node code{font-size:12px}
+.canvasMap .node{min-width:144px;width:144px}
+.subpage #events{padding-block:5px}
+.subpage #events .row{margin:0}
+.subpage{scroll-padding-bottom:60px}
+.canvasMap{position:relative;transform-origin:0 0}
+.canvasMap svg:not(.icon){position:absolute;top:0;left:0}
+.canvasMap>svg path{fill:none;stroke:var(--text-muted);stroke-width:1.5;stroke-linejoin:round}
+.canvasMap>svg path.egress{stroke:var(--sem-unknown);stroke-dasharray:5 5}
+.canvasMap>svg path.currentLink{stroke:var(--accent-split);stroke-width:2.5}
+.canvasMap .node{position:absolute;transform:translate(-50%,-50%);min-width:136px;width:136px;height:54px;justify-content:flex-start;gap:7px;padding:5px 9px;text-align:left}
+.node:not(:disabled):active{transform:translate(-50%,-50%)}
+.node span,.node code{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node code{font-size:11px;color:var(--text-secondary);margin-top:3px}
+.node .dot{margin-left:auto;width:6px;height:6px}
+.node .icon,.assetList .icon,.nodeHead .icon{color:var(--text-secondary)}
+button.picked,.node.picked:hover{background:var(--bg-active-warm);border-color:var(--border-active)}
+button.picked .icon,.nodeHead .icon{color:var(--accent-split)}
+.nodeHead h3{overflow-wrap:anywhere}.nodeHead .tag{margin-left:auto}
+.tag{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--tone)}
+.assetDetail dl{margin:14px 0}
+.assetDetail dl div{padding:9px 0}
+.assetDetail dt{white-space:nowrap}
+.assetDetail dd{overflow-wrap:anywhere}
+.assetDetail small{margin:9px 0 14px}
+.assetDetail .actions{gap:8px}
+.assetDetail .actions button{flex:1}
+.inspector{width:100%;margin-bottom:9px}
+.assetList button{display:grid;grid-template-columns:20px minmax(100px,1fr) 140px 80px;border-radius:0;width:100%;border-width:0 0 1px;min-height:44px;text-align:left}
+.assetList button.picked{border-left:3px solid var(--accent-split)}
+.assetList button>span{overflow:hidden;text-overflow:ellipsis}
+.assetList .tag{justify-self:end}
+.empty{padding:60px 15px;text-align:center;color:var(--text-secondary)}
+.panel .risk{margin:0}
+.panel h2{font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0 12px}
+.stats>div{border-left:1px solid var(--border-strong);padding-left:18px;font-size:12px;color:var(--text-secondary)}
+.stats>div:first-child{padding:0;border:none}
+.stats strong{display:block;font:600 20px/1.5 var(--font-mono);color:var(--text-primary);margin-top:6px}
+.tokens span,.placeholder{font-size:12px;color:var(--text-secondary);padding:3px 9px;border:1px solid var(--border-strong);border-radius:4px}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.choices button{padding:13px;text-align:left;display:block;white-space:normal;background:var(--bg-canvas)}
+.choices button.picked{background:var(--bg-active-warm);border-color:var(--border-active);color:var(--text-primary)}
+.choices b{display:block;color:var(--accent-split);margin-top:10px;font:12px var(--font-sans)}
+.choices button:disabled:not(.picked) b{color:var(--text-muted)}
+.service,.appRate,.ruleRow,.testLine,.finding{display:grid;gap:12px;align-items:center;border-bottom:1px solid var(--border-strong);padding:12px 0}
+.service{grid-template-columns:1.2fr 1fr .8fr .8fr 64px 80px}
+.service>span{font-size:12px}
+.warningBlock{color:var(--sem-danger);padding:10px;background:var(--sem-danger-soft);border-left:3px solid var(--sem-danger);margin-bottom:16px}
+.caution{border-color:var(--border-danger-zone);background:var(--sem-danger-soft)}
+.testRule{padding:11px;background:var(--bg-canvas);flex-wrap:wrap}
+#testHit b,.testLine b,.enabled{font-weight:500;color:var(--accent-direct)}
+.ruleRow{grid-template-columns:25px minmax(90px,1fr) 120px 76px 36px 36px 56px;gap:8px}
+.ruleRow code:nth-child(2){overflow-wrap:anywhere}
+.defaultRule{justify-content:end;margin-top:15px}
+.testLine{grid-template-columns:minmax(118px,1fr) 2fr}
+.appRate{grid-template-columns:1.2fr 1fr 1fr 1fr}
+.appRate code:nth-last-child(-n+2){text-align:right}
+.chart{display:grid;grid-template-columns:80px 1fr;gap:10px;align-items:stretch;padding-top:15px}
+.chart svg{width:100%;height:180px;min-width:0}
+.chart .axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;color:var(--text-secondary);font:11px var(--font-mono);padding:3px 0}
+.chart path{stroke:var(--border-strong);fill:none;stroke-dasharray:4 4}
+.chart .trace{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
+.stats .t0,.chart .t0{color:var(--accent-split)}.stats .t1,.chart .t1{color:var(--accent-direct)}
+.chartLabel{padding-left:88px;margin-bottom:20px}
+.finding{grid-template-columns:160px 1fr}
+.finding b{font:600 14px var(--font-sans);color:var(--accent-split)}
+.finding small{line-height:1.6}
+.logList{margin-top:12px}
+.logList .log{padding:7px 0;border-top:1px solid var(--border-subtle)}
+.panel .trays{margin-top:18px;max-width:460px}
+.panel .toggle{margin-top:12px}
+@container(max-width:972px){
+ .assetWorkspace{grid-template-columns:minmax(0,1fr) 236px}
+ .assetDetail,.panel{padding:14px}
+ .assetDetail dl div{padding:6px 0}
+ .service{gap:7px}
+ .assetDetail .actions button{padding-inline:6px}
+}
+@container(max-width:835px){
+ .assetWorkspace{grid-template-columns:minmax(0,1fr)}
+ .stats strong{font-size:16px}
+ .assetDetail dl{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+ .assetDetail .actions{max-width:300px}
+ .choices button{padding:10px}
+}
+@container(max-width:680px){
+ .service,.appRate,.ruleRow,.assetDetail dl{display:flex;flex-wrap:wrap}
+ .listTools input{margin-left:0}
+ .assetList button{grid-template-columns:20px minmax(50px,1fr) 110px 65px}
+ .stats{grid-template-columns:1fr 1fr}
+ .choices{grid-template-columns:1fr}
+}
+</style>
+</head><body>
+<header id="titlebar"></header>
+<aside aria-label="工作区"></aside>
+<main>
+<div id="status" role="status"></div>
+<div id="view"></div>
+<div id="events"></div>
+</main>
+<dialog aria-labelledby="modalTitle"></dialog>
+<div class="sr" id="announce" aria-live="assertive" aria-atomic="true"></div>
+<output hidden></output>
+<script>'use strict'
+// Offline model. No host objects, command execution or network I/O.
+const NIC = Object.freeze([
+ {name:'以太网 2',kind:'静态',ip:'192.0.2.57/24',guid:'{8A4C2B10-9F11-4E2A-9B01-000000008F3A}'},
+ {name:'Wi-Fi',kind:'DHCP',ip:'198.51.100.42/24',guid:'{FB9112A0-005A-4F23-B10C-000000000002}'},
+ {name:'vEthernet',kind:'WSL · 虚拟网卡',ip:'198.51.100.99/20',guid:'{21A6C032-005A-4F23-B10C-000000000003}'},
+ {name:'WireGuard Tunnel',kind:'VPN',ip:'203.0.113.2/32',guid:'{721F1831-005A-4F23-B10C-000000000004}'}
+])
+const V6='2001:db8:10::57/64', V6GW='fe80::1'
+const DIRECT='192.0.2.1', SPLIT='192.0.2.50'
+const PLANS={
+ direct:{name:'主路由直连',gw:DIRECT,dns:[DIRECT]},
+ split:{name:'小主机分流',gw:SPLIT,dns:[SPLIT,DIRECT]}
+}
+const SCENES={
+ split:'正常分流',direct:'正常直连',offline:'断网',partial:'DNS 部分写入',
+ timeout:'外部出口超时（未知）',unknown:'小主机未验证',lost:'网卡消失 / 恢复失败',
+ multi:'多网卡（DHCP / VPN）',ambiguous:'多默认网关'
+}
+function configuration(mode,partial=false){
+ const p=PLANS[mode]
+ return {mode,gw:p.gw,dns:partial ? [SPLIT] : [...p.dns]}
+}
+function makeSnapshot(c,number){
+ return Object.freeze({id:'RD-'+String(number).padStart(4,'0'),interface:NIC[0].name,
+  guid:NIC[0].guid,ipv4:NIC[0].ip,mode:c.mode,gw:c.gw,dns:Object.freeze([...c.dns]),
+  ipv6:V6,ipv6Gateway:V6GW,managedIPv6:false})
+}
+function matches(c,snapshot){
+ return c.gw===snapshot.gw && c.dns.join()===snapshot.dns.join() && snapshot.guid===NIC[0].guid
+}
+class Deck {
+ constructor(){
+  this.serial=0
+  this.readonly=false
+  this.reset('split')
+ }
+ reset(scene){
+  if(this.locked||this.readonly||!Object.hasOwn(SCENES,scene))return false
+  this.scene=scene
+  this.nic=scene==='multi'?1:0
+  this.config=configuration(scene==='direct'?'direct':'split',scene==='partial')
+  this.backup=this.pending=null
+  this.phase='idle'
+  this.exit=this.measure()
+  if(scene==='lost'){
+   this.begin('direct')
+   this.apply(Date.now())
+   this.restore()
+   this.fail()
+  }
+  return true
+ }
+ get locked(){return !!this.phase && this.phase!=='idle'}
+ get reason(){
+  if(this.phase==='failed')return '原网卡离线，恢复成功前禁止切换'
+  if(this.locked)return '配置已锁定，等待核验或恢复'
+  if(this.readonly)return '只读样本，禁止写入'
+  if(this.nic)return NIC[this.nic].kind+' · 仅展示，禁用写入'
+  if(this.scene==='ambiguous')return '检测到多个默认网关，禁止写入'
+  return ''
+ }
+ get dnsFailed(){return this.config.dns.join()!==PLANS[this.config.mode].dns.join()}
+ measure(){
+  if(this.nic||this.scene==='ambiguous')return 'unknown'
+  if(this.scene==='timeout')return 'timeout'
+  if(this.scene==='offline'||this.phase==='failed')return 'offline'
+  return 'ok'
+ }
+ begin(target){
+  if(this.reason||!Object.hasOwn(PLANS,target)||this.config.mode===target)return false
+  this.pending=makeSnapshot(this.config,++this.serial)
+  this.target=target
+  this.phase='writing'
+  return true
+ }
+ apply(now){
+  if(this.phase!=='writing')return false
+  this.config=configuration(this.target)
+  // Inject one missing DNS write or one stale DNS entry, independent of gateway readback.
+  if(this.scene==='partial')this.config.dns=this.target==='split'?[SPLIT]:[DIRECT,SPLIT]
+  this.phase='guard'
+  if(['direct','split'].includes(this.scene))this.scene=this.config.mode
+  this.deadline=now+20000
+  this.exit=this.measure()
+  return true
+ }
+ keep(now){
+  if(this.phase!=='guard'||now>=this.deadline)return false
+  this.backup=this.pending
+  this.pending=null
+  this.phase='idle'
+  return true
+ }
+ restore(){
+  if(this.phase==='idle'){
+   if(this.reason||!this.backup)return false
+   this.pending=this.backup
+   this.backup=null
+  }else if(!['guard','failed'].includes(this.phase))return false
+  this.phase='restoring'
+  return true
+ }
+ fail(){
+  if(!this.pending)return false
+  this.phase='failed'
+  this.exit='offline'
+  return true
+ }
+ verifyRestore(){
+  if(this.phase!=='restoring')return false
+  const s=this.pending
+  if(this.nic!==0||s.guid!==NIC[0].guid||s.ipv4!==NIC[0].ip||this.readonly){
+   this.fail()
+   return false
+  }
+  this.config={mode:s.mode,gw:s.gw,dns:[...s.dns]}
+  if(!matches(this.config,s)){this.fail();return false}
+  this.phase='idle'
+  this.pending=null
+  if(['lost','direct','split'].includes(this.scene))this.scene=this.config.mode
+  this.exit=this.measure()
+  return true
+ }
+}
+if(typeof module!=='undefined')module.exports={Deck,PLANS,SCENES,makeSnapshot,matches}
+</script>
+<script>'use strict'
+// Browser builds fall back to the monotonic page clock. Desktop guards also
+// expire independently of renderer throttling or a closed window.
+const independent = !!(window.chrome?.webview && window.routeDeckNative===1)
+const guardClock = ()=>Math.floor(performance.now())
+const protection = independent?'独立进程 · 仅保护模拟配置':'页面内计时 · 关闭即清空'
+function profileCode(profile){
+ if(profile.mode==='split')return profile.dns.length===2?'S':'P'
+ return profile.dns.length===1?'D':'Q'
+}
+let bridgePending=null
+function sendGuard(command){
+ window.chrome.webview.postMessage('guard:'+command+':'+d.pending.id)
+}
+function armNative(apply){
+ const target=configuration(d.target)
+ if(d.scene==='partial')target.dns=d.target==='split'?[SPLIT]:[DIRECT,SPLIT]
+ bridgePending={id:d.pending.id,apply,reason:'独立进程已结束演练',busy:false}
+ const token=bridgePending
+ token.expiry=setTimeout(()=>{
+  if(bridgePending===token)endNative('error')
+ },6000)
+ window.chrome.webview.postMessage(['guard','arm',token.id,profileCode(d.pending),profileCode(target)].join(':'))
+}
+function nativeDecision(keepChoice,reason){
+ if(!bridgePending||bridgePending.busy)return
+ clearInterval(beat)
+ bridgePending.busy=true
+ bridgePending.reason=reason
+ bridgePending.at=guardClock()
+ bridgePending.lost=$('#lose')?.checked
+ modal.querySelectorAll('button,input').forEach(el=>el.disabled=true)
+ sendGuard(keepChoice&&bridgePending.at<d.deadline?'keep':'undo')
+}
+function endNative(code){
+ const item=bridgePending
+ if(!item||d.pending?.id!==item.id)return
+ clearTimeout(item.expiry)
+ bridgePending=null
+ if(code==='kept'&&item.busy)return keep(item.at)
+ if(code==='error'){
+  record('独立进程未就绪或已断开 · 已取消提交','FAIL')
+  if(d.phase==='writing'){
+   d.phase='idle';d.pending=null
+   dismiss();render();toast('保护进程未就绪，原配置未更改')
+   return
+  }
+ }
+ recover(code==='expired'?'确认超时':code==='error'?'保护进程断开':item.reason,item.lost)
+}
+if(independent)window.chrome.webview.addEventListener('message',event=>{
+ if(typeof event.data!=='string')return
+ const [prefix,id,state,,deadline]=event.data.split(':')
+ if(prefix!=='guard'||!bridgePending||bridgePending.id!==id)return
+ if(state==='ready'&&d.phase==='writing'){
+  clearTimeout(bridgePending.expiry)
+  const remaining=Math.min(20000,Math.max(0,Number(deadline)-Date.now()))
+  bridgePending.apply(remaining)
+  return
+ }
+ if(['kept','expired','undo','error'].includes(state))endNative(state)
+})
+</script>
+<script>'use strict'
+// No IP, script, URL or credential fields are accepted in an imported inventory.
+// Each node has a permanent ID independent of its label and position on the map.
+const roles={router:'路由器',host:'Linux 主机',pc:'工作站',mobile:'移动设备',ap:'无线热点',storage:'存储设备',cloud:'云服务器',other:'其他设备'}
+const availability={up:'在线',down:'离线',unknown:'未知'}
+const fixture=[
+ [1,'主路由','router',0],[50,'小主机','host',1],[57,'此电脑','pc',1],
+ [6,'无线热点','ap',50],[8,'家庭存储','storage',1],[9,'工作手机','mobile',6],
+ [10,'平板','mobile',6,'down'],[11,'客厅终端','other',50],
+ [21,'云端 A','cloud',0],[22,'云端 B','cloud',0,'unknown']
+]
+const keyNodes=new Set([1,50,57,21,22])
+const deviceAddr=n=>(n.role==='cloud'?'203.0.113.':'192.0.2.')+n.id
+function initialInventory(){
+ return fixture.map(([id,name,role,parent,status='up'])=>({id,name,role,parent,status,archived:false}))
+}
+function checkName(s){
+ return typeof s==='string' && /^[\u4e00-\u9fffA-Za-z0-9 _-]{1,16}$/.test(s) && s===s.trim()
+}
+function validateInventory(data){
+ if(!Array.isArray(data)||data.length>48)throw Error('设备总数最多 48 台')
+ const ids=new Map(),names=new Set()
+ const fields='archived,id,name,parent,role,status'
+ for(const n of data){
+  if(!n||Object.keys(n).sort().join(',')!==fields||typeof n.archived!=='boolean')throw Error('设备记录字段不符合示例格式')
+  if(!Number.isInteger(n.id)||n.id<1||n.id>250||ids.has(n.id))throw Error('设备编号不合法或重复')
+  if(!checkName(n.name)||names.has(n.name.toLowerCase()))throw Error('名称须为 1–16 个汉字、字母、数字、空格或短横线，且不能重复')
+  if(typeof n.role!=='string'||typeof n.status!=='string'||!Object.hasOwn(roles,n.role)||!Object.hasOwn(availability,n.status)||!Number.isInteger(n.parent))throw Error('设备类型、上级或状态不合法')
+  names.add(n.name.toLowerCase());ids.set(n.id,n)
+ }
+ for(const n of initialInventory().filter(x=>keyNodes.has(x.id))){
+  const actual=ids.get(n.id)
+  if(!actual||JSON.stringify([actual.role,actual.name,actual.parent,actual.archived])!==JSON.stringify([n.role,n.name,n.parent,false]))throw Error('不能替换核心示例设备的身份或上级')
+ }
+ for(const n of data){
+  const seen=new Set([n.id])
+  let here=n
+  while(here.parent){
+   const parent=ids.get(here.parent)
+   if(!parent||parent.archived&&!n.archived)throw Error('上级不存在或已归档，请先恢复上级')
+   if(seen.has(parent.id))throw Error('上联关系形成环路，已拒绝保存')
+   if(seen.size>=6)throw Error('层级最多 6 层')
+   seen.add(parent.id)
+   here=parent
+  }
+ }
+ return data
+}
+function fromJSON(text){
+ if(text.length>32000)throw Error('示例清单过长')
+ let raw
+ try{raw=JSON.parse(text)}catch{throw Error('JSON 无法解析')}
+ if(!raw||raw.format!=='RouteDeck/1'||Object.keys(raw).sort().join(',')!=='devices,format')throw Error('仅支持 RouteDeck/1 设备清单')
+ return validateInventory(raw.devices)
+}
+class Inventory{
+ constructor(){
+  this.devices=initialInventory()
+  this.selected=50
+  this.previous=null
+ }
+ get active(){return this.devices.filter(n=>!n.archived)}
+ get(id){return this.devices.find(n=>n.id===id)}
+ get nextId(){let id=60;while(this.get(id))id++;return id}
+ replace(data,select){
+  validateInventory(data)
+  this.previous={nodes:this.devices,id:this.selected}
+  this.devices=data
+  this.selected=select
+ }
+ save(n){
+  const all=this.devices.filter(x=>x.id!==n.id)
+  this.replace([...all,{...n}].sort((a,b)=>a.id-b.id),n.id)
+ }
+ undo(){
+  if(!this.previous)return false
+  this.devices=this.previous.nodes;this.selected=this.previous.id
+  this.previous=null;return true
+ }
+ export(publicNames=false){
+  return JSON.stringify({format:'RouteDeck/1',devices:this.devices.map(n=>
+   publicNames&&!keyNodes.has(n.id)?{...n,name:'设备-'+n.id}:n)},null,2)
+ }
+ descendants(id){
+  const members=new Set([id])
+  for(let i=0;i<6;i++)for(const n of this.active)if(members.has(n.parent))members.add(n.id)
+  return this.active.filter(n=>n.id!==id&&members.has(n.id))
+ }
+ impact(mode){
+  return this.descendants(50).concat(mode==='split'?[this.get(57)]:[]).filter(n=>n.status==='up')
+ }
+}
+// Small fixed training set for a character n-gram nearest-neighbor suggestion.
+// No network lookup or external inference. Unmatched text always abstains.
+const trainingLabels={
+ router:'主路由 家用路由器 旁路由 router gateway',
+ host:'小主机 迷你主机 linux debian ubuntu mini 主机',
+ mobile:'手机 平板 tablet iphone ipad android pixel',
+ storage:'家庭存储 网络硬盘 云盘 nas diskstation',
+ pc:'电脑 工作站 笔记本 desktop laptop windows macbook',
+ cloud:'云主机 云端 云服务器 vps cloud',
+ ap:'无线热点 热点 wifi hotspot'
+}
+function classify(label){
+ const name=label.toLowerCase()
+ const ranked=[]
+ for(const [role,examples] of Object.entries(trainingLabels)){
+  for(const term of examples.split(' ')){
+   const tokens=Array.from({length:term.length-1},(_,i)=>term.slice(i,i+2))
+   const overlap=tokens.filter(g=>name.includes(g)).length
+   const score=name.includes(term)?1+term.length/100:overlap/tokens.length
+   if(score>=0.75)ranked.push({role,term,score})
+  }
+ }
+ ranked.sort((a,b)=>b.score-a.score)
+ if(!ranked.length||ranked.some(n=>n.role!==ranked[0].role&&n.score===ranked[0].score))return null
+ return ranked[0]
+}
+if(typeof module!=='undefined')module.exports={Inventory,fromJSON,validateInventory,deviceAddr,classify}
+</script>
+<script>'use strict'
+const strategies={AUTO:'自动择优',A:'云端 A',B:'云端 B'}
+const targets={DIRECT:'直连',PROXY:'共享代理',REJECT:'拒绝'}
+const workloads=[
+ {name:'browser.exe',rate:1040},{name:'meeting.exe',rate:435},
+ {name:'sync.exe',rate:319},{name:'music.exe',rate:92}
+]
+const ruleName=/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}\.exe$/i
+function requireRule(name,action){
+ if(!ruleName.test(name)||!Object.hasOwn(targets,action))throw Error('仅接受英文示例进程名与 DIRECT、PROXY 或 REJECT')
+}
+function parseRules(raw){
+ if(raw.length>6000)throw Error('规则片段超长')
+ const rules=[]
+ let fallback=null
+ for(const [i,source] of raw.split(/\r?\n/).entries()){
+  if(!source.trim()||source.trim()==='rules:')continue
+  if(fallback)throw Error('MATCH 必须是最后一行')
+  const line=source.trim().replace(/^-\s+/,'')
+  const [tag,val,target,...more]=line.split(',').map(x=>x.trim())
+  if(tag==='MATCH'&&target===undefined&&Object.hasOwn(targets,val)){fallback=val;continue}
+  if(tag!=='PROCESS-NAME'||more.length)throw Error('第 '+(i+1)+' 行不支持，仅允许 PROCESS-NAME 与 MATCH')
+  requireRule(val,target)
+  if(rules.some(r=>r.name===val.toLowerCase()))throw Error('存在重复进程规则')
+  rules.push({name:val.toLowerCase(),target,enabled:true})
+ }
+ if(rules.length>32||(!rules.length&&!fallback))throw Error('规则为空或超过 32 条')
+ return {rules,fallback:fallback||'DIRECT'}
+}
+class Policy {
+ constructor(){
+  this.group='AUTO'
+  this.services={50:true,21:true,22:true}
+  this.previous=null
+  this.enabled=true
+  this.previousRules=null
+  this.applyRules(parseRules('PROCESS-NAME,browser.exe,PROXY\nPROCESS-NAME,meeting.exe,DIRECT\nPROCESS-NAME,sync.exe,PROXY\nMATCH,DIRECT'))
+  this.previousRules=null
+  this.seconds=0
+  this.paused=false
+  this.samples=[]
+  this.totals={down:0,up:0,proxyDown:0,proxyUp:0,blocked:0}
+ }
+ state(){
+  return {group:this.group,services:{...this.services}}
+ }
+ change(op,devices){
+  const old=this.state()
+  if(op==='restore'){
+   if(!this.previous)throw Error('没有上一次策略')
+   this.services={...this.previous.services};this.group=this.previous.group
+   this.previous=null
+   return
+  }
+  if(Object.hasOwn(strategies,op)){
+   if(!this.endpoint(devices,op))throw Error('候选线路当前不可用，已保留原策略')
+   this.group=op
+  }else if([21,22,50].includes(op)){
+   if(devices.get(op).status!=='up')throw Error('主机状态未确认，不能切换服务')
+   this.services[op]=!this.services[op]
+  }else throw Error('未知操作')
+  this.previous=old
+ }
+ endpoint(devices,group=this.group){
+  if(!this.services[50]||devices.get(50).status!=='up')return null
+  const choices=group==='AUTO'?[21,22]:group==='A'?[21]:[22]
+  return choices.find(id=>this.services[id]&&devices.get(id).status==='up')||null
+ }
+ plan(name){
+  if(!this.enabled)return {target:'BYPASS',source:'客户端未启用'}
+  const index=this.rules.findIndex(x=>x.enabled&&x.name===name.toLowerCase())
+  return index<0?{target:this.fallback,source:'MATCH 默认规则'}:{target:this.rules[index].target,source:'第 '+(index+1)+' 条规则'}
+ }
+ ruleSet(){return {rules:this.rules.map(r=>({...r})),fallback:this.fallback}}
+ applyRules(next){
+  if(next.rules.length>32||!Object.hasOwn(targets,next.fallback))throw Error('规则上限为 32 条')
+  const names=new Set()
+  for(const r of next.rules){
+   requireRule(r.name,r.target)
+   if(names.has(r.name.toLowerCase()))throw Error('已存在同名规则，请直接编辑')
+   names.add(r.name.toLowerCase())
+  }
+  if(this.rules)this.previousRules=this.ruleSet()
+  this.rules=next.rules.map(r=>({...r,name:r.name.toLowerCase()}))
+  this.fallback=next.fallback
+ }
+ export(){
+  return ['rules:',...this.rules.filter(x=>x.enabled).map(r=>'  - PROCESS-NAME,'+r.name+','+r.target),'  - MATCH,'+this.fallback].join('\n')
+ }
+ tick(devices,offline,unverified=false){
+  if(this.paused)return
+  const t=++this.seconds
+  const endpoint=unverified?null:this.endpoint(devices)
+  const sample={t,down:0,up:0,proxyDown:0,proxyUp:0,blocked:0,apps:[]}
+  for(const [i,app] of workloads.entries()){
+   const plan=this.plan(app.name)
+   const proxy=plan.target==='PROXY'
+   const blocked=offline||plan.target==='REJECT'||(proxy&&!endpoint)
+   const down=blocked?0:Math.round(app.rate*(1.25+0.44*Math.sin(t/6+i)+0.32*Math.cos(i+t/2.3)+0.4*Math.sin(t*1.7+i)))
+   const up=blocked?0:Math.round((i===1?1.1:.24)*down*(.85+Math.sin(t*.36+i)*.3))
+   sample.down+=down;sample.up+=up
+   if(proxy){sample.proxyDown+=down;sample.proxyUp+=up}
+   if(blocked)sample.blocked++
+   sample.apps.push({...app,...plan,down,up,blocked,reason:offline?'网络中断':proxy&&!endpoint?'无可用出口':plan.target==='REJECT'?'规则拒绝':''})
+  }
+  for(const key of Object.keys(this.totals))this.totals[key]+=sample[key]
+  this.samples.push(sample)
+  if(this.samples.length>120)this.samples.shift()
+ }
+}
+if(typeof module!=='undefined')module.exports={Policy,parseRules,requireRule}
+</script>
+<script>'use strict'
+const inventory=new Inventory()
+const deviceView={search:'',filter:'all',layout:1,zoom:1}
+const lockedLab=()=>d.readonly||d.locked
+const escape=s=>String(s).replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[x]))
+function changed(text){
+ record(text,'OK')
+ if(modal.open)dismiss()
+ render()
+ toast(text)
+}
+function errorHint(err){
+ const box=$('#errorHint')
+ if(box)box.textContent=err.message
+ else toast(err.message)
+}
+function chooser(id,label,items,value,disabled=false){
+ return `<select id="${id}" aria-label="${label}" ${disabled?'disabled':''}>${Object.entries(items).map(([key,text])=>`<option value="${escape(key)}" ${String(value)===key?'selected':''}>${escape(text)}</option>`).join('')}</select>`
+}
+function kv(items){
+ return '<dl>'+items.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')+'</dl>'
+}
+function pageHeading(index,msg,tools=''){
+ return `<div class="pageTitle"><div><h2>${icon(glyphs[index],19)}${nav[index]}</h2><small>${msg}</small></div><div class="actions">${tools}</div></div>`
+}
+function flag(status){
+ return `<span class="tag ${status==='up'?'direct':status==='down'?'danger':'unknown'}">${dot('')}${availability[status]}</span>`
+}
+function deviceIcon(role){
+ return {router:'direct',host:'split',pc:'pc',mobile:'mobile',storage:'storage',cloud:'cloud',ap:'wifi',other:'nic'}[role]
+}
+function treeLayout(nodes){
+ const shown=new Set(nodes.map(n=>n.id)),pos={}
+ let row=0,levels=0
+ const visit=(node,depth)=>{
+  levels=Math.max(levels,depth)
+  const kids=nodes.filter(n=>n.parent===node.id)
+  const y=kids.length?kids.map(k=>visit(k,depth+1)).reduce((s,v)=>s+v,0)/kids.length:40+row++*74
+  pos[node.id]=[depth*166+83,y]
+  return y
+ }
+ nodes.filter(n=>!shown.has(n.parent)).forEach(n=>visit(n,0))
+ return {pos,w:166*(levels+1),h:Math.max(275,row*74+10)}
+}
+function radialLayout(nodes,central){
+ const center=nodes.find(n=>n.id===central)||nodes[0]
+ const others=nodes.filter(n=>n!==center)
+ const pos={},total=others.length
+ const rx=Math.max(208,total*19),ry=Math.max(133,total*14)
+ const x=rx+90,y=ry+49
+ pos[center.id]=[x,y]
+ others.forEach((n,i)=>{
+  const a=i/total*2*Math.PI-Math.PI/2
+  pos[n.id]=[x+rx*Math.cos(a),y+ry*Math.sin(a)]
+ })
+ return {pos,w:x*2,h:y*2}
+}
+function meshLayout(nodes){
+ const columns=[[1,57,8],[50,6,9,10,11],[21,22]]
+ const known=columns.flat()
+ const extra=nodes.map(n=>n.id).filter(id=>!known.includes(id))
+ if(extra.length)return treeLayout(nodes)
+ const pos={1:[240,49],57:[85,148],8:[163,241],50:[334,148],6:[344,241],9:[249,328],10:[438,328],11:[560,250],21:[558,50],22:[558,148]}
+ return {pos,w:654,h:371}
+}
+function drawMap(nodes){
+ const layout=deviceView.layout
+ if(!nodes.length)return '<div class="empty">没有匹配的设备。可调整筛选条件或新增示例资产。</div>'
+ const {pos,w,h}=layout===0?radialLayout(nodes,50):layout===2?treeLayout(nodes):meshLayout(nodes)
+ const shown=new Set(nodes.map(n=>n.id))
+ const links=[]
+ function edge(a,b,cls=''){
+  if(!shown.has(a)||!shown.has(b)||a===b)return
+  const [x1,y1]=pos[a],[x2,y2]=pos[b]
+  const mid=(x1+x2)/2
+  const path=layout===2?`M${x1} ${y1} H${mid} V${y2} H${x2}`:`M${x1} ${y1} L${x2} ${y2}`
+  links.push(`<path class="${cls}" d="${path}"/>`)
+ }
+ if(layout===0){
+  const hub=shown.has(50)?50:nodes[0].id
+  nodes.forEach(n=>edge(hub,n.id,'proximity'))
+ }else{
+  nodes.forEach(n=>edge(n.parent,n.id))
+  if(layout===1){
+   edge(50,21,'egress');edge(50,22,'egress')
+   edge(57,d.config.mode==='direct'?1:50,'currentLink')
+  }
+ }
+ const sizes=`style="width:${w*deviceView.zoom}px;height:${h*deviceView.zoom}px"`
+ return `<div class="mapScroll" tabindex="0" role="region" aria-label="设备关系图"><div class="zoomSpace" ${sizes}>
+ <div class="canvasMap" style="width:${w}px;height:${h}px;transform:scale(${deviceView.zoom})">
+ <svg width="${w}" height="${h}" aria-hidden="true">${links.join('')}</svg>
+ ${nodes.map(n=>{
+  const [x,y]=pos[n.id]
+  return button('device-'+n.id,icon(deviceIcon(n.role),17)+`<span>${n.name}<code>${deviceAddr(n)}</code></span>`+dot(n.status==='up'?'direct':n.status==='down'?'danger':'unknown'),
+   'node '+(n.id===inventory.selected?'picked':''),false,`style="left:${x}px;top:${y}px" title="${n.name} · ${availability[n.status]}" aria-pressed="${n.id===inventory.selected}"`)
+ }).join('')}</div></div></div>`
+}
+function visibleDevices(){
+ const {search,filter}=deviceView
+ return inventory.devices.filter(n=>
+  (filter==='archived'?n.archived:!n.archived&&(filter==='all'||filter===n.status))&&
+  [n.name,roles[n.role],deviceAddr(n)].join(' ').toLowerCase().includes(search.toLowerCase().trim()))
+}
+function detailNode(n){
+ if(!n)return '<div class="empty">未选中设备</div>'
+ const hub=inventory.get(n.parent)
+ const key=keyNodes.has(n.id)
+ const count=inventory.descendants(n.id).length
+ return `<div class="nodeHead">${icon(deviceIcon(n.role),21)}<h3>${n.name}</h3>${flag(n.status)}</div>
+ ${kv([['设备编号','RD-'+String(n.id).padStart(3,'0')],['类型',roles[n.role]],['示例地址',deviceAddr(n)],['上联设备',hub?.name||'独立节点'],['下挂设备',count+' 台']])}
+ ${key?'<small>核心设备保留固定名称、角色和上级，可调整示例状态。</small>':''}
+ ${n.id===50||n.role==='cloud'?button('inspect-'+n.id,icon('logs')+'主机服务快照','inspector'):''}
+ <div class="actions">${button('edit-'+n.id,'编辑','',lockedLab()||n.archived)}
+ ${button('archive-'+n.id,n.archived?'恢复归档':'归档','',lockedLab()||key||!!count)}</div>
+ ${count&&!key?'<small>归档前请先移走下挂设备。</small>':''}`
+}
+function mapBody(){
+ const nodes=visibleDevices()
+ const selected=nodes.find(n=>n.id===inventory.selected)||nodes[0]
+ if(selected)inventory.selected=selected.id
+ const layout=deviceView.layout
+ const desc=['围绕中心设备排列 · 连线仅表示同组','实线上联 · 虚线为云端候选 · 琥珀为本机路径','按上联关系分层 · 独立节点分开显示','共 '+nodes.length+' 台设备'][layout]
+ return `<section class="mapCard"><div class="row"><small>${desc}</small>
+ ${layout===3?'':`<div class="actions zoom">${button('zoom-less','−','',deviceView.zoom<=.6,'aria-label="缩小"')+button('zoom-reset',Math.round(deviceView.zoom*100)+'%')+button('zoom-plus','+','',deviceView.zoom>=1.6,'aria-label="放大"')}</div>`}</div>
+ ${layout===3?`<div class="assetList">${nodes.map(n=>button('device-'+n.id,icon(deviceIcon(n.role))+`<span>${n.name}</span><code>${deviceAddr(n)}</code>${flag(n.status)}`,n.id===selected.id?'picked':'')).join('')||'<div class="empty">没有匹配项目</div>'}</div>`:drawMap(nodes)}</section>
+ <section class="assetDetail">${detailNode(selected)}</section>`
+}
+function inventoryPage(){
+ const nodes=inventory.active,online=nodes.filter(n=>n.status==='up').length
+ return pageHeading(1,`已登记 ${nodes.length} 台 · 在线 ${online} 台 · 仅使用文档地址`,
+  button('undo-inventory',icon('roll')+'撤销编辑','',!inventory.previous||lockedLab())+button('exchange','导入 / 导出')+button('newDevice','＋ 新增设备','primary',lockedLab()))+
+ `<div class="listTools"><div class="tabs">${['星型','网状','树状','列表'].map((t,i)=>button('topo'+i,t,i===deviceView.layout?'chosen':'',false,`aria-pressed="${i===deviceView.layout}"`)).join('')}</div>
+ <input type="search" placeholder="搜索名称、类型或地址" id="deviceSearch" value="${escape(deviceView.search)}" maxlength="40" aria-label="搜索设备">
+ ${chooser('deviceFilter','状态筛选',{all:'全部设备',...availability,archived:'已归档'},deviceView.filter)}</div>
+ <div class="assetWorkspace" id="mapBody">${mapBody()}</div>`
+}
+function refreshMap(){
+ const map=$('#mapBody'),el=$('.mapScroll')||$('.assetList')
+ const pos=[el?.scrollLeft||0,el?.scrollTop||0]
+ const prev=document.activeElement?.dataset.do
+ map.innerHTML=mapBody()
+ const after=$('.mapScroll')||$('.assetList')
+ if(after)after.scrollTo(...pos)
+ if(prev)map.querySelector('[data-do="'+prev+'"]')?.focus({preventScroll:true})
+}
+function deviceEditor(n){
+ if(lockedLab())return
+ const key=n&&keyNodes.has(n.id)
+ const banned=new Set(n?[n.id,...inventory.descendants(n.id).map(x=>x.id)]:[])
+ const parent={0:'独立节点'}
+ inventory.active.filter(x=>!banned.has(x.id)).forEach(x=>parent[x.id]=x.name)
+ const id=n?.id||inventory.nextId
+ openBox('device',n?'编辑示例设备':'新增示例设备',
+ `<form id="deviceForm" data-id="${id}" class="formGrid">
+ <label class="full">设备名称<input type="text" id="deviceName" placeholder="例如 书房电脑" required maxlength="16" autocomplete="off" value="${n?.name||''}" ${key?'readonly':''}></label>
+ <label>设备类型${chooser('deviceRole','设备类型',roles,n?.role||'other',key)}</label>
+ <label>上联设备${chooser('deviceParent','上联设备',parent,n?.parent??1,key)}</label>
+ <label>示例状态${chooser('deviceStatus','示例状态',availability,n?.status||'unknown')}</label>
+ <label>固定编号<code>RD-${String(id).padStart(3,'0')}</code></label>
+ <div id="advice" class="full"></div>
+ <small class="full">只填写示例名称。地址按编号自动分配，不能输入真实 IP、密钥或订阅。</small>
+ <div id="errorHint" class="full" role="alert"></div></form>
+ <footer>${button('cancel','取消')+button('saveDevice','保存设备','primary')}</footer>`,key?'#deviceStatus':'#deviceName')
+}
+function proposeRole(){
+ const pick=classify($('#deviceName').value)
+ $('#advice').innerHTML=pick?`本地分类建议　${roles[pick.role]} · 匹配「${pick.term}」 ${button('suggest-'+pick.role,'采用建议')}`:'暂无充分依据，请手动选择设备类型。'
+}
+function saveDevice(){
+ if(lockedLab()||dialogType!=='device')return
+ const id=+$('#deviceForm').dataset.id
+ inventory.save({id,name:$('#deviceName').value.trim(),role:$('#deviceRole').value,parent:+$('#deviceParent').value,status:$('#deviceStatus').value,archived:false})
+ deviceView.filter='all';deviceView.search=''
+ changed('设备 RD-'+id+' 已保存')
+}
+function exchange(){
+ openBox('exchange','设备清单 · RouteDeck/1',
+ `<p>默认隐藏自定义名称。只复制清单，不含运维日志、凭据或进程规则。导入仅接受本工具的文档示例，替换前会验证拓扑。</p>
+ <label class="toggle"><input type="checkbox" id="includeNames">包含自定义名称</label>
+ <textarea spellcheck="false" id="deviceJSON" aria-label="设备清单 JSON" maxlength="32000"></textarea>
+ <div id="errorHint" role="alert"></div><div id="copyResult" role="status"></div>
+ <footer>${button('copy-devices',icon('copy')+'复制清单')+button('load-devices','检查导入','primary',lockedLab())}</footer>`)
+ $('#deviceJSON').value=inventory.export(true)
+}
+let incoming
+function checkImport(){
+ if(lockedLab()||dialogType!=='exchange')return
+ incoming=fromJSON($('#deviceJSON').value)
+ const added=incoming.filter(n=>!inventory.get(n.id)).length
+ openBox('replace','替换演练清单？',`<p>清单有 ${incoming.length} 条记录，其中 ${added} 条为新编号。替换会保留一次撤销机会。</p><footer>${button('cancel','取消')+button('replace-devices','确认替换','primary')}</footer>`)
+}
+const policy=new Policy()
+const getDevice=id=>inventory.get(id)
+function actualEndpoint(){
+ if(['offline','unknown'].includes(d.scene)||d.phase==='failed')return null
+ return policy.endpoint(inventory)
+}
+function exitStatus(){
+ if(d.exit==='ok'&&d.config.mode==='split'&&!actualEndpoint())return 'unknown'
+ return d.exit
+}
+function hostIssue(){
+ if(d.scene==='offline')return '不可达'
+ if(d.config.mode==='split'&&d.scene==='unknown')return '未验证'
+ const gateway=getDevice(d.config.mode==='split'?50:1)
+ return gateway.status==='down'?'不可达':gateway.status==='unknown'?'未验证':null
+}
+function impacted(){
+ return inventory.impact(d.config.mode)
+}
+function serviceInfo(n){
+ const active=policy.services[n.id]
+ return n.status!=='up'||d.scene==='offline'||n.id===50&&d.scene==='unknown'?'未知':active?'运行中':'已停止'
+}
+function inspectHost(id){
+ const n=getDevice(id)
+ const primary=id===50
+ const tracked=primary||id===21||id===22
+ const details=primary?[['角色','Linux · 旁路由'],['Mihomo',serviceInfo(n)],['DNS',n.status==='up'&&!d.dnsFailed&&d.scene!=='offline'?'示例解析正常':'待核验'],['热点',inventory.get(6)?.status==='up'?'示例已启用':'未知']]:
+ [['角色','云端出口'],['sing-box',serviceInfo(n)],['策略组',policy.group],['当前使用',actualEndpoint()===n.id?'是':'否']]
+ openBox('inspect',n.name+' · 主机服务快照',
+ `<p class="scope">仅展示演练清单，未发起 SSH 或控制接口请求。</p>
+ ${kv([['设备地址',deviceAddr(n)],['主机状态',availability[n.status]],...(tracked?details:[['托管服务','未登记']])])}
+ <p>主机在线、服务运行和实际出口分别核验。仅在共享策略页可模拟服务变更。</p>
+ <footer>${button('cancel','关闭')+button('gotoPolicy',icon('lock')+'查看共享策略')}</footer>`)
+}
+function sharedPage(){
+ const endpoint=getDevice(actualEndpoint())
+ const list=impacted()
+ const host=getDevice(50)
+ const disabled=lockedLab()||['offline','unknown'].includes(d.scene)
+ const serviceRow=(n,key)=>`<div class="service">
+ <span>${icon(deviceIcon(n.role))} ${n.name}</span><code>${key}</code>${flag(n.status)}
+ <span>${serviceInfo(n)}</span>
+ ${button('inspect-'+n.id,'详情')+button('service-'+n.id,policy.services[n.id]?'模拟停止':'模拟启动','',disabled||n.status!=='up')}</div>`
+ return pageHeading(2,'共享变更单独确认 · 此处不修改 Windows 网关与 DNS',
+ button('sharedUndo',icon('roll')+'恢复上一次策略','',lockedLab()||!policy.previous))+
+ `<section class="shared panel"><div class="sectionTitle"><h2>${icon('warn',19)}全网共享线路</h2><span class="risk">影响局域网与热点设备</span></div>
+ <div class="stats"><div>共享网关<strong>${deviceAddr(host)}</strong></div><div>当前策略<strong>${policy.group}</strong></div><div>可用出口<strong>${endpoint?endpoint.name:'尚未验证'}</strong></div><div>可能受影响<strong>${list.length} 台</strong></div></div>
+ <div class="tokens">${list.map(n=>`<span>${n.name}</span>`).join('')||'无在线下挂设备'}</div>
+ </section><section class="panel"><h2>${icon('fork')}选择策略</h2><div class="choices">
+ ${Object.entries(strategies).map(([k,t])=>{
+  const chosen=k===policy.group
+  const pick=getDevice(policy.endpoint(inventory,k))
+  return button('strategy-'+k,`<span>${t}</span><small>${k==='AUTO'?'按 A、B 顺序选择已就绪节点':deviceAddr(getDevice(k==='A'?21:22))}</small><b>${chosen?'✓ 当前策略':!pick?'暂不可用':'预览变更 →'}</b>`,chosen?'picked':'',disabled||!pick||chosen)
+ }).join('')}</div>
+ <small>候选服务就绪只表示模拟的控制状态，实际出口以总览中的独立检测为准。</small></section>
+ <section class="panel"><h2>${icon('split')}服务状态</h2>
+ ${serviceRow(host,'Mihomo')+serviceRow(getDevice(21),'sing-box')+serviceRow(getDevice(22),'sing-box')}
+ <small>状态为「未知」时，需先在设备拓扑核实示例主机。只读环境与恢复锁定期间禁止变更。</small></section>`
+}
+let sharedOperation
+function reviewPolicy(op){
+ if(lockedLab())return
+ const name=op==='restore'?'恢复上一次共享策略及服务状态':typeof op==='number'?
+  (policy.services[op]?'停止':'启动')+getDevice(op).name+' · '+(op===50?'Mihomo':'sing-box'):
+  '从 '+policy.group+' 切换至 '+op
+ sharedOperation=op
+ openBox('shared','全网变更 · 仅限演练',`<div class="warningBlock">${icon('warn',20)}影响局域网与热点设备</div><h3>${name}</h3>
+ <p>模拟变更可能使共享线路中断。不会修改本机的网关、DNS、进程规则或真实远程服务。</p>
+ ${kv([['影响范围',impacted().map(n=>n.name).join('、')||'无在线关联设备'],['当前策略',policy.group],['可回退状态',op==='restore'?'恢复后消耗该快照':'保留变更前的共享策略和服务状态']])}
+ <label class="toggle"><input id="policyLoss" type="checkbox">模拟控制连接中断，自动撤销本次变更</label>
+ <div id="errorHint" role="alert"></div><footer>${button('cancel','取消')+button('confirm-policy',icon('lock')+'确认共享演练','caution')}</footer>`,'[data-do="cancel"]')
+}
+function confirmPolicy(){
+ if(dialogType!=='shared'||lockedLab())return
+ const op=sharedOperation
+ const before=policy.state(),backup=policy.previous
+ policy.change(op,inventory)
+ if($('#policyLoss').checked){
+  Object.assign(policy,before);policy.previous=backup
+  dismiss();record('共享控制连接中断 · 已恢复变更前的策略与服务状态','WARN')
+  render();toast(log[0][2]);return
+ }
+ if(d.config.mode==='split'){cancelProbe();d.exit='unknown'}
+ changed('已在演练环境更新共享策略 · '+policy.group)
+}
+function routeResult(name){
+ const plan=policy.plan(name)
+ const dest=getDevice(actualEndpoint())
+ const via=plan.target==='PROXY'?dest?'经 '+dest.name:'代理出口未就绪':
+  plan.target==='REJECT'?'已阻止':d.config.mode==='split'?'交由上游小主机分流':'经主路由直连'
+ return `<b>${targets[plan.target]||'未接管'}</b>　${plan.source} · ${via}`
+}
+function processPage(){
+ return pageHeading(3,'按进程名匹配 · 离线规则引擎，不拦截系统流量',
+ button('restoreRules',icon('roll')+'撤销','',lockedLab()||!policy.previousRules)+button('rulesIO','导入 / 导出')+button('addRule','＋ 添加规则','primary',lockedLab()))+
+ `<section class="panel"><div class="row"><h2>${icon('fork')}本地客户端模拟</h2>
+ ${button('toggleClient',policy.enabled?'停止模拟':'启动模拟','',lockedLab())}</div>
+ <p>直连仅绕过本地规则引擎，仍遵循当前网卡路径。客户端停止时所有应用均标记为未接管。</p>
+ <div class="testRule"><label>规则试算</label><input id="testApp" aria-label="示例进程名" maxlength="40" value="browser.exe" spellcheck="false"><div id="testHit">${routeResult('browser.exe')}</div></div></section>
+ <section class="panel"><div class="row"><h2>匹配顺序</h2><small>从上到下，命中后停止</small></div>
+ <div class="rules">${policy.rules.map((r,i)=>`<div class="ruleRow">
+ <code>${String(i+1).padStart(2,'0')}</code><code>${r.name}</code>
+ ${chooser('rule'+i,'规则策略 '+r.name,targets,r.target,lockedLab())}
+ ${button('enable-'+i,r.enabled?'已启用':'已停用',r.enabled?'enabled':'',lockedLab(),`aria-label="切换规则 ${r.name}" aria-pressed="${r.enabled}"`)}
+ ${button('raise-'+i,'↑','',lockedLab()||i===0,'aria-label="提高优先级"')+button('lower-'+i,'↓','',lockedLab()||i===policy.rules.length-1,'aria-label="降低优先级"')+button('deleteRule-'+i,'移除','',lockedLab())}
+ </div>`).join('')||'<p>暂无应用规则，所有进程使用默认策略。</p>'}</div>
+ <div class="defaultRule">未命中时 · MATCH ${chooser('fallback','默认策略',targets,policy.fallback,lockedLab())}</div></section>
+ <section class="panel"><h2>示例进程</h2>${workloads.map(a=>`<div class="testLine"><code>${a.name}</code><span>${routeResult(a.name)}</span></div>`).join('')}</section>`
+}
+function rulesIO(){
+ openBox('rulesIO','Clash 规则片段',`<p>仅支持 PROCESS-NAME 和末尾 MATCH，策略限 DIRECT、PROXY、REJECT。导出忽略停用项。不要粘贴订阅、节点或完整配置。</p>
+ <textarea id="ruleText" spellcheck="false" aria-label="规则片段" maxlength="6000"></textarea>
+ <div id="errorHint" role="alert"></div><div id="copyResult" role="status"></div>
+ <footer>${button('copy-rules',icon('copy')+'复制片段')+button('replaceRules','校验并替换','primary',lockedLab())}</footer>`)
+ $('#ruleText').value=policy.export()
+}
+function addRule(){
+ openBox('newRule','添加应用规则',`<div class="formGrid"><label>示例进程名<input id="ruleName" autocomplete="off" maxlength="40" placeholder="player.exe"></label><label>策略${chooser('ruleTarget','目标策略',targets,'DIRECT')}</label></div>
+ <p>每个进程只保留一条精确规则。规则仅作用于演练流量。</p><div id="errorHint" role="alert"></div>
+ <footer>${button('cancel','取消')+button('saveRule','添加规则','primary')}</footer>`,'#ruleName')
+}
+function mutateRules(op,index,value){
+ if(lockedLab())return
+ const set=policy.ruleSet()
+ if(op==='fallback')set.fallback=value
+ if(op==='editRule')set.rules[index].target=value
+ if(op==='enable')set.rules[index].enabled=!set.rules[index].enabled
+ if(op==='deleteRule')set.rules.splice(index,1)
+ if(op==='raise'||op==='lower'){
+  const pos=index+(op==='raise'?-1:1)
+  if(!set.rules[pos])return
+  set.rules.splice(pos,0,...set.rules.splice(index,1))
+ }
+ if(op==='add')set.rules.push(value)
+ policy.applyRules(set)
+ changed('进程分流规则已更新 · '+policy.rules.length+' 条')
+}
+function observe(){
+ const down=d.scene==='offline'||d.phase==='failed'||getDevice(57).status==='down'||!!hostIssue()
+ const services=inventory.get(50).status==='up'&&d.scene!=='unknown'
+ policy.tick(inventory,down,!services)
+}
+function amount(kib){
+ if(kib>=1048576)return (kib/1048576).toFixed(2)+' GiB'
+ if(kib>=1024)return (kib/1024).toFixed(2)+' MiB'
+ return Math.round(kib)+' KiB'
+}
+let windowSec=60,scopeMeter='all'
+function meterBody(){
+ const traffic=policy.samples.slice(-windowSec)
+ const last=traffic.at(-1)
+ const vals=scopeMeter==='all'?['down','up']:['proxyDown','proxyUp']
+ const peak=Math.max(256,Math.ceil(Math.max(...traffic.flatMap(s=>vals.map(k=>s[k])))/256)*256)
+ const lines=vals.map((k,i)=>{
+  const pts=traffic.map((sample,j)=>[(windowSec-traffic.length+j)*780/(windowSec-1),167-158*sample[k]/peak])
+  return `<polyline points="${pts.map(pair=>pair.join(',')).join(' ')}" class="trace t${i}"/>`
+ }).join('')
+ const tiles=vals.map((k,i)=>`<div>${i?'↑ 上传':'↓ 下载'}<strong class="t${i}">${amount(last[k])}/s</strong></div>`).join('')+
+  vals.map((k,i)=>`<div>累计${i?'上传':'下载'}<strong>${amount(policy.totals[k])}</strong></div>`).join('')
+ return `<div class="stats">${tiles}</div>
+ <div class="chart"><div class="axis">${[4,3,2,1,0].map(i=>`<span>${amount(peak*i/4)}</span>`).join('')}</div>
+ <svg viewBox="0 0 780 176" preserveAspectRatio="none" aria-label="下载与上传速率，单位每秒" role="img">
+ ${[0,1,2,3,4].map(i=>`<path d="M0 ${9+i*39.5}h780"/>`).join('')}${lines}</svg></div>
+ <div class="row chartLabel"><small>−${windowSec} 秒</small><small>模拟采样 · ${policy.seconds} 秒</small></div>
+ <h3>示例进程 · 最近一个采样点</h3>
+ ${last.apps.map(a=>`<div class="appRate"><code>${a.name}</code><span>${a.reason||targets[a.target]||'未接管'}</span><code>↓ ${amount(a.down)}/s</code><code>↑ ${amount(a.up)}/s</code></div>`).join('')}`
+}
+function trafficPage(){
+ return pageHeading(4,'每秒生成一个合成样本 · 网卡总量已包含代理子集，请勿相加',
+  chooser('meterScope','统计来源',{all:'网卡总量',proxy:'代理子集'},scopeMeter)+chooser('meterWindow','统计时间',{30:'近 30 秒',60:'近 60 秒',120:'近 120 秒'},windowSec)+button('pause',policy.paused?'继续采样':'暂停采样'))+
+ `<section class="panel" id="traffic">${meterBody()}</section>`
+}
+let logFilter='all'
+function diagnoses(){
+ const result=[]
+ const add=(label,reason,fix)=>result.push({label,reason,fix})
+ if(d.phase==='failed')add('恢复锁定','锁定快照 '+d.pending.id+' 等待原网卡。','先核对接口编号和快照，重试成功前不要切换路径。')
+ if(d.nic||d.scene==='ambiguous')add('接口限制',d.reason,'返回静态以太网示例后再预览变更。')
+ if(d.scene==='offline')add('链路中断','网关配置仍存在，当前探测未连通。','先检查本地链路，再核验网关与 DNS。')
+ if(d.dnsFailed)add('DNS 顺序不一致','当前 '+d.config.dns.join(' → ')+'，预期 '+PLANS[d.config.mode].dns.join(' → ')+'。','对照已锁定快照，优先恢复原配置。')
+ if(d.exit==='timeout')add('实际出口未知','外部请求超时，网关和 DNS 单独核验。','稍后按需重试。单点超时无法证明线路故障。')
+ if(!actualEndpoint())add('共享路径待核实','主机、Mihomo 或候选出口未同时就绪。','到共享策略页查看服务状态，核实在线节点和策略选择。')
+ if(!policy.enabled)add('本地客户端已停止','进程分流当前未接管应用。','需要演练按进程分流时，可在进程分流页重新启动。')
+ if(!result.length)add('未发现配置冲突','当前示例网关、DNS 顺序与候选服务状态一致。','IPv6 未托管，不能据此推断所有流量均走 IPv4 分流。')
+ return result
+}
+function filteredRows(){
+ return log.map(([time,level,text])=>logFilter!=='all'&&logFilter!==level?'':`<div class="log"><time>${time}</time><b class="${level}">${level}</b><span>${escape(text)}</span></div>`).join('')||'<div class="empty">该级别没有事件</div>'
+}
+function logsPage(){
+ return pageHeading(5,'本地规则诊断 · 仅提供排查建议，不代为操作',button('harness',icon('copy')+'Harness 快照'))+
+ `<section class="panel"><h2>${icon('probe')}诊断依据</h2>
+ ${diagnoses().map(x=>`<div class="finding"><b>${x.label}</b><div>${x.reason}<small>${x.fix}</small></div></div>`).join('')}</section>
+ <section class="panel"><div class="row"><h2>会话事件 · ${log.length} / 100</h2>
+ ${chooser('logFilter','事件等级',{all:'全部事件',OK:'完成',INFO:'信息',CHECK:'核验',FAIL:'失败',WARN:'警告'},logFilter)}</div>
+ <div class="logList">${filteredRows()}</div></section>`
+}
+function report(){
+ return {schema:'RouteDeck/Harness/1',mode:'simulated',permissions:['read'],interface:{kind:NIC[d.nic].kind,writable:false},
+  state:{phase:d.phase,selected:d.nic||d.scene==='ambiguous'?null:d.config.mode,dns:d.nic||d.scene==='ambiguous'?'unknown':d.dnsFailed?'partial':d.scene==='offline'||d.phase==='failed'?'unavailable':'matched',ipv6Managed:false,exit:exitStatus()},
+  assets:inventory.active.map(({id,role,status,parent})=>({id,role,status,parent})),
+  proxy:{group:policy.group,eligible:actualEndpoint(),clientEnabled:policy.enabled,ruleCount:policy.rules.length},
+  findings:diagnoses().map(x=>x.label)}
+}
+function harness(){
+ openBox('harness','Harness · 只读数据契约',`<p>仅含演练状态、设备编号和关系。已排除自定义名称、进程名、凭据、请求地址及原始日志。不会建立外部连接。</p>
+ <div class="row">RouteDeck/Harness/1 ${button('copy-report',icon('copy')+'复制 JSON')}</div>
+ <pre id="report"></pre><div id="copyResult" role="status"></div>`,null,'drawer')
+ $('#report').textContent=JSON.stringify(report(),null,2)
+}
+function settingsPage(){
+ return pageHeading(6,'RouteDeck 0.3.0 · 离线演练版')+fileSection()+
+ `<section class="panel"><h2>窗口与托盘</h2>${trayInfo()}</section>
+ <section class="panel"><h2>运行边界</h2>
+ ${kv([['确认保护',protection],['超时恢复','20 秒'],['设备数据','内存 · 仅主动复制'],['主机连接','仅状态样本 · 无 SSH'],['应用程序','仅精确进程名示例'],['远程更新','关闭 · 离线包']])}
+ <p>切换、服务控制和流量均为演练。未启用网络写入或提权。关闭演练会话会清空设备与规则修改。</p>
+ ${button('help','快捷键说明')}</section>`
+}
+function labPage(){
+ return [null,inventoryPage,sharedPage,processPage,trafficPage,logsPage,settingsPage][page]()
+}
+function labAction(k){
+ if(k.startsWith('file-'))return fileAction(k)
+ const [op,raw]=k.split('-')
+ const id=Number(raw)
+ if(/^topo[0-3]$/.test(k)){deviceView.layout=Number(k.slice(4));render();return}
+ const viewOnly=['device','zoom','inspect','exchange','copy','gotoPolicy','rulesIO','pause','harness','help']
+ if(lockedLab()&&!viewOnly.includes(op))return
+ switch(op){
+  case 'device':inventory.selected=id;refreshMap();break
+  case 'zoom':deviceView.zoom=raw==='reset'?1:Math.round((deviceView.zoom+(raw==='less'?-.2:.2))*10)/10;refreshMap();break
+  case 'newDevice':return deviceEditor()
+  case 'edit':return deviceEditor(inventory.get(id))
+  case 'saveDevice':return saveDevice()
+  case 'suggest':$('#deviceRole').value=raw;$('#advice').textContent='已采用分类建议，可继续调整';break
+  case 'archive':{
+   const n=getDevice(id)
+   if(!n||keyNodes.has(id)||inventory.descendants(id).length)return
+   inventory.save({...n,archived:!n.archived})
+   changed(n.archived?'设备已恢复':'已归档 · 可从已归档列表恢复')
+   break
+  }
+  case 'undo':
+   if(k==='undo-inventory'&&inventory.undo()){deviceView.filter='all';deviceView.search='';changed('已撤销上一次清单变更')}
+   break
+  case 'exchange':return exchange()
+  case 'load':return checkImport()
+  case 'replace':
+   if(dialogType==='replace'){inventory.replace(incoming,50);deviceView.search='';deviceView.filter='all';changed('设备清单已替换')}
+   break
+  case 'inspect':return inspectHost(id)
+  case 'gotoPolicy':dismiss();act('nav2');break
+  case 'strategy':return reviewPolicy(raw)
+  case 'service':return reviewPolicy(id)
+  case 'sharedUndo':return reviewPolicy('restore')
+  case 'confirm':return confirmPolicy()
+  case 'toggleClient':policy.enabled=!policy.enabled;changed('进程规则模拟已'+(policy.enabled?'启动':'停止'));break
+  case 'enable':case 'raise':case 'lower':case 'deleteRule':return mutateRules(op,id)
+  case 'addRule':return addRule()
+  case 'saveRule':return mutateRules('add',null,{name:$('#ruleName').value.trim(),target:$('#ruleTarget').value,enabled:true})
+  case 'rulesIO':return rulesIO()
+  case 'replaceRules':policy.applyRules(parseRules($('#ruleText').value));changed('已校验并载入规则片段');break
+  case 'restoreRules':
+   if(policy.previousRules){policy.applyRules(policy.previousRules);policy.previousRules=null;changed('已恢复上一版规则')}
+   break
+  case 'pause':policy.paused=!policy.paused;render();break
+  case 'harness':return harness()
+  case 'help':openBox('help','键盘操作',kv([['Alt + 1 / 2','直连 / 分流预览'],['Ctrl + R','刷新示例'],['Ctrl + Shift + T','检测出口'],['Tab / Shift + Tab','移动焦点'],['Esc','取消或恢复'],['Enter','执行当前按钮']]));break
+ }
+}
+function onLabChange(el){
+ const {id,value}=el
+ if(id==='deviceFilter'){deviceView.filter=value;refreshMap()}
+ if(id==='includeNames')$('#deviceJSON').value=inventory.export(!el.checked)
+ if(id==='meterScope'){scopeMeter=value;render();$('#meterScope').focus()}
+ if(id==='meterWindow'){windowSec=Number(value);render();$('#meterWindow').focus()}
+ if(id==='logFilter'){logFilter=value;$('.logList').innerHTML=filteredRows()}
+ if(lockedLab())return
+ if(/^rule\d+$/.test(id))mutateRules('editRule',Number(id.slice(4)),value)
+ if(id==='fallback')mutateRules('fallback',null,value)
+}
+document.addEventListener('input',e=>{
+ const {id,value}=e.target
+ if(id==='deviceSearch'){deviceView.search=value;refreshMap()}
+ if(id==='deviceName')proposeRole()
+ if(id==='testApp')$('#testHit').innerHTML=ruleName.test(value)?routeResult(value):'请输入示例进程名，如 browser.exe'
+})
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='deviceForm')act('saveDevice')})
+function startLab(){
+ for(let t=0;t<60;t++)observe()
+ setInterval(()=>{
+  if(policy.paused||document.hidden)return
+  observe()
+  if(page===4&&$('#traffic'))$('#traffic').innerHTML=meterBody()
+ },1000)
+}
+</script>
+<script>'use strict'
+const profileSchema='RouteDeck/Workspace/1'
+function exact(object,fields){
+ if(object===null||typeof object!=='object'||Array.isArray(object)||Object.keys(object).sort().join(',')!==fields)
+  throw Error('发现多余字段或缺少必要字段，未载入任何内容')
+}
+function bool(value){
+ if(typeof value!=='boolean')throw Error('开关状态必须为布尔值')
+ return value
+}
+// Dependency injection keeps this codec usable in Node tests and a local page.
+function workspaceCodec(assets,engine,inventoryCheck,ruleCheck){
+ function build(includeNames=false){
+  return {
+   schema:profileSchema,devices:JSON.parse(assets.export(!includeNames)).devices,
+   policy:engine.state(),client:{enabled:engine.enabled,...engine.ruleSet()}
+  }
+ }
+ function parse(text){
+  if(typeof text!=='string'||text.length>65536)throw Error('文件仅接受 64 KiB 以内的 JSON')
+  let data
+  try { data=JSON.parse(text.replace(/^\uFEFF/,'')) }catch{throw Error('方案 JSON 格式不正确')}
+  exact(data,'client,devices,policy,schema')
+  if(data.schema!==profileSchema)throw Error('方案版本不匹配，请选择 RouteDeck/Workspace/1 文件')
+  inventoryCheck(data.devices)
+  const {policy,client}=data
+  exact(policy,'group,services')
+  if(!['AUTO','A','B'].includes(policy.group))throw Error('策略组无效')
+  exact(policy.services,'21,22,50')
+  Object.values(policy.services).forEach(bool)
+  exact(client,'enabled,fallback,rules')
+  bool(client.enabled)
+  if(!['DIRECT','PROXY','REJECT'].includes(client.fallback))throw Error('默认分流动作不受支持')
+  if(!Array.isArray(client.rules)||client.rules.length>32)throw Error('每个方案最多包含 32 条规则')
+  const seen=new Set()
+  for(const row of client.rules){
+   exact(row,'enabled,name,target')
+   bool(row.enabled)
+   if(typeof row.name!=='string'||typeof row.target!=='string')throw Error('规则格式不正确')
+   ruleCheck(row.name,row.target)
+   if(seen.has(row.name.toLowerCase()))throw Error('清单内有重复进程名')
+   seen.add(row.name.toLowerCase())
+  }
+  return data
+ }
+ let previous=null,loaded=null
+ function apply(profile){
+  const next=parse(JSON.stringify(profile))
+  assets.replace(next.devices,50)
+  assets.previous=null
+  engine.applyRules(next.client)
+  engine.enabled=next.client.enabled
+  engine.group=next.policy.group
+  engine.services=next.policy.services
+  engine.previousRules=null
+  engine.previous=null
+ }
+ function canUndo(){
+  return previous!==null&&JSON.stringify(build(true))===loaded
+ }
+ return {
+  build,parse,canUndo,
+  replace(profile){
+   const backup=build(true)
+   apply(profile)
+   previous=backup
+   loaded=JSON.stringify(build(true))
+  },
+  undo(){
+   if(!canUndo())throw Error('当前内容已变更，不能覆盖后续编辑')
+   apply(previous)
+   previous=loaded=null
+  }
+ }
+}
+if(typeof module!=='undefined')module.exports={workspaceCodec}
+</script>
+<script>'use strict'
+const workspaceFile=workspaceCodec(inventory,policy,validateInventory,requireRule)
+let queuedFile=null
+function fileSection(){
+ return `<section class="panel"><h2>${icon('storage')}本地方案文件</h2>
+ <p>按需保存设备、共享策略与应用规则。仅限示例，未包含网络快照、回退记录或日志。退出不会自动保存。</p>
+ <div class="actions">${button('file-export','导出方案')+button('file-load','导入方案','',lockedLab())+button('file-revert',icon('roll')+'撤销导入','',!workspaceFile.canUndo()||lockedLab())}</div></section>`
+}
+function exportWorkspace(){
+ openBox('fileExport','导出本地方案',`<p>文件默认将自定义设备名称替换为编号。进程规则中的示例程序名会原样保存。文件由你本地保管。</p>
+ <label class="toggle"><input type="checkbox" id="keepNames">保留自定义设备名称</label>
+ <textarea id="profileJSON" readonly spellcheck="false" aria-label="导出内容预览"></textarea>
+ <div id="copyResult" role="status"></div><footer>${button('copy-profileJSON',icon('copy')+'复制 JSON')+button('file-save','保存 JSON 文件','primary')}</footer>`)
+ refreshFileText()
+}
+function refreshFileText(){
+ $('#profileJSON').value=JSON.stringify(workspaceFile.build($('#keepNames').checked),null,2)
+ $('#copyResult').textContent=''
+}
+function loadWorkspace(){
+ openBox('fileImport','导入本地方案',`<p>选择本工具生成的示例方案，或粘贴 JSON 文本。文件只在本地解析。不会执行文件中的内容。</p>
+ <input id="pickFile" type="file" accept=".json,application/json" aria-label="选择 JSON 文件">
+ <textarea id="importJSON" maxlength="65536" spellcheck="false" aria-label="方案 JSON" placeholder="粘贴 RouteDeck/Workspace/1 文本"></textarea>
+ <div id="errorHint" role="alert"></div>
+ <footer>${button('cancel','取消')+button('file-preview','检查并预览','primary')}</footer>`)
+}
+function exportBlob(){
+ if(dialogType!=='fileExport')return
+ const text=$('#profileJSON').value
+ workspaceFile.parse(text)
+ const objectURL=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}))
+ const a=document.createElement('a')
+ a.href=objectURL
+ a.download='RouteDeck-Workspace.json'
+ document.body.appendChild(a)
+ a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(objectURL),30000)
+ $('#copyResult').textContent='已发起本地保存。如未弹出下载，可使用复制 JSON。'
+}
+function previewWorkspace(){
+ if(dialogType!=='fileImport'||lockedLab())return
+ queuedFile=workspaceFile.parse($('#importJSON').value)
+ const info=(n,c)=>`<tr><th>${n}</th><td>${c[0]}</td><td class="delta">${c[1]}</td></tr>`
+ const versions=[workspaceFile.build(true),queuedFile]
+ openBox('fileConfirm','替换当前演练方案？',`<p class="scope">本机网卡路径、回退快照和托盘偏好不变。服务状态和应用规则将同步替换。</p>
+ <table><thead><tr><th>项目</th><th>当前</th><th>导入后</th></tr></thead><tbody>
+ ${info('设备总数',versions.map(v=>v.devices.length))}
+ ${info('启用规则',versions.map(v=>v.client.rules.filter(r=>r.enabled).length))}
+ ${info('共享策略',versions.map(v=>v.policy.group))}
+ ${info('模拟服务',versions.map(v=>Object.values(v.policy.services).filter(Boolean).length+' / 3'))}
+ ${info('客户端',versions.map(v=>v.client.enabled?'运行':'停止'))}</tbody></table>
+ <p>导入将替换各模块的撤销历史。继续编辑前，可在设置中撤销本次导入。</p>
+ <footer>${button('cancel','取消')+button('file-apply','确认替换','primary')}</footer>`,'[data-do="cancel"]')
+}
+function fileAction(k){
+ if(k==='file-export')return exportWorkspace()
+ if(k==='file-save')return exportBlob()
+ if(lockedLab())return
+ if(k==='file-load')return loadWorkspace()
+ if(k==='file-preview')return previewWorkspace()
+ if(k==='file-apply'&&dialogType==='fileConfirm'){
+  workspaceFile.replace(queuedFile)
+  queuedFile=null
+ }else if(k==='file-revert')workspaceFile.undo()
+ else return
+ deviceView.search='';deviceView.filter='all';deviceView.zoom=1
+ cancelProbe();d.exit='unknown'
+ changed(k==='file-apply'?'本地演练方案已载入':'已恢复导入前的方案')
+}
+document.addEventListener('change',async e=>{
+ if(e.target.id==='keepNames')refreshFileText()
+ if(e.target.id!=='pickFile')return
+ const source=e.target
+ const file=source.files[0]
+ if(!file)return
+ const box=$('#importJSON')
+ box.value=''
+ try{
+  if(file.size>65536||!file.name.toLowerCase().endsWith('.json'))throw Error('请选择 64 KiB 以内的 JSON 文件')
+  const data=await file.text()
+  if(!source.isConnected||source.files[0]!==file)return
+  workspaceFile.parse(data)
+  box.value=data
+  $('#errorHint').textContent=''
+ }catch(err){if(source.isConnected)errorHint(err)}
+})
+</script>
+<script>'use strict'
+const $=sel=>document.querySelector(sel)
+const modal=$('dialog'),host=window.chrome?.webview
+const d=new Deck()
+const paths={
+ mobile:'M7 2h10v20H7zM10 18h4',storage:'M4 4h16v16H4zM4 12h16M7 8h2m-2 8h2',
+ cloud:'M7 18a5 5 0 0 1 0-10 6 6 0 0 1 11 2 4 4 0 0 1 0 8Z',
+ wifi:'M2 8q10-8 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 19v1',
+ home:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v5H3zM14 15h7v5h-7z',
+ map:'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4m-7 4v-4h14v4',
+ shared:'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
+ fork:'M3 12h6q5 0 5-6h7m-4-4 4 4-4 4M9 12q5 0 5 6h7m-4-4 4 4-4 4',
+ traffic:'M2 12h5l3-8 4 16 3-8h5',
+ logs:'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',
+ settings:'M10 3h4l.8 2.5 2.3 1.2 2.4-.5 2 3.4-1.8 1.9v2.1l1.5 1.9-2 3.1-2.4-.6-2 1.2-.8 2H10l-.8-2-2-1.2-2.4.6-2-3.1 1.5-1.9v-2.1L2.5 9.6l2-3.4 2.4.5 2.3-1.2zM15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 0 0 7 0',
+ tray:'M3 15v4h18v-4M12 3v11m-4-4 4 4 4-4',
+ shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM12 3v18M4 11h16',
+ roll:'M4 10a8 8 0 1 1 2 8M4 4v6h6M12 7v6l3 2',
+ min:'M4 12h16',max:'M5 5h14v14H5z',close:'M5 5l14 14M5 19 19 5',
+ lab:'M9 3h6m-5 0v6l-6 10q0 2 2 2h12q2 0 2-2L14 9V3M8 13h8',
+ down:'M6 9l6 6 6-6',right:'M4 12h16l-5-5m5 5-5 5',
+ nic:'M3 5h18v14H3zM7 9h10v5h-2v2H9v-2H7zM10 9v2m4-2v2',
+ refresh:'M20 10a8 8 0 1 0-2 8M20 4v6h-6',
+ probe:'M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5',
+ warn:'M12 3 1.5 21h21zM12 9v5m0 3v.5',
+ direct:'M3 9h18v10H3zM7 9V3m10 6V3M6 14h1m3 0h1m4 0h3',
+ split:'M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1m-1 11h1m6-11h5m-5 11h5',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+ check:'M4 12l5 5L20 6',
+ rescue:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M6 6l3 3m6 6 3 3m-3-9 3-3M6 18l3-3',
+ copy:'M9 8h11v13H9zM15 8V3H4v13h5',
+ pc:'M3 4h18v13H3zM8 21h8m-4-4v4',more:'M5 12h1m5 0h1m5 0h1'
+}
+const icon=(k,size=16)=>`<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
+const brand=(n=26,light=false)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true"><path stroke="${light?'#10695d':'var(--accent-direct)'}" d="M10.5 18v-5L4 7M2 2h5v5H2z"/><path stroke="${light?'#985606':'var(--accent-split)'}" d="M13.5 18v-5L20 7M17 2h5v5h-5zM9.5 17.5h5v5h-5z"/></svg>`
+const button=(id,html,cl='',disabled=false,props='')=>`<button data-do="${id}" class="${cl}" ${disabled?'disabled':''} ${props}>${html}</button>`
+const tool=(k,label)=>button(k,icon(k,15),'window',false,`title="${label}" aria-label="${label}"`)
+const dot=cls=>`<i class="dot ${cls}"></i>`
+const nav=['总览与切换','设备拓扑','共享策略','进程分流','实时流量','运维日志','系统设置']
+const glyphs=['home','map','shared','fork','traffic','logs','settings']
+const log=[]
+let page=0,tray=false,dialogType='',origin,beat,toastId,probing=false,probeId
+let compactEvents=true
+let folded=matchMedia('(max-height:680px)').matches
+matchMedia('(max-height:680px)').onchange=e=>{folded=e.matches;eventsView()}
+function record(msg,level='INFO'){
+ log.unshift([new Date().toLocaleTimeString('zh-CN',{hour12:false}),level,msg])
+ if(log.length>100)log.pop()
+}
+function toast(text){
+ clearTimeout(toastId)
+ $('output').hidden=false
+ $('output').textContent=text
+ toastId=setTimeout(()=>$('output').hidden=true,2800)
+}
+function header(){
+ $('#titlebar').innerHTML=`<div class="brand">${brand()}枢径 <b>RouteDeck</b></div>
+ ${button('env',dot('')+(d.readonly?'本机只读探测':'示例演练环境 · RFC 5737')+icon('down',13),'capsule '+(d.readonly?'direct':'split'),d.locked)}
+ <div class="controls">${button('manual',icon('roll')+'恢复上次配置','manual',!d.backup||!!d.reason)}
+ ${tool('tray','托盘预览')}<span></span>${tool('min','最小化')+tool('max','最大化或还原')+tool('close','关闭')}</div>`
+ const entry=i=>button('nav'+i,icon(glyphs[i],18)+`<span>${nav[i]}</span>`,i===page?'selected':'',false,`aria-label="${nav[i]}" title="${nav[i]}" ${page===i?'aria-current="page"':''}`)
+ $('aside').innerHTML=`<nav>${nav.slice(0,6).map((_,i)=>entry(i)).join('')}</nav><div class="foot">${entry(6)}<div class="perm" title="普通权限 · 仅提交时提权">${icon('shield',15)}<span>普通权限 · 仅提交时提权</span></div></div>`
+}
+function banner(){
+ let warning='',tone=d.readonly?'direct':'split'
+ if(d.phase==='failed'){
+  $('#status').innerHTML=`<div class="banner rescue danger">${icon('warn')}<b>演练 · 原网卡离线，恢复失败。所有切换已锁定。</b><div>${button('retry','重新检测网卡并重试恢复')+button('evidence','查看离线人工恢复命令与快照证据')+button('ncpa','打开系统网络适配器')}</div></div>`
+  return
+ }
+ if(d.phase==='restoring')warning='正在恢复原配置并回读网关与 DNS…'
+ else if(d.phase==='writing')warning='快照已锁定，正在模拟写入网关与 DNS…'
+ else if(d.scene==='offline'){warning='网络中断 · 网关配置仍在，暂时无法验证连通性';tone='danger'}
+ else if(d.dnsFailed){warning='DNS 部分写入 · 当前 DNS 与目标方案不一致';tone='danger'}
+ else if(d.scene==='unknown'){warning='小主机未验证 · 请确认主机可达后再依赖此路径';tone='warn'}
+ else if(d.reason&&!d.locked){warning=d.reason}
+ else if(d.exit==='timeout'){warning='出口检测超时 · 实际出口未知，不影响保留或撤销';tone='warn'}
+ const msg=d.readonly?'本机只读探测 · 脱敏样本，未读取本机。':'示例演练环境 · '
+ $('#status').innerHTML=`<div class="banner ${tone}">${icon(warning?'warn':'info')}<span>${msg}${warning||(d.readonly?'禁止写入':'所有操作仅在内存中模拟，不会修改真实网络配置。')}</span></div>`
+}
+function toolbar(){
+ const opt=(n,i)=>`<option value="${i}" ${d.nic===i?'selected':''}>${n.name} (${n.kind})　${n.ip}　 ·　${n.guid.slice(1,9)}…</option>`
+ return `<div class="toolbar"><label class="picker" title="${NIC[d.nic].guid}">${icon('nic',18)}
+ <select aria-label="选择网卡" ${d.locked?'disabled':''} id="nic"><optgroup label="物理网卡">${NIC.slice(0,2).map(opt).join('')}</optgroup><optgroup label="虚拟网卡">${NIC.slice(2).map((n,i)=>opt(n,i+2)).join('')}</optgroup></select>${icon('down',14)}</label>
+ ${button('refresh',icon('refresh')+'刷新配置 <kbd>Ctrl+R</kbd>','',d.locked)}
+ ${button('probe',icon('probe')+(probing?'探测中…':'按需检测出口')+'<kbd>Ctrl+Shift+T</kbd>','',d.locked||probing)}</div>`
+}
+function signals(){
+ const c=d.config,invalid=d.nic!==0,amb=d.scene==='ambiguous'&&!invalid
+ const off=d.scene==='offline'||d.phase==='failed'
+ const no=invalid||amb
+ const signal=(i,label,cl,main,details)=>`<div class="signal ${cl}"><div class="sigTitle"><span>${'①②③④'[i]}</span>${dot('')}${label}</div>
+ <strong>${main}</strong>${details}${i<3?icon('right',14):''}</div>`
+ const status=no?'未知':off?'解析不可用':d.dnsFailed?'DNS 部分写入':'解析正常'
+ const ip=(key,val)=>`<div class="ip"><span>${key}</span><code>${val}</code></div>`
+ const ok=exitStatus()==='ok'&&!no&&!off&&!probing
+ return `<section class="signals">
+ ${signal(0,'已配置路径',no?'unknown':c.mode,amb?'多默认网关':invalid?'仅展示':PLANS[c.mode].name,invalid?ip('接口',NIC[d.nic].ip):ip('网关',amb?DIRECT+' / '+SPLIT:c.gw))}
+ ${signal(1,'DNS 健康',no?'unknown':off||d.dnsFailed?'danger':'direct',status,no?ip('主','—'):c.dns.map((val,i)=>ip(i?'备':'主',val)).join(''))}
+ ${signal(2,'IPv6 路由','unknown',invalid?'未采集':'未托管',invalid?'':ip('地址',V6)+ip('网关',V6GW)+'<small>本操作不改动 IPv6</small>')}
+ ${signal(3,'实际出口',probing||!ok?'unknown':'direct',probing?'检测中…':ok?'已探测':d.exit==='timeout'?'未知 · 检测超时':'未知', (ok?ip('国内','198.51.100.14')+ip('境外',c.mode==='split'?'203.0.113.88':'198.51.100.14'):ip('出口','—'))+'<small>仅反映探测请求，不代表全部应用</small>')}
+ </section>`
+}
+function localPlan(mode){
+ const active=!d.nic&&d.scene!=='ambiguous'&&d.config.mode===mode
+ const plan=PLANS[mode],bad=d.phase==='failed'||d.scene==='offline'||d.dnsFailed||d.scene==='unknown'&&mode==='split'
+ return `<article class="plan ${mode} ${active?'current':''}">
+ <div class="row"><h3>${icon(mode,20)}${plan.name}</h3><kbd>Alt+${mode==='direct'?1:2}</kbd></div>
+ <div class="gateway">${plan.gw}</div>
+ <div class="detail">DNS　<code>${plan.dns.join(' → ')}</code></div>
+ ${active?`<div class="latch ${bad?'warn':''}">${icon(bad?'warn':'check')}${bad?'已配置 · 待核验':'运行中'}</div>`:button('plan-'+mode,icon('shield')+'预览并切换…','switch',!!d.reason)}
+ </article>`
+}
+function stage(){
+ return `<div class="stage"><section class="local">
+ <div class="sectionTitle"><h2>${icon('pc',18)}本机切换</h2><span class="badge">仅本机 · 当前网卡 IPv4 网关与 DNS</span></div>
+ <div class="plans">${localPlan('direct')+localPlan('split')}</div>
+ ${d.reason?`<div class="reason">${icon('lock',14)}${d.reason}</div>`:''}
+ ${d.readonly?'':`<div class="scenes"><h4>${icon('lab',15)}演练场景</h4><div>${Object.entries(SCENES).map(([key,t])=>button('case-'+key,t,d.scene===key?'chosen':'',d.locked,`aria-pressed="${d.scene===key}"`)).join('')}</div></div>`}
+ </section>
+ <section class="shared"><div class="sectionTitle"><h2>${icon('shared',19)}全网共享线路</h2></div>
+ <span class="risk">${icon('warn',14)}影响局域网与热点设备</span>
+ <dl><div><dt>共享网关</dt><dd>${SPLIT}</dd></div><div><dt>在线下挂设备</dt><dd>${impacted().length} <span>台</span></dd></div><div><dt>当前分流策略组</dt><dd>${policy.group}</dd></div></dl>
+ <small>本机切换不会更改此处的共享策略。</small>${button('nav2',icon('lock')+'进入共享策略'+icon('right'),'sharedBtn')}</section></div>`
+}
+function rows(count){
+ return log.slice(0,count).map(([time,level,text])=>`<div class="log"><time>${time}</time><b class="${level}">${level}</b><span>${text}</span></div>`).join('')
+}
+function eventsView(){
+ const collapsed=page?compactEvents:folded
+ $('#events').innerHTML=`<div class="row">${button('fold',icon('down',14)+'最近事件','fold '+(collapsed?'folded':''),false,`aria-expanded="${!collapsed}"`)}<small>内存示例 · 默认不导出</small>
+ ${button('evidence',icon('rescue')+'离线救援与快照证据','evidence')}</div>${collapsed?'':rows(3)}`
+}
+function trayInfo(){
+ return `<div class="trays">${[false,true].map(light=>`<div class="${light?'light':''}">${[16,24,32].map(n=>`<span>${brand(n,light)}${n}px</span>`).join('')}</div>`).join('')}</div>
+ <p>默认关闭退出，可选最小化到托盘。托盘不承担回滚职责。退出桌面版会清空演练记录。</p>
+ <label class="toggle"><input type="checkbox" class="trayOption" ${tray?'checked':''}>关闭时最小化到托盘 · 本次有效</label>
+ <p>${host?'双击托盘图标恢复窗口，右键菜单可完全退出。':'浏览器只模拟窗口与托盘行为。'}</p>`
+}
+function render(){
+ const prev=document.activeElement?.dataset.do
+ $('main').classList.toggle('subpage',page!==0)
+ header()
+ banner()
+ $('#view').innerHTML=page?labPage():toolbar()+signals()+stage()
+ eventsView()
+ if(prev&&!modal.open)document.querySelector('[data-do="'+prev+'"]')?.focus({preventScroll:true})
+}
+function cancelProbe(){
+ clearTimeout(probeId)
+ probing=false
+}
+function openBox(type,title,body,focus,cl=''){
+ if(!modal.open)origin=document.activeElement?.dataset.do
+ dialogType=type
+ modal.className=cl
+ const fixed=['guard','waiting'].includes(type)
+ modal.innerHTML=`<div class="modalHead"><h2 id="modalTitle">${title}</h2>${fixed?'':tool('close','关闭')}</div>${body}`
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+ const next=modal.querySelector(focus||'button')||modal
+ next.focus({preventScroll:true})
+ if(next!==modal)next.scrollIntoView({block:'nearest'})
+}
+function dismiss(){
+ modal.close()
+ dialogType=''
+ if(origin)document.querySelector('[data-do="'+origin+'"]')?.focus({preventScroll:true})
+}
+function scope(){
+ return '<p class="scope">示例演练 · 仅变更以太网 2 的 IPv4 网关与 DNS，IPv6 不变，不影响全网。</p>'
+}
+function diff(before,after,lock){
+ const unchanged='以太网 2 · 静态'
+ const fields=[
+  ['接口',unchanged,unchanged],['IPv4 / 前缀',NIC[0].ip,NIC[0].ip],
+  ['默认网关',before.gw,after.gw],['有序 DNS',before.dns.join(' → '),after.dns.join(' → ')],
+  ['IPv6 未托管',V6,V6],['IPv6 网关',V6GW,V6GW],['快照锁',lock?'待锁定':d.pending?'已锁定':d.backup?'可回退':'无快照',lock?'写入前锁定':(d.pending||d.backup)?'回读后释放':'仅展示']
+ ]
+ return `<table><thead><tr><th>配置项</th><th>当前值</th><th>目标值</th></tr></thead><tbody>${fields.map(([label,a,b])=>`<tr><th>${label}</th><td>${a}</td><td class="${a===b?'':'delta'}">${b}</td></tr>`).join('')}</tbody></table>`
+}
+function preview(mode){
+ if(d.reason||d.config.mode===mode)return toast(d.reason||'已经是当前路径')
+ const target=PLANS[mode]
+ openBox('preview','切换预览 · '+target.name,scope()+diff(d.config,target,true)+
+ `<p>提交后有 20 秒确认时间，未确认将自动恢复。${d.backup?'保留后将替换上次快照。':''}</p>
+ <footer>${button('cancel','取消 <kbd>Esc</kbd>')+button('commit-'+mode,icon('shield')+'确认并写入配置 <kbd>Enter</kbd>','primary')}</footer>`,'[data-do^="commit-"]')
+}
+function manual(){
+ if(!d.backup||d.reason)return
+ openBox('manual','恢复上次配置 · '+d.backup.id,scope()+diff(d.config,d.backup,false)+
+ `<footer>${button('cancel','取消')+button('restore','确认恢复','primary')}</footer>`,'[data-do="restore"]')
+}
+function waitView(text){
+ render()
+ openBox('waiting',text,`<div class="activity" role="status">${icon('refresh',22)}<span>快照 ${d.pending.id} · 已锁定</span></div>`)
+}
+function commit(mode){
+ if(dialogType!=='preview'||!d.begin(mode))return
+ cancelProbe()
+ record(d.pending.id+' 快照已锁定 · 开始模拟写入')
+ waitView('正在写入并回读…')
+ const activate=(remaining=20000)=>{
+  if(!d.apply(guardClock()))return
+  d.deadline-=20000-remaining
+  record('已写入 '+PLANS[mode].name+'，等待确认','CHECK')
+  render()
+  guard()
+ }
+ setTimeout(()=>independent?armNative(activate):activate(),400)
+}
+function guard(){
+ const bad=d.dnsFailed||!!hostIssue()||d.scene==='unknown'
+ const checks=[
+ ['网关回读',d.config.gw,'direct'],
+ ['DNS 有序写入',d.dnsFailed?'部分写入':d.config.dns.join(' → '),d.dnsFailed?'danger':'direct'],
+ ['主机可达',hostIssue()||'可达',hostIssue()?'warn':'direct'],
+ ['外部出口探测',d.exit==='timeout'?'未知 · 检测超时':d.exit==='offline'?'未知 · 断网':exitStatus()==='ok'?'已探测':'未知 · 待核验',exitStatus()==='ok'?'direct':'unknown']]
+ openBox('guard','保留新配置？',`<div class="guardHead"><div>${PLANS[d.target].name}<small>快照 ${d.pending.id} · 未确认自动恢复 · ${protection}</small></div><b id="seconds">20 s</b></div>
+ <div id="countLive" class="sr" aria-live="assertive" aria-atomic="true"></div><div class="meter"><div></div></div><div class="checks">${checks.map(([k,v,t])=>`<div>${k}<b class="${t}">${dot('')}${v}</b></div>`).join('')}</div>
+ <p>${d.exit==='timeout'?'外部出口未知，仍可手动保留或撤销。':bad?'核验存在异常，建议立即恢复。':'仅影响当前网卡。按 Esc 可立即恢复。'}</p>
+ <label class="toggle"><input type="checkbox" id="lose">演练撤销时原网卡离线</label>
+ <footer>${button('undo','立即撤销并恢复',bad?'primary':'')+button('keep','保留新配置',bad?'':'primary')}</footer>`,bad?'[data-do="undo"]':'[data-do="keep"]')
+ let last
+ const tick=()=>{
+  if(d.phase!=='guard')return
+  const ms=Math.max(0,d.deadline-guardClock())
+  const n=Math.ceil(ms/1000)
+  $('.meter div').style.transform='scaleX('+ms/20000+')'
+  if(n!==last){
+   $('#seconds').textContent=n+' s'
+   if([20,10,5,3,1,0].includes(n))$('#countLive').textContent=n? n+' 秒后自动恢复':'时间已到，正在恢复'
+   last=n
+  }
+  if(!ms)recover('确认超时')
+ }
+ clearInterval(beat)
+ beat=setInterval(tick,100)
+ tick()
+}
+function keep(now=guardClock()){
+ if(bridgePending)return nativeDecision(true,'确认超时')
+ if(!d.keep(now))return recover('确认超时')
+ clearInterval(beat)
+ const msg='已保留'+PLANS[d.config.mode].name+' · 上次配置可恢复'
+ record(msg,'OK')
+ dismiss();render();toast(msg)
+ $('[data-do="manual"]').focus({preventScroll:true})
+}
+function recover(reason,lost=$('#lose')?.checked){
+ if(bridgePending)return nativeDecision(false,reason)
+ if(!d.restore())return
+ clearInterval(beat)
+ cancelProbe()
+ record(reason+' · 开始恢复 '+d.pending.id,'CHECK')
+ waitView('正在恢复并核验原配置…')
+ setTimeout(()=>{
+  if(lost)d.fail()
+  const result=!lost&&d.verifyRestore()
+  const msg=result?'已恢复原配置 · 网关及有序 DNS 回读一致':'恢复失败 · 原网卡离线，快照保留'
+  record(msg,result?'OK':'FAIL')
+  dismiss();page=0;render()
+  $('main').scrollTop=0
+  $('#announce').textContent=msg
+  if(result){
+   toast(msg)
+   $('.switch:not(:disabled)')?.focus({preventScroll:true})
+  }
+  else $('[data-do="retry"]').focus()
+ },800)
+}
+function recoveryText(s){
+ // Only the static documentation fixture is eligible. Never execute these lines.
+ return [
+ '# 仅限示例接口。请在管理员 PowerShell 中逐项核实后执行。',
+ "$ErrorActionPreference = 'Stop'",
+ "$nic = Get-NetAdapter | Where-Object { $_.InterfaceGuid -eq [guid]'"+s.guid+"' }",
+ "if (@($nic).Count -ne 1 -or $nic.Name -ne '以太网 2') { throw '接口不匹配' }",
+ "$i = $nic.ifIndex",
+ "$ip = @(Get-NetIPAddress -InterfaceIndex $i -AddressFamily IPv4)",
+ "if ($ip.Count -ne 1 -or $ip[0].IPAddress -ne '192.0.2.57' -or $ip[0].PrefixLength -ne 24 -or $ip[0].PrefixOrigin -ne 'Manual') { throw '地址或来源不匹配' }",
+ 'netsh interface ipv4 set address name=$i source=static address=192.0.2.57 mask=255.255.255.0 gateway='+s.gw,
+ "if ($LASTEXITCODE -ne 0) { throw '网关恢复失败' }",
+ 'netsh interface ipv4 set dnsservers name=$i source=static address='+s.dns[0]+' validate=no',
+ "if ($LASTEXITCODE -ne 0) { throw '首选 DNS 恢复失败' }",
+ ...s.dns.slice(1).flatMap((ip,i)=>['netsh interface ipv4 add dnsservers name=$i address='+ip+' index='+(i+2)+' validate=no',"if ($LASTEXITCODE -ne 0) { throw '备用 DNS 恢复失败' }"]),
+ 'Get-NetIPConfiguration -InterfaceIndex $i',
+ 'Get-DnsClientServerAddress -InterfaceIndex $i -AddressFamily IPv4'
+ ].join('\n')
+}
+function evidence(){
+ if(!d.pending&&!d.backup&&(d.nic||d.scene==='ambiguous')){
+  const n=NIC[d.nic]
+  openBox('drawer','离线救援与快照证据',
+   '<p>当前网卡未生成可恢复的静态配置快照。为避免误用其他接口的网关，已停用命令复制。</p>'+
+   '<pre id="json"></pre><p>请在网卡列表中选择已绑定的静态接口，或载入正常场景后重试。</p>',null,'drawer')
+  $('#json').textContent=JSON.stringify({interface:n.name,guid:n.guid,ipv4:n.ip,reason:d.reason},null,2)
+  return
+ }
+ const snap=d.pending||d.backup||makeSnapshot(d.config,0)
+ openBox('drawer','离线救援与快照证据',`<p>以太网 2 · ${snap.id} · ${d.pending?'锁定中':d.backup?'可回退快照':'当前配置样本，尚无回退快照'}</p>
+ ${diff(d.config,snap,false)}
+ <div class="row"><h3>快照 JSON</h3>${button('copy-json',icon('copy')+'复制快照')}</div><pre id="json"></pre>
+ <div class="row"><h3>PowerShell / netsh</h3>${button('copy-cmd',icon('copy')+'复制命令')}</div>
+ <p>仅用于文档示例网卡。请勿在真实网络运行。页面只复制文本，不会执行命令。</p><pre id="cmd"></pre>
+ <div id="copyResult" role="status"></div>`,null,'drawer')
+ $('#json').textContent=JSON.stringify(snap,null,2)
+ $('#cmd').textContent=recoveryText(snap)
+}
+async function copy(id){
+ const names={devices:'deviceJSON',rules:'ruleText'}
+ id=names[id]||id
+ const el=$('#'+id),label=$('#copyResult')
+ try{
+  await navigator.clipboard.writeText(el.value??el.textContent)
+ }catch{
+  if(el.tagName==='TEXTAREA'){
+   el.select()
+   label.textContent=document.execCommand('copy')?'已复制文本':'已选中文本，请按 Ctrl+C'
+   return
+  }
+  const range=document.createRange()
+  range.selectNodeContents(el)
+  const selection=getSelection()
+  selection.removeAllRanges();selection.addRange(range)
+  if(!document.execCommand('copy')){label.textContent='已选中文本，请按 Ctrl+C';return}
+  selection.removeAllRanges()
+ }
+ label.textContent=id==='json'?'快照已复制':id==='cmd'?'命令已复制':'已复制文本'
+}
+function environment(){
+ if(d.locked)return
+ openBox('env','选择环境',`<p>两种视图都只使用文档示例数据，不读取系统网卡。</p>
+ <div class="envs">${button('demo',dot('')+'示例演练环境 · RFC 5737','split')+button('readonly',dot('')+'本机只读探测','direct')}</div>`)
+}
+function probe(){
+ if(probing||d.locked)return
+ probing=true
+ render()
+ probeId=setTimeout(()=>{
+  probing=false;d.exit=d.measure()
+  record('按需 HTTPS 出口检测（模拟） · '+(exitStatus()==='ok'?'已返回示例结果':d.exit==='timeout'?'超时，出口未知':'出口未知'),exitStatus()==='ok'?'OK':'WARN')
+  render()
+  toast(log[0][2])
+ },650)
+}
+function act(k){
+ clearTimeout(toastId)
+ $('output').hidden=true
+ if(k==='cancel'||(k==='close'&&modal.open)){
+  if(dialogType==='guard')return recover('已撤销')
+  if(dialogType!=='waiting')dismiss()
+  return
+ }
+ if(k.startsWith('nav')){
+  page=Number(k.slice(3));render();$('main').scrollTop=0;return
+ }
+ if(k.startsWith('case-')){
+  const key=k.slice(5)
+  if(d.readonly||d.locked)return
+  if(d.backup&&dialogType!=='reset')return openBox('reset','重置演练场景？',`<p>将清除当前可回退快照，载入新的演练场景。</p><footer>${button('cancel','取消')+button(k,'载入场景','primary')}</footer>`)
+  if(modal.open)dismiss()
+  if(!d.reset(key))return
+  cancelProbe()
+  record('已载入场景 · '+SCENES[key],d.phase==='failed'?'FAIL':'INFO')
+  render()
+  if(d.locked){$('main').scrollTop=0;$('[data-do="retry"]').focus()}
+  return
+ }
+ if(k.startsWith('plan-'))return preview(k.slice(5))
+ if(k.startsWith('commit-'))return commit(k.slice(7))
+ if(k.startsWith('copy-'))return copy(k.slice(5))
+ switch(k){
+  case 'env':return environment()
+  case 'demo':case 'readonly':
+   cancelProbe()
+   d.readonly=k==='readonly'
+   record(d.readonly?'只读样本 · 已禁用写入':'已返回演练环境')
+   dismiss();page=0;render();break
+  case 'keep':return keep()
+  case 'undo':return recover('已撤销')
+  case 'manual':return manual()
+  case 'restore':return recover('手动回退')
+  case 'retry':return recover('原网卡已重新接入')
+  case 'evidence':return evidence()
+  case 'ncpa':return openBox('ncpa','打开系统网络适配器','<p>模拟提示 · 按 Win + R 输入 <code>ncpa.cpl</code> 可查看系统网络适配器。本演练不会打开系统工具。</p>')
+  case 'probe':return probe()
+  case 'refresh':
+   if(d.locked)return
+   record('已刷新配置 · '+NIC[d.nic].name+' · 模拟回读')
+   render();toast('已刷新示例配置');break
+  case 'fold':if(page)compactEvents=!compactEvents;else folded=!folded;eventsView();$('[data-do="fold"]').focus();break
+  case 'tray':return openBox('tray','托盘图标与行为',trayInfo(),null,'bubble')
+  case 'max':
+   if(host)host.postMessage(k)
+   else {document.body.classList.toggle('maximized');toast(document.body.classList.contains('maximized')?'模拟最大化 · 紧凑导航':'已还原')}
+   break
+  case 'close':case 'min':
+   if(host)return host.postMessage(k)
+   return openBox('window',k==='min'||tray?'已模拟最小化':'已模拟关闭窗口',`<p>浏览器演练会保留当前会话，未关闭此标签页。</p><footer>${button('cancel','恢复窗口','primary')}</footer>`)
+  default:
+   try {labAction(k)} catch(err){errorHint(err)}
+ }
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-do]')
+ if(el&&!el.disabled)act(el.dataset.do)
+})
+document.addEventListener('change',e=>{
+ try {onLabChange(e.target)}catch(err){errorHint(err)}
+ if(e.target.id==='nic'&&!d.locked){
+  $('output').hidden=true
+  d.nic=Number(e.target.value);cancelProbe();d.exit=d.measure()
+  record('已选择 '+NIC[d.nic].name+' · '+NIC[d.nic].kind)
+  render();$('#nic').focus()
+ }
+ if(e.target.classList.contains('trayOption')){
+  tray=e.target.checked
+  host?.postMessage(tray?'tray:on':'tray:off')
+  document.querySelectorAll('.trayOption').forEach(x=>x.checked=tray)
+ }
+})
+modal.addEventListener('cancel',e=>{e.preventDefault();act('cancel')})
+document.addEventListener('keydown',e=>{
+ const key=e.key.toLowerCase()
+ if(e.ctrlKey&&(key==='r'||(key==='t'&&e.shiftKey))){
+  e.preventDefault()
+  if(!modal.open&&!e.repeat)act(key==='r'?'refresh':'probe')
+  return
+ }
+ if(e.altKey&&['1','2'].includes(key)){
+  e.preventDefault()
+  if(!modal.open&&!e.repeat){page=0;render();preview(key==='1'?'direct':'split')}
+  return
+ }
+ if(!modal.open)return
+ if(key==='escape'){
+  e.preventDefault()
+  if(!e.repeat)act('cancel')
+ }
+ if(key==='enter'&&e.repeat)e.preventDefault()
+ if(key==='tab'){
+  const items=[...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')]
+  e.preventDefault()
+  if(items.length)items[(items.indexOf(document.activeElement)+(e.shiftKey?-1:1)+items.length)%items.length].focus()
+ }
+})
+$('#titlebar').addEventListener('mousedown',e=>{
+ if(e.button===0&&!e.target.closest('button'))host?.postMessage('drag')
+})
+record('演练环境已就绪 · 不读取系统配置')
+record('以太网 2 · 网关与有序 DNS 回读一致','OK')
+record('模拟出口探测完成 · 国内直连 / 境外分流','CHECK')
+startLab()
+render()
+</script>
+</body></html>

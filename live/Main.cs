@@ -11,7 +11,7 @@ using System.ComponentModel;
 using System.Reflection;
 [assembly: AssemblyTitle("枢径 RouteDeck Live")]
 [assembly: AssemblyProduct("RouteDeck Live")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 
 namespace RouteDeckLive {
 internal sealed class DesktopButton:Button {
@@ -69,7 +69,7 @@ internal sealed class Dashboard : ScreenBase {
     readonly Label card,addr,net,server,v6,status,note;
     readonly TextBox[] gw=new TextBox[2],dns=new TextBox[2];
     readonly Button[] choose=new Button[2];
-    readonly Button reload,save,loadOld,restore,rescue,traffic,review;
+    readonly Button reload,save,loadOld,restore,rescue,traffic,review,linux;
     readonly Label path;
     readonly NotifyIcon tray=new NotifyIcon();
     readonly CheckBox background=new CheckBox();
@@ -109,18 +109,23 @@ internal sealed class Dashboard : ScreenBase {
         note=LabelAt("提交前会保存原配置，未确认将尝试恢复。保存方案不会修改网络。",26,461,823,48,10,Dim);
         save=ActionAt("加密保存两条方案",26,520,187,39,PanelColor);
         traffic=ActionAt("查看网卡流量",225,520,152,39,PanelColor);
-        review=ActionAt("预检",389,520,96,39,PanelColor);
+        review=ActionAt("预检与演练",389,520,96,39,PanelColor);
         review.Click+=delegate{Try(Review);};
         traffic.Click+=delegate{
             if(state!=null&&!busy)using(var graph=new Traffic(state,fixture))graph.ShowDialog(this);
         };
         restore=ActionAt("恢复上次配置…",496,520,172,39,PanelColor);
         rescue=ActionAt("离线救援与快照",685,520,174,39,PanelColor);
-        LabelAt("当前 Windows 用户加密     ·     无云同步     ·     不配置 IPv6",26,581,595,26,9,Dim);
+        LabelAt("当前 Windows 用户加密     ·     无云同步     ·     不配置 IPv6",26,581,435,26,9,Dim);
+        linux=ActionAt("小主机状态…",469,576,161,35,PanelColor);
+        linux.Click+=delegate{Try(delegate{
+            if(state!=null&&!busy)using(var detail=new LinuxStatus(state,gw[1].Text.Trim(),fixture))detail.ShowDialog(this);
+        });};
         background.Text="关闭到托盘 · 本次有效";
         background.ForeColor=Dim;
         background.Enabled=!fixture;
         Place(background,649,577,212,34);
+        if(fixture){background.Visible=false;LabelAt("托盘选项仅在实机版可用",649,577,212,34,9,Dim);}
         tray.Icon=Icon;
         tray.Text="RouteDeck Live · 实机";
         tray.DoubleClick+=delegate{OpenFromTray();};
@@ -158,24 +163,9 @@ internal sealed class Dashboard : ScreenBase {
     }
     void Review(){
         if(state==null||busy)return;
-        string result=state.Problem()??"满足接口条件";
-        string extra="";
-        for(int i=0;i<2;i++){
-            string info;
-            try{
-                var p=GetPlan(i);
-                info=state.active.Length==1&&state.Current().Same(p)?"与当前一致":"格式与子网检查通过";
-            }catch(Exception ex){info=ex.Message;}
-            extra+="\n"+(i==0?"直连方案":"分流方案")+"    "+info;
-        }
-        MessageBox.Show(this,result+"\n\n接口    "+state.name+"   "+state.guid+
-            "\n硬件网卡    "+(state.hardware?"是":"否")+"    静态 IPv4    "+(state.manual?"是":"否")+
-            "\n本接口地址数    "+state.addressCount+"    静态 DNS    "+(state.staticDns?"是":"否")+
-            "\n活动默认路由    "+state.active.Length+"    持久默认路由    "+state.saved.Length+
-            "\n其他接口默认路由    "+state.otherRoutes+"    分段默认路由    "+(state.splitDefault?"有":"无")+
-            "\nIPv6 默认路由数    "+state.v6Gateway.Length+"    IPv6 DNS 数    "+state.v6Dns.Length+
-            "\n"+extra+"\n\n仅检查最近一次读取的配置与表单输入，不发送数据包、不写入。目标是否实际可达仍需验证。",
-            "只读预检 · 实机版",MessageBoxButtons.OK,MessageBoxIcon.Information);
+        var direct=Plan.Parse(gw[0].Text,dns[0].Text);
+        var split=Plan.Parse(gw[1].Text,dns[1].Text);
+        using(var preview=new Preview(state,direct,split))preview.ShowDialog(this);
     }
     void MatchProfiles(){
         if(path==null||choose[1]==null)return;
@@ -204,7 +194,7 @@ internal sealed class Dashboard : ScreenBase {
         bool known=state!=null&&!busy;
         bool eligible=known&&state.Problem()==null&&!fixture;
         reload.Enabled=!busy&&!fixture;
-        traffic.Enabled=review.Enabled=known;
+        traffic.Enabled=review.Enabled=linux.Enabled=known;
         background.Enabled=!busy&&!fixture;
         loadOld.Enabled=save.Enabled=eligible;
         var pending=!fixture&&Vault.Exists("pending");

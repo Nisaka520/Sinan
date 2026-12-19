@@ -13,6 +13,7 @@ function Invoke-CheckedCommand {
 & .\scripts\live.ps1
 Invoke-CheckedCommand 'node.exe' @('--test','tests/model.test.js','tests/workspace.test.js')
 Invoke-CheckedCommand '.\work\LiveChecks.exe'
+Invoke-CheckedCommand 'python.exe' @('tests/host.py')
 if ($ReadOnly) {Invoke-CheckedCommand '.\work\LiveChecks.exe' @('--read-only')}
 $guardArgs=@('tests/guard.py')
 $pageArgs=@('tests/browser.py')
