@@ -565,6 +565,76 @@ textarea.codeBox{margin-block:12px;width:100%;height:clamp(155px,32vh,350px);res
  .assetForm:has(#aSuggest){gap:5px 12px}
  .assetForm:has(#aSuggest) textarea{height:49px}
 }
+
+.profileBar,.baselineMenu,.reviewTop,.diffSummary,.diffSummary>span,.pathChange,.profileButtons,.batchInput>div{display:flex;align-items:center;gap:10px;min-width:0}
+.profileBar .profileLabel,.baselineMenu label,.profileField,.batchInput label,.checkInputs label{color:var(--text-secondary);font-size:12px}
+.profileBar select,.baselineMenu select{height:35px;max-width:205px;min-width:0;text-overflow:ellipsis;font-size:13px}
+.profileBar select{width:21%}
+.profileBar>.seg{margin-left:auto}
+.profileBar>.seg button{padding-inline:15px}
+.profileManage .profileButtons{padding-block:15px;flex-wrap:wrap}
+.p10 .codePanel .codeBox{height:clamp(225px,calc(100vh - 462px),680px)}
+.p10 .ruleRows{max-height:clamp(197px,calc(100vh - 506px),590px)}
+.reviewTop{padding:14px var(--pad);justify-content:space-between;min-height:59px;border-bottom:1px solid var(--line)}
+.baselineMenu select{width:177px}
+.baselineMenu label,.reviewTop>.tag{flex-shrink:0}
+.destName{font-size:14px;font-weight:600;color:#f3b55c;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.diffSummary{padding:20px var(--pad);gap:35px}
+.diffSummary>span{color:var(--text-secondary);font-size:12px}
+.diffSummary>span:last-child{margin-left:auto}
+.diffSummary strong{font:600 20px var(--font-mono);color:var(--text-primary)}
+.diffRow,.batchRow,.preflightRow{display:grid;align-items:center;gap:12px;min-height:53px;padding:0 var(--pad);border-top:1px solid var(--line);font-size:12px}
+.diffRow{grid-template-columns:minmax(0,1.7fr) minmax(95px,1fr) minmax(95px,1fr) 80px 122px}
+.diffRow b,.batchRow b{font:13px var(--font-mono);overflow-wrap:anywhere;user-select:text}
+.diffRow .tag,.batchRow .tag{min-width:47px;justify-content:center}
+.indirect,.pathChange,.tableTitle,.batchRow>span:last-child{color:var(--text-secondary)}
+.pathChange{gap:5px}
+.pathChange svg,.batchRow.different svg{color:var(--focus-ring)}
+.reviewRows{max-height:clamp(243px,calc(100vh - 410px),710px);overflow:auto;scrollbar-width:thin}
+.emptyReview{text-align:center;padding:64px 20px;color:var(--text-secondary);line-height:1.9}
+.batchLayout,.checkGrid{display:grid;grid-template-columns:minmax(248px,32%) minmax(0,1fr);align-items:stretch}
+.batchInput{border-right:1px solid var(--line);padding:var(--pad)}
+.batchInput label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.batchInput label small{font-size:11px}
+.batchInput textarea{display:block;width:100%;height:clamp(181px,calc(100vh - 504px),490px);font:13px/2 var(--font-mono);padding:8px 13px;color:var(--text-primary);background:#181b1f;border:1px solid var(--border-strong);outline-color:var(--focus-ring);resize:vertical;border-radius:5px;margin:13px 0}
+.batchInput>div{justify-content:space-between}
+.batchSummary{padding:18px var(--pad);color:var(--text-secondary);font-size:12px}
+.batchRow{grid-template-columns:minmax(0,1fr) 54px 15px 54px 75px;min-height:47px;text-align:center}
+.batchRow>:first-child{text-align:left}
+.batchRow.different{background:#2b261f}
+.batchRow.badRow{color:#f88b83;grid-template-columns:78px 1fr;text-align:left}
+.batchRow.badRow span:last-child{color:inherit}
+#batchReport .reviewRows{max-height:clamp(225px,calc(100vh - 425px),630px)}
+.diffRow.tableTitle,.batchRow.tableTitle{font-size:12px;min-height:40px;background:#1f2226}
+.checkGrid{gap:var(--gap);align-items:start}
+.checkInputs label{display:block;margin-bottom:7px}
+.checkInputs .seg{margin-bottom:18px}
+.checkInputs .seg button{flex:1}
+.checkInputs>input:not([type=checkbox]){margin:0;font-size:14px}
+.checkInputs p{margin:7px 0 16px}
+.checkInputs button.textBtn{color:#edaa53;padding-left:0}
+.preflightRow{grid-template-columns:85px minmax(0,1fr) 72px;padding-block:10px}
+.preflightRow>span:nth-child(2){color:var(--text-secondary);line-height:1.7}
+.preflightRow .tag{justify-content:center}
+@media(max-width:950px){
+ .profileBar{gap:7px}
+ .profileBar>.seg button{padding-inline:9px}
+ .profileBar>.profileLabel{display:none}
+ .profileBar select{width:19%}
+ .diffSummary{gap:14px}
+ .diffSummary>span{gap:6px}
+ .diffRow{grid-template-columns:minmax(0,1fr) 96px 96px 60px 100px;gap:6px}
+ .batchRow{gap:6px;grid-template-columns:minmax(0,1fr) 48px 15px 48px 60px}
+ .batchRow.badRow{grid-template-columns:65px 1fr}
+ .preflightRow{grid-template-columns:75px minmax(0,1fr) 62px;gap:7px}
+}
+@media(max-height:685px){
+ .reviewTop{min-height:49px;padding-block:8px}
+ .diffSummary{padding-block:12px}
+ .diffRow,.preflightRow{min-height:43px}
+ .batchRow{min-height:37px}
+ .preflightRow{padding-block:6px}
+}
 </style>
 </head>
 <body>
@@ -704,6 +774,13 @@ window.sampleDeck=(()=>{
   if(op==='ready'){
    ruleUI.model=parsePolicy('rules:\n  - PROCESS-NAME,browser.exe,PROXY\n  - PROCESS-NAME,meeting.exe,DIRECT\n  - PROCESS-NAME,sync.exe,PROXY\n  - PROCESS-NAME,updater.exe,REJECT\n  - MATCH,DIRECT',0)
    ruleUI.trial='browser.exe'
+   installProfiles(0,[
+    ['日常办公',ruleUI.model],
+    ['专注模式',parsePolicy('PROCESS-NAME,browser.exe,DIRECT\nPROCESS-NAME,meeting.exe,DIRECT\nPROCESS-NAME,music.exe,REJECT\nPROCESS-NAME,sync.exe,REJECT\nMATCH,DIRECT',0)],
+    ['云端协作',parsePolicy('PROCESS-NAME,meeting.exe,DIRECT\nPROCESS-NAME,sync.exe,PROXY\nMATCH,PROXY',0)]
+   ])
+   profiles.batch='browser.exe\nmeeting.exe\nsync.exe\nupdater.exe\nmusic.exe\neditor.exe'
+   profiles.outputs=['PROXY','DIRECT, PROXY']
    window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()
@@ -1303,24 +1380,31 @@ function routeLookup(draft,name){
  const index=draft.rules.findIndex(x=>x.enabled&&x.name.toLowerCase()===name.toLowerCase())
  return {index,target:index===-1?draft.fallback:draft.rules[index].target}
 }
-const ruleUI={format:0,trial:'',past:null,saved:null,model:{rules:[],fallback:'DIRECT'}}
-function ruleWire(){
- const d=validPolicy(ruleUI.model)
+const ruleUI={
+ format:0,trial:'',saved:null,legacy:false,locked:false,
+ get model(){return currentProfile().model},set model(m){currentProfile().model=m},
+ get past(){return currentProfile().past},set past(m){currentProfile().past=m}
+}
+function ruleWire(model=ruleUI.model){
+ const d=validPolicy(model)
  return [d.fallback,...d.rules.map(r=>[Number(r.enabled),r.name,r.target].join(','))].join('|')
 }
 function receiveRules(m){
  if(m.kind==='ruleDraft'){
-  const [fallback,...rows]=m.saved.split('|')
-  ruleUI.model=validPolicy({fallback,rules:rows.map(value=>{
-   const [enabled,name,target]=value.split(',')
-   return {enabled:enabled==='1',name,target}
-  })})
+  loadProfiles(m.saved);ruleUI.legacy=!!m.legacy
  }
- if(m.saved)ruleUI.saved=m.saved
+ if(m.locked)ruleUI.locked=true
+ if(m.saved){
+  ruleUI.saved=m.saved
+  if(m.kind==='ruleNotice'){
+   ruleUI.legacy=false
+   if(m.saved===profilesWire())for(const p of profiles.list){p.base=cloneRules(p.model);p.original=p.name}
+  }
+ }
  if(m.text){note(m.text,m.saved?'通过':'警告');toast(m.text)}
  if(page===10)draw()
 }
-function ruleCopy(){return {rules:ruleUI.model.rules.map(x=>({...x})),fallback:ruleUI.model.fallback}}
+function ruleCopy(){return cloneRules(ruleUI.model)}
 function ruleUpdate(next){
  validPolicy(next)
  ruleUI.past=ruleCopy();ruleUI.model=next
@@ -1328,24 +1412,26 @@ function ruleUpdate(next){
  draw()
 }
 function ruleHeading(){
- return button('rule:undo','撤销','history','',!ruleUI.past)+button('rule:import','导入片段','files','',hide)+
- (demo?'':button('rule:save',ruleUI.saved===ruleWire()?'已保存':'保存草稿','save','',hide||ruleUI.saved===ruleWire()))+
+ const same=!ruleUI.legacy&&ruleUI.saved===profilesWire()
+ const save=demo?'':button('rule:save',same?'已保存':'保存全部','save','',hide||ruleUI.locked||same)
+ if(profiles.view)return button('profile:view:0','返回编辑','back')+save
+ return button('rule:undo','撤销','history','',hide||!ruleUI.past)+button('rule:import','导入片段','files','',hide)+save+
  button('rule:new','添加规则','plus','primary',hide||ruleUI.model.rules.length>=32)
 }
 function routeBadge(target){
  return tag(routesByName[target],{DIRECT:'teal',PROXY:'amber',REJECT:'red'}[target])
 }
-function rulePage(){
+function ruleEditorPage(){
  const {rules,fallback}=ruleUI.model,total=rules.filter(r=>r.enabled).length
  const rows=rules.map((r,i)=>`<div class="processRow ${r.enabled?'':'offRule'}">
- <button class="switch" data-act="rule:toggle:${i}" role="switch" aria-checked="${r.enabled}" aria-label="切换第 ${i+1} 条规则"></button>
+ <button class="switch" data-act="rule:toggle:${i}" role="switch" ${hide?'disabled':''} aria-checked="${r.enabled}" aria-label="切换第 ${i+1} 条规则"></button>
  <button class="procName" title="试算该进程" data-act="rule:try:${i}">${hide?'应用 '+(i+1):esc(r.name)}</button>${routeBadge(r.target)}
  ${button('rule:edit:'+i,'','edit','iconOnly',hide,'编辑第 '+(i+1)+' 条规则')}${button('rule:delete:'+i,'','close','iconOnly',hide,'移除第 '+(i+1)+' 条规则')}</div>`).join('')
  return `<div class="routingGrid">
  <div class="opsSide"><section class="panel">
  ${panelHead('应用规则',tag(total+' / '+rules.length+' 启用','teal'),tag('离线草稿'))}
  <div class="ruleRows">${rows||`<div class="startRules">${icon('branch',29)}<b>尚未添加应用规则</b><small>手动录入进程名，或导入规则片段。</small>${button('rule:new','添加第一条规则','plus','',hide)}</div>`}</div>
- <div class="ruleDefault"><label for="ruleFallback">未匹配应用</label><select id="ruleFallback">${assetOptions([['DIRECT','默认直连'],['PROXY','默认代理']],fallback)}</select></div></section>
+ <div class="ruleDefault"><label for="ruleFallback">未匹配应用</label><select id="ruleFallback" ${hide?'disabled':''}>${assetOptions([['DIRECT','默认直连'],['PROXY','默认代理']],fallback)}</select></div></section>
  <section class="panel content tryRule">${panelHead('路径试算',tag('本地匹配'))}
  <label for="trialProcess">Windows 进程名</label>
  <input id="trialProcess" maxlength="63" autocomplete="off" placeholder="输入 .exe 文件名" value="${hide?'':esc(ruleUI.trial)}" ${hide?'disabled':''}>
@@ -1353,7 +1439,7 @@ function rulePage(){
  <section class="panel codePanel">${panelHead('规则预览',seg(['Clash','sing-box'],'rule:format:',ruleUI.format))}
  <pre id="rulePreview" class="codeBox" tabindex="0">${hide?'已隐藏进程与规则内容':esc(showPolicy(ruleUI.model,ruleUI.format))}</pre>
  <div class="codeFoot">${button('rule:select','全选片段','files','',hide)}<small>${ruleUI.format?'JSON':'YAML'}　·　仅含启用项</small></div>
- <p>${ruleUI.format?'DIRECT 与 PROXY 为出站标签，需与已有配置对应。':'PROXY 为策略组名，需与已有配置对应。'}片段未包含节点或订阅。</p></section></div>
+ <p>${hide?'进程名称和规则内容已隐藏。':ruleUI.format?'DIRECT 与 PROXY 为出站标签，需与已有配置对应。':'PROXY 为策略组名，需与已有配置对应。'}片段未包含节点或订阅。</p></section></div>
  <div class="hint">${icon('lock',15)}${demo?'演练草稿仅保留到关闭。':'手动保存后下次自动载入，未保存的修改在退出时丢弃。'}未启动代理内核、读取进程或改动系统流量。${hide?'请先关闭遮罩再编辑或预览。':''}</div>`
 }
 function renderTrial(){
@@ -1362,7 +1448,7 @@ function renderTrial(){
  $('ruleHit').innerHTML=hide?'已开启遮罩':label||'填写进程名或点击上方应用进行试算。'
  document.querySelectorAll('.processRow').forEach((row,i)=>row.classList.toggle('matchRule',i===x?.index))
 }
-function ruleBind(){
+function bindEditor(){
  $('ruleFallback').onchange=e=>ruleUpdate({...ruleCopy(),fallback:e.target.value})
  $('trialProcess').oninput=e=>{ruleUI.trial=e.target.value.trim();renderTrial()}
  renderTrial()
@@ -1374,10 +1460,10 @@ function ruleEditor(i){
 }
 function ruleAction(key){
  const [op,n]=key.split(':'),i=Number(n),d=ruleCopy(),r=d.rules[i]
- if(hide&&!['format','undo','toggle'].includes(op))return toast('请先关闭遮罩再操作')
+ if(hide&&op!=='format')return toast('请先关闭遮罩再操作')
  try{
   switch(op){
-  case 'save':if(!demo)send('draft|'+ruleWire());break
+  case 'save':if(!demo&&!ruleUI.locked)send('draft|'+profilesWire());break
   case 'format':ruleUI.format=i;draw();break
   case 'undo':if(ruleUI.past){ruleUI.model=ruleUI.past;ruleUI.past=null;draw()}break
   case 'new':ruleEditor(-1);break
@@ -1416,6 +1502,230 @@ function ruleAction(key){
   }
   }
  }catch(e){if($('modal').open)$('feedback').textContent=e.message;else toast(e.message)}
+}
+
+'use strict'
+const profiles={list:[],index:0,view:0,compare:-1,all:false,batch:'',outputs:['',''],control:'Codex.exe'}
+const cloneRules=d=>({rules:d.rules.map(r=>({...r})),fallback:d.fallback})
+const currentProfile=()=>profiles.list[profiles.index]
+const blankRules=()=>({rules:[],fallback:'DIRECT'})
+function newProfile(name,model){
+ return {name,original:name,model:cloneRules(model),base:cloneRules(model),past:null}
+}
+function installProfiles(index,pairs){
+ profiles.list=pairs.map(([name,d])=>newProfile(name,validPolicy(d)))
+ profiles.index=index;profiles.compare=profiles.list.findIndex((_,i)=>i!==index)
+}
+installProfiles(0,[['默认方案',blankRules()]])
+function loadProfiles(text){
+ const [selected,...items]=text.split('\n')
+ installProfiles(Number(selected),items.map(line=>{
+  const [name,wire]=line.split('\t')
+  const [fallback,...rules]=wire.split('|')
+  return [name,{fallback,rules:rules.map(item=>{
+   const [enabled,name,target]=item.split(',')
+   return {name,target,enabled:enabled==='1'}
+  })}]
+ }))
+}
+function profilesWire(){
+ return [profiles.index,...profiles.list.map(p=>p.name+'\t'+ruleWire(p.model))].join('\n')
+}
+function pickProfile(index,reference=profiles.index){
+ profiles.index=index
+ profiles.compare=profiles.list[reference]&&reference!==index?reference:-1
+ ruleUI.trial=''
+ draw(true)
+}
+function profileBar(){
+ const p=currentProfile()
+ const options=profiles.list.map((x,i)=>[String(i),hide?'方案 '+(i+1):x.name])
+ const changed=p.name!==p.original||ruleWire(p.base)!==ruleWire()
+ const title=ruleUI.legacy?'待迁移':changed?'已修改':''
+ return `<div class="profileBar"><span class="profileLabel">方案</span>
+  <select id="profilePick" aria-label="当前分流方案" ${hide?'disabled':''}>${assetOptions(options,String(profiles.index))}</select>
+  ${button('profile:manage','管理','settings','',hide)}
+  ${title?tag(title,'amber'):''}
+  <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查'],'profile:view:',profiles.view)}
+ </div>${ruleUI.locked?'<div class="warning">本机方案无法读取。为保留原文件，本次禁止保存。</div>':''}`
+}
+function manageProfiles(){
+ const p=currentProfile(),limit=profiles.list.length>=12
+ dialog('ruleManage','管理分流方案',
+  `<div class="profileManage">${kv('当前方案',esc(p.name))+kv('方案容量',profiles.list.length+' / 12')}
+  <p>每套方案单独保留规则、默认路径和一步撤销记录。切换方案仅切换编辑内容，不改变网络。</p>
+  <div class="profileButtons">${button('profile:new','新建空白','plus','',limit)}${button('profile:copy','复制当前','files','',limit)}
+  ${button('profile:rename','重命名','edit')}${button('profile:delete','删除当前','','dangerText',profiles.list.length===1)}</div>
+  <p>${demo?'演练版本仅在当前页面保留更改。':'更改只在点击「保存全部」并确认后写入本机，包含删除操作。'}</p></div>`)
+}
+function profileAction(key){
+ const [op,what]=key.split(':'),p=currentProfile()
+ if(op==='view'){profiles.view=Number(what);draw(true);return}
+ if(hide)return toast('请先关闭遮罩')
+ switch(op){
+ case 'manage':manageProfiles();break
+ case 'new':case 'copy':case 'rename':{
+  const title={new:'新建空白方案',copy:'复制当前方案',rename:'重命名方案'}[op]
+  const value=op==='new'?'':op==='rename'?p.name:p.name.slice(0,21)+' 副本'
+  dialog('ruleName',title,`<label class="profileField">方案名称<input id="profileName" maxlength="24" autocomplete="off" value="${esc(value)}"></label>
+    <p>可使用中文、英文字母、数字、空格、句点、括号、下划线和短横线。请勿填写账号或凭据。</p>`,button('profile:commit:'+op,'确认','check','primary'))
+  $('profileName').select();break
+ }
+ case 'commit':{
+  if(modalKind!=='ruleName')return
+  const name=$('profileName').value.trim(),rename=what==='rename'
+  if(!/^[a-zA-Z0-9\u4e00-\u9fff _().（）-]{1,24}$/.test(name))return $('feedback').textContent='请填写 1 至 24 个支持的字符。'
+  if(profiles.list.some(x=>(!rename||x!==p)&&x.name.toLowerCase()===name.toLowerCase()))return $('feedback').textContent='已有同名方案。'
+  if(!rename&&profiles.list.length>=12)return $('feedback').textContent='最多保存 12 套方案。'
+  close()
+  if(rename){p.name=name;draw();return}
+  profiles.list.push(newProfile(name,what==='copy'?p.model:blankRules()))
+  profiles.view=0;pickProfile(profiles.list.length-1);break
+ }
+ case 'delete':if(profiles.list.length>1)dialog('ruleDelete','删除当前方案',kv('即将删除',esc(p.name))+
+  '<p>该方案和未保存的修改将从本次编辑中移除，其他方案不受影响。此操作无法在编辑器内撤销。</p>',button('profile:remove','确认删除','','dangerText'));break
+ case 'remove':
+  if(modalKind!=='ruleDelete'||profiles.list.length===1)return
+  close();profiles.list.splice(profiles.index,1);pickProfile(Math.min(profiles.index,profiles.list.length-1),-1);break
+ case 'showAll':profiles.all=!profiles.all;draw();break
+ case 'fill':profiles.batch=unionNames(baseline().model,p.model).join('\n');$('batchNames').value=profiles.batch;renderBatch();break
+ case 'clear':profiles.batch='';$('batchNames').value='';renderBatch();break
+ case 'format':ruleUI.format=Number(what);draw();break
+ }
+}
+function rulePage(){
+ const view=profiles.view
+ const hidden=hide&&view!==0
+ return profileBar()+(hidden?`<section class="panel assetEmpty">${icon('hidden',32)}<h2>分流详情已隐藏</h2><p>关闭标题栏的遮罩后可查看方案和试算结果。</p></section>`:
+ [ruleEditorPage,diffPage,batchPage,preflightPage][view]())
+}
+function ruleBind(){
+ $('profilePick').onchange=e=>pickProfile(Number(e.target.value))
+ if(profiles.view===0){bindEditor();return}
+ if(hide)return
+ if($('profileBase'))$('profileBase').onchange=e=>{profiles.compare=Number(e.target.value);draw()}
+ if(profiles.view===2){
+  $('batchNames').oninput=e=>{profiles.batch=e.target.value;renderBatch()}
+  renderBatch()
+ }
+ if(profiles.view===3){
+  $('outputNames').oninput=e=>{profiles.outputs[ruleUI.format]=e.target.value;renderPreflight()}
+  $('controlName').oninput=e=>{profiles.control=e.target.value;renderPreflight()}
+  renderPreflight()
+ }
+}
+function baseline(){
+ if(profiles.compare!==-1)return profiles.list[profiles.compare]
+ const p=currentProfile()
+ return {name:p.original+' · 初始版本',model:p.base}
+}
+function baselineMenu(){
+ const choices=[['-1','当前方案初始版本'],...profiles.list.map((p,i)=>[String(i),p.name]).filter(([i])=>+i!==profiles.index)]
+ return `<div class="baselineMenu"><label for="profileBase">对比基准</label>
+ <select id="profileBase">${assetOptions(choices,String(profiles.compare))}</select>${icon('arrow',17)}
+ <span class="destName">${esc(currentProfile().name)}</span></div>`
+}
+function unionNames(a,b){
+ return [...new Map([...a.rules,...b.rules].map(r=>[r.name.toLowerCase(),r.name])).values()]
+}
+function compareRules(a,b){
+ const rows=unionNames(a,b).map(name=>{
+  const find=d=>d.rules.find(r=>r.name.toLowerCase()===name.toLowerCase())
+  const left=find(a),right=find(b)
+  const from=routeLookup(a,name).target,to=routeLookup(b,name).target
+  const state=!left?'新增':!right?'移除':left.enabled!==right.enabled||left.target!==right.target||left.name!==right.name?'修改':'相同'
+  return {name,left,right,from,to,state}
+ })
+ return {rows,fallback:a.fallback!==b.fallback,changes:rows.filter(r=>r.state!=='相同').length,paths:rows.filter(r=>r.from!==r.to).length}
+}
+function ruleCell(r,target){
+ return !r?`<span class="indirect">默认 · ${routesByName[target]}</span>`:r.enabled?routeBadge(target):`<span class="indirect">停用 · ${routesByName[r.target]}</span>`
+}
+function diffPage(){
+ const left=baseline(),right=currentProfile(),{rows,fallback,changes,paths}=compareRules(left.model,right.model)
+ const show=rows.filter(x=>profiles.all||x.state!=='相同'||x.from!==x.to)
+ const result=show.map(x=>`<div class="diffRow"><b>${esc(x.name)}</b><span>${ruleCell(x.left,x.from)}</span><span>${ruleCell(x.right,x.to)}</span>
+ <span>${tag(x.state,{'新增':'teal','移除':'red','修改':'amber'}[x.state])}</span>
+ <span class="pathChange">${x.from===x.to?'不变':routesByName[x.from]+icon('arrow',14)+routesByName[x.to]}</span></div>`).join('')
+ return `<section class="panel"><div class="reviewTop">${baselineMenu()}${button('profile:showAll',profiles.all?'只看差异':'显示全部','eye','textBtn')}</div>
+ <div class="diffSummary"><span><strong>${changes}</strong> 条规则变化</span><span><strong>${paths}</strong> 个应用路径变化</span>
+ <span>默认路径　${routeBadge(left.model.fallback)}${icon('arrow',14)}${routeBadge(right.model.fallback)}${fallback?tag('已修改','amber'):''}</span></div>
+ <div class="diffRow tableTitle"><span>应用程序</span><span>基准规则</span><span>当前规则</span><span>变化</span><span>试算路径</span></div>
+ <div class="reviewRows">${result||'<div class="emptyReview">没有需要显示的应用差异。</div>'}</div></section>
+ <div class="hint">${icon('info',16)}只比较进程名、启用状态和路径，不计规则顺序。停用或未列出的应用使用默认路径。</div>`
+}
+function batchPage(){
+ return `<section class="panel"><div class="reviewTop">${baselineMenu()}${tag('本地试算','teal')}</div>
+ <div class="batchLayout"><div class="batchInput">
+ <label for="batchNames">进程清单 <small>每行一个，最多 128 行</small></label>
+ <textarea id="batchNames" autocomplete="off" spellcheck="false" placeholder="输入 .exe 文件名，或填入两套方案中的应用">${esc(profiles.batch)}</textarea>
+ <div>${button('profile:fill','填入方案应用','files')}${button('profile:clear','清空','','textBtn')}</div>
+ </div><div id="batchReport"></div></div></section>
+ <div class="hint">${icon('lock',16)}试算保留输入顺序，不区分大小写。重复行单独计算。清单仅在本次会话使用。</div>`
+}
+function renderBatch(){
+ const lines=profiles.batch.split(/\r?\n/).map((s,i)=>({name:s.trim(),line:i+1})).filter(x=>x.name)
+ if(lines.length>128||profiles.batch.length>10000){
+  $('batchReport').innerHTML='<div class="emptyReview">清单超过 128 个非空行或 10000 个字符，请分批试算。</div>';return
+ }
+ const source=baseline().model,target=currentProfile().model
+ let changed=0,invalid=0,defaults=0
+ const rows=lines.map(({name,line})=>{
+  const a=routeLookup(source,name),b=routeLookup(target,name)
+  if(!a||!b){
+   invalid++
+   return `<div class="batchRow badRow"><b>第 ${line} 行</b><span>文件名无效，请使用单个 .exe 文件名</span></div>`
+  }
+  if(a.target!==b.target)changed++
+  if(b.index===-1)defaults++
+  return `<div class="batchRow ${a.target!==b.target?'different':''}"><b title="${esc(name)}">${esc(name)}</b>
+   ${routeBadge(a.target)}${icon('arrow',14)}${routeBadge(b.target)}<span>${b.index===-1?'默认路径':'第 '+(b.index+1)+' 条'}</span></div>`
+ }).join('')
+ $('batchReport').innerHTML=`<div class="batchSummary">${lines.length} 条输入　·　${changed} 条改道　·　${defaults} 条默认　·　${invalid} 条无效</div>
+ <div class="batchRow tableTitle"><span>应用程序</span><span>基准</span><span></span><span>当前</span><span>匹配来源</span></div>
+ <div class="reviewRows">${rows||'<div class="emptyReview">填写清单后自动对比两套方案。</div>'}</div>`
+}
+
+function preflightPage(){
+ return `<div class="checkGrid"><section class="panel content checkInputs">
+  ${panelHead('检查条件',tag('仅本机','teal'))}
+  <label>目标格式</label>${seg(['Clash','sing-box'],'profile:format:',ruleUI.format)}
+  <label for="outputNames">${ruleUI.format?'已配置的出站标签':'已配置的策略组'}</label>
+  <input id="outputNames" autocomplete="off" maxlength="180" placeholder="${ruleUI.format?'DIRECT, PROXY':'PROXY'}" value="${esc(profiles.outputs[ruleUI.format])}">
+  <p>手动填写已有名称，用逗号分隔。仅核对引用，不读取配置文件。</p>
+  <label for="controlName">需保持连接的应用</label><input id="controlName" maxlength="63" autocomplete="off" value="${esc(profiles.control)}">
+  <p>初始值为示例进程名。此处按名称试算，不会识别应用的实际连接。</p>
+  ${button('page9','查看网络诊断','radar','textBtn')}</section>
+ <section class="panel" id="preflightReport" aria-live="polite"></section></div>
+ <div class="hint">${icon('lock',16)}此处只做静态检查。未调用代理内核、访问端口或验证模型响应。不会应用方案。</div>`
+}
+function inspectProfile(d,format,declarations,control){
+ const active=d.rules.filter(r=>r.enabled),rows=[]
+ function add(id,title,status,text){rows.push({id,title,status,text})}
+ const required=new Set([d.fallback,...active.map(r=>r.target)].filter(t=>t!=='REJECT'&&(format||t!=='DIRECT')))
+ const declared=declarations.split(/[,，\s]+/).filter(Boolean)
+ const missing=[...required].filter(x=>!declared.includes(x))
+ const result=routeLookup(d,control.trim())
+ const pending=snapshot==='pending'
+ add('snapshot','恢复快照',pending?'blocked':loading?'unknown':'ok',pending?'有待核对的恢复快照，请先查看离线救援。':loading?'正在检查本机快照。':'没有待处理的恢复快照。')
+ add('network','默认路由',loading?'unknown':!state?.active?.length?'blocked':state.active.length===1?'ok':'review',
+  loading?'等待读取网卡。':!state?.active?.length?'没有可用的默认路由快照。':'已读取 '+state.active.length+' 条 IPv4 默认路由。')
+ add('control','控制应用',!result?'unknown':result.target==='REJECT'?'blocked':result.target==='PROXY'?'review':'ok',
+  !result?'请填写有效的 .exe 进程名。':result.target==='REJECT'?'试算结果为拒绝，可能导致控制连接中断。':result.target==='PROXY'?'试算走代理。代理失效时可能失联。':'试算走直连，实际可达性仍需验证。')
+ add('names','出站引用',!missing.length?'ok':declared.length?'blocked':'unknown',!required.size?'无外部策略组引用。':
+  !declared.length?'未声明所需名称 '+[...required].join('、')+'。':missing.length?'缺少 '+missing.join('、')+'，请核对名称与大小写。':'所需名称均在手动填写的清单内。')
+ add('fallback','默认路径',d.fallback==='PROXY'?'review':'ok',d.fallback==='PROXY'?'未匹配的应用都将依赖代理。':'未匹配的应用使用直连。')
+ let same=false
+ try{same=ruleWire(parsePolicy(showPolicy(d,format),format))===ruleWire({rules:active,fallback:d.fallback})}catch{}
+ add('parse','规则互转',same?'ok':'blocked',same?active.length+' 条启用规则通过本地往返校验，忽略 '+(d.rules.length-active.length)+' 条停用规则。':'片段重读后有差异，请检查应用规则。')
+ add('engine','内核与出口','unknown','未启动内核，出口和控制连接均未实测。')
+ return rows
+}
+function renderPreflight(){
+ const rows=inspectProfile(ruleUI.model,ruleUI.format,profiles.outputs[ruleUI.format],profiles.control)
+ const blocked=rows.filter(r=>r.status==='blocked').length
+ $('preflightReport').innerHTML=panelHead('接入前检查',tag(blocked?blocked+' 项受阻':'仅静态检查',blocked?'red':'amber'))+
+  rows.map(r=>`<div class="preflightRow" data-id="${r.id}" data-status="${r.status}"><b>${r.title}</b><span>${esc(r.text)}</span>${badge(r.status)}</div>`).join('')
 }
 </script>
 <script>'use strict'
@@ -1470,7 +1780,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.7.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.8.0</span>`
 }
 function heading(){
  const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
@@ -1650,7 +1960,7 @@ function settings(){
  <section class="panel content">${panelHead('本机配置',button('edit','管理方案','edit','',!state||loading))}
  ${kv('旧版配置',button('import',demo?'加载旧版样本':'导入 app.cs…','files','textBtn',!state||loading||!!problem))}
  ${kv('方案存储',demo?'演练内存 · 关闭即清除':'当前 Windows 用户加密')}${kv('运维日志','仅本次会话 · 不上传')}</section>
- <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.7.0　/　'+(demo?'界面演练':'开发保护版'))}
+ <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.8.0　/　'+(demo?'界面演练':'开发保护版'))}
  ${kv('快捷键',button('keys','查看快捷键','right','textBtn'))}${kv('运行组件',demo?'原生 HTML · CSS · JavaScript':'Microsoft Edge WebView2 · .NET Framework 4.8')}
  <p>${demo?'示例网段仅用于演练。':'WebView2 组件许可和声明见随附的 LICENSE.txt 与 NOTICE.txt。'} 此版本不会自动检查更新。</p></section>`
 }
@@ -1751,6 +2061,7 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('profile:'))return profileAction(k.slice(8))
  if(k.startsWith('ops:'))return opsAction(k.slice(4))
  if(k.startsWith('rule:'))return ruleAction(k.slice(5))
  if(k.startsWith('asset:'))return assetAction(k)

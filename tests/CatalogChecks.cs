@@ -90,6 +90,28 @@ internal sealed partial class ConsoleHost {
             const string second="PROXY|0,test.exe,DIRECT";
             RuleDraft.Save(ruleFile,second);
             RequireTest(RuleDraft.Read(ruleFile)==second&&!Encoding.UTF8.GetString(File.ReadAllBytes(ruleFile)).Contains("test.exe"),"draft storage");
+            var target=path+".sets";
+            const string sets="1\n办公\tDIRECT\n演练\tPROXY|0,test.exe,DIRECT";
+            Reject(()=>RuleCollection.Validate("0\nLab\tDIRECT\nlab\tPROXY"));
+            Reject(()=>RuleCollection.Validate("0\nbad\tDIRECT\nbad/name\tDIRECT"));
+            Reject(()=>RuleCollection.Validate("1\nLab\tDIRECT"));
+            Reject(()=>RuleCollection.Validate("0\nLab\tDIRECT\n第二套\tPROXY|1,../bad.exe,PROXY"));
+            string many=String.Join("",Enumerable.Range(1,32).Select(i=>"|1,worker"+i+".exe,DIRECT"));
+            string max="11"+String.Join("",Enumerable.Range(1,12).Select(i=>"\n计划"+i+"\tPROXY"+many));
+            RequireTest(max.Length>8192&&RuleCollection.Validate(max)==12,"collection limit");
+            Reject(()=>RuleCollection.Validate(max+"\n计划13\tDIRECT"));
+            RuleCollection.Save(target,null,sets);
+            Reject(()=>RuleCollection.Save(target,null,max));
+            RequireTest(RuleCollection.Read(target)==sets&&!Encoding.UTF8.GetString(File.ReadAllBytes(target)).Contains("test.exe"),"encrypted collection");
+            RuleCollection.Save(target,sets,max);
+            Reject(()=>RuleCollection.Save(target,sets,sets));
+            RequireTest(RuleCollection.Read(target)==max&&RuleDraft.Read(ruleFile)==second,"stale write rejected");
+            var corrupt=File.ReadAllBytes(target);
+            corrupt[corrupt.Length-1]^=1;
+            File.WriteAllBytes(target,corrupt);
+            bool failClosed=false;
+            try{RuleCollection.Save(target,max,sets);}catch(CryptographicException){failClosed=true;}
+            RequireTest(failClosed&&File.ReadAllBytes(target).SequenceEqual(corrupt),"tampered profiles retained");
             using(var src=new Catalog(path+".db"))
             using(var dst=new Catalog(path+"-copy.db")){
                 string root=src.Put(0,Example("192.0.2.1"));
@@ -126,7 +148,7 @@ internal sealed partial class ConsoleHost {
             Reject(()=>Harness("257,0,0,0|"+checks));Reject(()=>Harness("8,1,9,0|"+checks+",token"));
             Reject(()=>Harness("8,1,9,0|"+checks.Replace("blocked","user@example")));
         }finally{
-            foreach(string suffix in new[]{".db","-copy.db",".rdassets",".draft"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            foreach(string suffix in new[]{".db","-copy.db",".rdassets",".draft",".sets"})if(File.Exists(path+suffix))File.Delete(path+suffix);
         }
     }
     async Task TestAssetPage(){
@@ -151,13 +173,28 @@ internal sealed partial class ConsoleHost {
         RequireTest(Harness(json.Deserialize<string>(wire))==json.Deserialize<string>(expected),"Harness wire round trip");
         await core.ExecuteScriptAsync("act('dismiss');act('page10')");
         await Expect("ruleUI.model.rules.length===0 && !$('rulePreview').innerText.includes('browser.exe')");
+        RuleDraft.Save(DraftFile,"DIRECT|1,legacy.exe,DIRECT");
+        ReadRules();
+        await Expect("ruleUI.legacy && ruleUI.model.rules[0].name==='legacy.exe'");
+        await core.ExecuteScriptAsync("act('profile:manage');act('profile:new');$('profileName').value='测试二';act('profile:commit:new')");
+        await Expect("profiles.list.length===2 && profiles.index===1 && !ruleUI.model.rules.length");
         await core.ExecuteScriptAsync("act('rule:new');$('procInput').value='test.exe';act('rule:store:-1');act('rule:format:1')");
         await Expect("$('ruleHit').innerText.includes('命中') && $('rulePreview').innerText.includes('process_name')");
         await core.ExecuteScriptAsync("act('rule:toggle:0');act('rule:save')");
-        await Expect("ruleUI.saved==='DIRECT|0,test.exe,PROXY'");
-        await core.ExecuteScriptAsync("ruleUI.model.rules=[];ruleUI.saved=null");
+        await Expect("!ruleUI.legacy && ruleUI.saved===profilesWire() && ruleWire()==='DIRECT|0,test.exe,PROXY'");
+        RequireTest(RuleDraft.Read(DraftFile)=="DIRECT|1,legacy.exe,DIRECT","read-only migration");
+        await core.ExecuteScriptAsync("installProfiles(0,[['空',blankRules()]]);ruleUI.saved=null");
         ReadRules();
-        await Expect("ruleUI.model.rules.length===1 && !ruleUI.model.rules[0].enabled && ruleWire()===ruleUI.saved");
+        await Expect("profiles.list.length===2 && profiles.index===1 && !ruleUI.model.rules[0].enabled && profilesWire()===ruleUI.saved");
+        await core.ExecuteScriptAsync("act('profile:view:2');$('batchNames').value='test.exe';$('batchNames').dispatchEvent(new Event('input'))");
+        await Expect("$('batchReport').innerText.includes('默认路径')");
+        await core.ExecuteScriptAsync("act('profile:view:3')");
+        await Expect("document.querySelector('[data-id=engine]').dataset.status==='unknown'");
+        await core.ExecuteScriptAsync("act('profile:view:0');installProfiles(11,Array.from({length:12},(_,i)=>['方案'+i,{fallback:'DIRECT',rules:Array.from({length:32},(_,j)=>({name:'sample-process-'+j+'.exe',target:'PROXY',enabled:true}))}]));act('rule:save')");
+        await Expect("profilesWire().length>8192 && ruleUI.saved===profilesWire()");
+        await core.ExecuteScriptAsync("installProfiles(0,[['空',blankRules()]]);ruleUI.saved=null");
+        ReadRules();
+        await Expect("profiles.list.length===12 && profiles.index===11 && profiles.list.every(p=>p.model.rules.length===32) && ruleUI.saved===profilesWire()");
         await core.ExecuteScriptAsync("act('page0')");
     }
 }

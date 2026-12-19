@@ -152,6 +152,19 @@ class Checks{
     static bool Reject(Action action){
         try{action();return false;}catch(InvalidOperationException){return true;}
     }
+    // Preserve the switcher's strict comparison. On mismatch log field names, never values.
+    static void CheckObserved(State before,State next,string title){
+        bool same=before.Same(next);
+        if(!same){
+            var serializer=new JavaScriptSerializer();
+            var changed=typeof(State).GetFields().Where(field=>
+                serializer.Serialize(field.GetValue(before))!=serializer.Serialize(field.GetValue(next)))
+                .Select(field=>field.Name).ToArray();
+            Console.WriteLine("Read check | fields={0} beforeEligible={1} afterEligible={2}",
+                changed.Length==0?"unchanged":String.Join(",",changed),before.Problem()==null,next.Problem()==null);
+        }
+        Check(same,title);
+    }
     static void Main(string[] args){
         Console.OutputEncoding=Encoding.UTF8;
         if(args.Length==1&&args[0]=="--fixture-options"){
@@ -178,12 +191,12 @@ class Checks{
                 using(var session=new ReadOnlyProbe(a.index)){
                     b=session.Next();
                     watch.Restart();
-                    for(int i=0;i<4;i++)Check(b.Same(session.Next()),"fresh sequential snapshot");
+                    for(int i=0;i<4;i++)CheckObserved(b,session.Next(),"fresh sequential snapshot");
                     Console.WriteLine("Four consecutive reads {0} ms",watch.ElapsedMilliseconds);
                 }
                 Console.WriteLine("READ ONLY | active={0} saved={1} IPv4DNS={2} IPv6GW={3} eligible={4}",a.active.Length,a.saved.Length,a.dns.Length,a.v6Gateway.Length,a.Problem()==null);
                 if(a.Problem()!=null)Console.WriteLine("Reason: "+a.Problem());
-                Check(a.Same(b),"repeatable read; scoped to one interface");
+                CheckObserved(a,b,"repeatable read; scoped to one interface");
                 var liveSample=Rates.Read(a.guid,1);
                 Check(liveSample.Received>=0&&liveSample.Sent>=0,"read-only counters available; no values saved");
                 var location=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"_netapp","app.cs");

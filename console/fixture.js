@@ -35,6 +35,13 @@ window.sampleDeck=(()=>{
   if(op==='ready'){
    ruleUI.model=parsePolicy('rules:\n  - PROCESS-NAME,browser.exe,PROXY\n  - PROCESS-NAME,meeting.exe,DIRECT\n  - PROCESS-NAME,sync.exe,PROXY\n  - PROCESS-NAME,updater.exe,REJECT\n  - MATCH,DIRECT',0)
    ruleUI.trial='browser.exe'
+   installProfiles(0,[
+    ['日常办公',ruleUI.model],
+    ['专注模式',parsePolicy('PROCESS-NAME,browser.exe,DIRECT\nPROCESS-NAME,meeting.exe,DIRECT\nPROCESS-NAME,music.exe,REJECT\nPROCESS-NAME,sync.exe,REJECT\nMATCH,DIRECT',0)],
+    ['云端协作',parsePolicy('PROCESS-NAME,meeting.exe,DIRECT\nPROCESS-NAME,sync.exe,PROXY\nMATCH,PROXY',0)]
+   ])
+   profiles.batch='browser.exe\nmeeting.exe\nsync.exe\nupdater.exe\nmusic.exe\neditor.exe'
+   profiles.outputs=['PROXY','DIRECT, PROXY']
    window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()

@@ -27,6 +27,7 @@ internal static class RuleDraft {
         var value=new UTF8Encoding(false,true).GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),Scope,DataProtectionScope.CurrentUser));
         Validate(value);return value;
     }
+#if DECKTEST
     internal static void Save(string file,string value){
         Validate(value);
         var raw=ProtectedData.Protect(Encoding.UTF8.GetBytes(value),Scope,DataProtectionScope.CurrentUser);
@@ -36,6 +37,58 @@ internal static class RuleDraft {
         try{
             if(File.Exists(file))File.Replace(temp,file,null);
             else File.Move(temp,file);
+        }finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+#endif
+}
+
+// A collection is a selected index followed by name + tab + validated v1 rules on each line.
+// The old single draft is read only when there is no v2 file. Never write to the legacy path.
+internal static class RuleCollection {
+    const int Limit=12;
+    static readonly byte[] Context=Encoding.UTF8.GetBytes("RouteDeck/ProcessDraft/2");
+    static readonly Regex Title=new Regex(@"\A[a-zA-Z0-9\u4e00-\u9fff _().（）-]{1,24}\z",RegexOptions.CultureInvariant);
+    internal static int Validate(string raw){
+        Catalog.Check(raw!=null&&raw.Length<=38000,"方案内容过长。");
+        string[] lines=raw.Split('\n');
+        int index;
+        Catalog.Check(lines.Length>=2&&lines.Length<=Limit+1&&Int32.TryParse(lines[0],out index)&&index>=0&&
+            index<lines.Length-1&&index.ToString()==lines[0],"方案数量或选择无效。");
+        var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for(int i=1;i<lines.Length;i++){
+            string[] parts=lines[i].Split('\t');
+            Catalog.Check(parts.Length==2&&Title.IsMatch(parts[0])&&parts[0].Trim()==parts[0]&&names.Add(parts[0]),
+                "方案名称无效或重复。");
+            RuleDraft.Validate(parts[1]);
+        }
+        return lines.Length-1;
+    }
+    internal static string Read(string file){
+        if(!File.Exists(file))return null;
+        Catalog.Check(new FileInfo(file).Length<=65536,"多方案文件异常。");
+        byte[] bytes=ProtectedData.Unprotect(File.ReadAllBytes(file),Context,DataProtectionScope.CurrentUser);
+        try{
+            string text=new UTF8Encoding(false,true).GetString(bytes);
+            Validate(text);return text;
+        }finally{Array.Clear(bytes,0,bytes.Length);}
+    }
+    internal static void Save(string file,string expected,string value){
+        Validate(value);
+        byte[] cipher=ProtectedData.Protect(Encoding.UTF8.GetBytes(value),Context,DataProtectionScope.CurrentUser);
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+        ConsoleHost.NewLocalFile(temp,cipher);
+        try{
+            using(var gate=new System.Threading.Mutex(false,@"Local\RouteDeck.RuleCollection.2")){
+                bool acquired;
+                try{acquired=gate.WaitOne(1500);}catch(System.Threading.AbandonedMutexException){acquired=true;}
+                Catalog.Check(acquired,"方案正在保存，请稍后重试。");
+                try{
+                    Catalog.Check(Read(file)==expected,"本机方案已被其他窗口修改，未覆盖。请重新打开控制台。");
+                    if(expected==null)File.Move(temp,file);
+                    else File.Replace(temp,file,null);
+                }finally{gate.ReleaseMutex();}
+            }
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
 }
@@ -49,23 +102,40 @@ internal sealed partial class ConsoleHost {
 #endif
         }
     }
+    string RuleFile {
+        get{
+#if DECKTEST
+            return catalogFile+".sets";
+#else
+            return Path.Combine(Path.GetDirectoryName(catalogFile),"rulesets.bin");
+#endif
+        }
+    }
+    bool rulesReadable;
+    string lastCollection;
     void ReadRules(){
+        rulesReadable=false;
         try{
-            string saved=RuleDraft.Read(DraftFile);
-            if(saved!=null)Emit(new{kind="ruleDraft",saved});
-        }catch{Emit(new{kind="ruleNotice",text="本机分流草稿无法打开，已保留原文件。"});}
+            lastCollection=RuleCollection.Read(RuleFile);
+            string previous=lastCollection==null?RuleDraft.Read(DraftFile):null;
+            string saved=previous==null?lastCollection:"0\n原有草稿\t"+previous;
+            if(saved!=null)Emit(new{kind="ruleDraft",saved,legacy=previous!=null});
+            rulesReadable=true;
+        }catch{Emit(new{kind="ruleNotice",locked=true,text="无法读取分流方案，已锁定保存并保留原文件。"});}
     }
     void WriteRules(string value){
         inDialog=true;
         try{
-            int count=RuleDraft.Validate(value);
+            Catalog.Check(rulesReadable,"未能读取现有方案，已阻止覆盖。");
+            int count=RuleCollection.Validate(value);
 #if !DECKTEST
-            if(!Ask("保存 "+count+" 条应用规则和默认路径？\n\n这会覆盖本机上次保存的加密草稿，包含停用项。保存不会启动代理或修改网络。","枢径  /  保存分流草稿"))return;
+            if(!Ask("在本机保存全部 "+count+" 套分流方案及当前选择？\n\n这将替换已保存的多方案文件，包含停用项和删除操作。旧版草稿保持原样。保存不会启动代理或改变网络。","枢径  /  保存全部方案"))return;
 #endif
-            RuleDraft.Save(DraftFile,value);
-            Emit(new{kind="ruleNotice",text="已在本机加密保存 "+count+" 条规则",saved=value});
+            RuleCollection.Save(RuleFile,lastCollection,value);
+            lastCollection=value;
+            Emit(new{kind="ruleNotice",text="已在本机加密保存 "+count+" 套分流方案",saved=value});
         }catch(InventoryIssue e){Emit(new{kind="ruleNotice",text=e.Message});}
-         catch{Emit(new{kind="ruleNotice",text="分流草稿保存失败，请核对目录权限。"});}
+         catch{Emit(new{kind="ruleNotice",text="分流方案保存失败，原文件已保留。"});}
         finally{inDialog=false;}
     }
 }

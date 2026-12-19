@@ -56,24 +56,31 @@ function routeLookup(draft,name){
  const index=draft.rules.findIndex(x=>x.enabled&&x.name.toLowerCase()===name.toLowerCase())
  return {index,target:index===-1?draft.fallback:draft.rules[index].target}
 }
-const ruleUI={format:0,trial:'',past:null,saved:null,model:{rules:[],fallback:'DIRECT'}}
-function ruleWire(){
- const d=validPolicy(ruleUI.model)
+const ruleUI={
+ format:0,trial:'',saved:null,legacy:false,locked:false,
+ get model(){return currentProfile().model},set model(m){currentProfile().model=m},
+ get past(){return currentProfile().past},set past(m){currentProfile().past=m}
+}
+function ruleWire(model=ruleUI.model){
+ const d=validPolicy(model)
  return [d.fallback,...d.rules.map(r=>[Number(r.enabled),r.name,r.target].join(','))].join('|')
 }
 function receiveRules(m){
  if(m.kind==='ruleDraft'){
-  const [fallback,...rows]=m.saved.split('|')
-  ruleUI.model=validPolicy({fallback,rules:rows.map(value=>{
-   const [enabled,name,target]=value.split(',')
-   return {enabled:enabled==='1',name,target}
-  })})
+  loadProfiles(m.saved);ruleUI.legacy=!!m.legacy
  }
- if(m.saved)ruleUI.saved=m.saved
+ if(m.locked)ruleUI.locked=true
+ if(m.saved){
+  ruleUI.saved=m.saved
+  if(m.kind==='ruleNotice'){
+   ruleUI.legacy=false
+   if(m.saved===profilesWire())for(const p of profiles.list){p.base=cloneRules(p.model);p.original=p.name}
+  }
+ }
  if(m.text){note(m.text,m.saved?'通过':'警告');toast(m.text)}
  if(page===10)draw()
 }
-function ruleCopy(){return {rules:ruleUI.model.rules.map(x=>({...x})),fallback:ruleUI.model.fallback}}
+function ruleCopy(){return cloneRules(ruleUI.model)}
 function ruleUpdate(next){
  validPolicy(next)
  ruleUI.past=ruleCopy();ruleUI.model=next
@@ -81,24 +88,26 @@ function ruleUpdate(next){
  draw()
 }
 function ruleHeading(){
- return button('rule:undo','撤销','history','',!ruleUI.past)+button('rule:import','导入片段','files','',hide)+
- (demo?'':button('rule:save',ruleUI.saved===ruleWire()?'已保存':'保存草稿','save','',hide||ruleUI.saved===ruleWire()))+
+ const same=!ruleUI.legacy&&ruleUI.saved===profilesWire()
+ const save=demo?'':button('rule:save',same?'已保存':'保存全部','save','',hide||ruleUI.locked||same)
+ if(profiles.view)return button('profile:view:0','返回编辑','back')+save
+ return button('rule:undo','撤销','history','',hide||!ruleUI.past)+button('rule:import','导入片段','files','',hide)+save+
  button('rule:new','添加规则','plus','primary',hide||ruleUI.model.rules.length>=32)
 }
 function routeBadge(target){
  return tag(routesByName[target],{DIRECT:'teal',PROXY:'amber',REJECT:'red'}[target])
 }
-function rulePage(){
+function ruleEditorPage(){
  const {rules,fallback}=ruleUI.model,total=rules.filter(r=>r.enabled).length
  const rows=rules.map((r,i)=>`<div class="processRow ${r.enabled?'':'offRule'}">
- <button class="switch" data-act="rule:toggle:${i}" role="switch" aria-checked="${r.enabled}" aria-label="切换第 ${i+1} 条规则"></button>
+ <button class="switch" data-act="rule:toggle:${i}" role="switch" ${hide?'disabled':''} aria-checked="${r.enabled}" aria-label="切换第 ${i+1} 条规则"></button>
  <button class="procName" title="试算该进程" data-act="rule:try:${i}">${hide?'应用 '+(i+1):esc(r.name)}</button>${routeBadge(r.target)}
  ${button('rule:edit:'+i,'','edit','iconOnly',hide,'编辑第 '+(i+1)+' 条规则')}${button('rule:delete:'+i,'','close','iconOnly',hide,'移除第 '+(i+1)+' 条规则')}</div>`).join('')
  return `<div class="routingGrid">
  <div class="opsSide"><section class="panel">
  ${panelHead('应用规则',tag(total+' / '+rules.length+' 启用','teal'),tag('离线草稿'))}
  <div class="ruleRows">${rows||`<div class="startRules">${icon('branch',29)}<b>尚未添加应用规则</b><small>手动录入进程名，或导入规则片段。</small>${button('rule:new','添加第一条规则','plus','',hide)}</div>`}</div>
- <div class="ruleDefault"><label for="ruleFallback">未匹配应用</label><select id="ruleFallback">${assetOptions([['DIRECT','默认直连'],['PROXY','默认代理']],fallback)}</select></div></section>
+ <div class="ruleDefault"><label for="ruleFallback">未匹配应用</label><select id="ruleFallback" ${hide?'disabled':''}>${assetOptions([['DIRECT','默认直连'],['PROXY','默认代理']],fallback)}</select></div></section>
  <section class="panel content tryRule">${panelHead('路径试算',tag('本地匹配'))}
  <label for="trialProcess">Windows 进程名</label>
  <input id="trialProcess" maxlength="63" autocomplete="off" placeholder="输入 .exe 文件名" value="${hide?'':esc(ruleUI.trial)}" ${hide?'disabled':''}>
@@ -106,7 +115,7 @@ function rulePage(){
  <section class="panel codePanel">${panelHead('规则预览',seg(['Clash','sing-box'],'rule:format:',ruleUI.format))}
  <pre id="rulePreview" class="codeBox" tabindex="0">${hide?'已隐藏进程与规则内容':esc(showPolicy(ruleUI.model,ruleUI.format))}</pre>
  <div class="codeFoot">${button('rule:select','全选片段','files','',hide)}<small>${ruleUI.format?'JSON':'YAML'}　·　仅含启用项</small></div>
- <p>${ruleUI.format?'DIRECT 与 PROXY 为出站标签，需与已有配置对应。':'PROXY 为策略组名，需与已有配置对应。'}片段未包含节点或订阅。</p></section></div>
+ <p>${hide?'进程名称和规则内容已隐藏。':ruleUI.format?'DIRECT 与 PROXY 为出站标签，需与已有配置对应。':'PROXY 为策略组名，需与已有配置对应。'}片段未包含节点或订阅。</p></section></div>
  <div class="hint">${icon('lock',15)}${demo?'演练草稿仅保留到关闭。':'手动保存后下次自动载入，未保存的修改在退出时丢弃。'}未启动代理内核、读取进程或改动系统流量。${hide?'请先关闭遮罩再编辑或预览。':''}</div>`
 }
 function renderTrial(){
@@ -115,7 +124,7 @@ function renderTrial(){
  $('ruleHit').innerHTML=hide?'已开启遮罩':label||'填写进程名或点击上方应用进行试算。'
  document.querySelectorAll('.processRow').forEach((row,i)=>row.classList.toggle('matchRule',i===x?.index))
 }
-function ruleBind(){
+function bindEditor(){
  $('ruleFallback').onchange=e=>ruleUpdate({...ruleCopy(),fallback:e.target.value})
  $('trialProcess').oninput=e=>{ruleUI.trial=e.target.value.trim();renderTrial()}
  renderTrial()
@@ -127,10 +136,10 @@ function ruleEditor(i){
 }
 function ruleAction(key){
  const [op,n]=key.split(':'),i=Number(n),d=ruleCopy(),r=d.rules[i]
- if(hide&&!['format','undo','toggle'].includes(op))return toast('请先关闭遮罩再操作')
+ if(hide&&op!=='format')return toast('请先关闭遮罩再操作')
  try{
   switch(op){
-  case 'save':if(!demo)send('draft|'+ruleWire());break
+  case 'save':if(!demo&&!ruleUI.locked)send('draft|'+profilesWire());break
   case 'format':ruleUI.format=i;draw();break
   case 'undo':if(ruleUI.past){ruleUI.model=ruleUI.past;ruleUI.past=null;draw()}break
   case 'new':ruleEditor(-1);break

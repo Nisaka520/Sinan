@@ -1,0 +1,69 @@
+.profileBar,.baselineMenu,.reviewTop,.diffSummary,.diffSummary>span,.pathChange,.profileButtons,.batchInput>div{display:flex;align-items:center;gap:10px;min-width:0}
+.profileBar .profileLabel,.baselineMenu label,.profileField,.batchInput label,.checkInputs label{color:var(--text-secondary);font-size:12px}
+.profileBar select,.baselineMenu select{height:35px;max-width:205px;min-width:0;text-overflow:ellipsis;font-size:13px}
+.profileBar select{width:21%}
+.profileBar>.seg{margin-left:auto}
+.profileBar>.seg button{padding-inline:15px}
+.profileManage .profileButtons{padding-block:15px;flex-wrap:wrap}
+.p10 .codePanel .codeBox{height:clamp(225px,calc(100vh - 462px),680px)}
+.p10 .ruleRows{max-height:clamp(197px,calc(100vh - 506px),590px)}
+.reviewTop{padding:14px var(--pad);justify-content:space-between;min-height:59px;border-bottom:1px solid var(--line)}
+.baselineMenu select{width:177px}
+.baselineMenu label,.reviewTop>.tag{flex-shrink:0}
+.destName{font-size:14px;font-weight:600;color:#f3b55c;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.diffSummary{padding:20px var(--pad);gap:35px}
+.diffSummary>span{color:var(--text-secondary);font-size:12px}
+.diffSummary>span:last-child{margin-left:auto}
+.diffSummary strong{font:600 20px var(--font-mono);color:var(--text-primary)}
+.diffRow,.batchRow,.preflightRow{display:grid;align-items:center;gap:12px;min-height:53px;padding:0 var(--pad);border-top:1px solid var(--line);font-size:12px}
+.diffRow{grid-template-columns:minmax(0,1.7fr) minmax(95px,1fr) minmax(95px,1fr) 80px 122px}
+.diffRow b,.batchRow b{font:13px var(--font-mono);overflow-wrap:anywhere;user-select:text}
+.diffRow .tag,.batchRow .tag{min-width:47px;justify-content:center}
+.indirect,.pathChange,.tableTitle,.batchRow>span:last-child{color:var(--text-secondary)}
+.pathChange{gap:5px}
+.pathChange svg,.batchRow.different svg{color:var(--focus-ring)}
+.reviewRows{max-height:clamp(243px,calc(100vh - 410px),710px);overflow:auto;scrollbar-width:thin}
+.emptyReview{text-align:center;padding:64px 20px;color:var(--text-secondary);line-height:1.9}
+.batchLayout,.checkGrid{display:grid;grid-template-columns:minmax(248px,32%) minmax(0,1fr);align-items:stretch}
+.batchInput{border-right:1px solid var(--line);padding:var(--pad)}
+.batchInput label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.batchInput label small{font-size:11px}
+.batchInput textarea{display:block;width:100%;height:clamp(181px,calc(100vh - 504px),490px);font:13px/2 var(--font-mono);padding:8px 13px;color:var(--text-primary);background:#181b1f;border:1px solid var(--border-strong);outline-color:var(--focus-ring);resize:vertical;border-radius:5px;margin:13px 0}
+.batchInput>div{justify-content:space-between}
+.batchSummary{padding:18px var(--pad);color:var(--text-secondary);font-size:12px}
+.batchRow{grid-template-columns:minmax(0,1fr) 54px 15px 54px 75px;min-height:47px;text-align:center}
+.batchRow>:first-child{text-align:left}
+.batchRow.different{background:#2b261f}
+.batchRow.badRow{color:#f88b83;grid-template-columns:78px 1fr;text-align:left}
+.batchRow.badRow span:last-child{color:inherit}
+#batchReport .reviewRows{max-height:clamp(225px,calc(100vh - 425px),630px)}
+.diffRow.tableTitle,.batchRow.tableTitle{font-size:12px;min-height:40px;background:#1f2226}
+.checkGrid{gap:var(--gap);align-items:start}
+.checkInputs label{display:block;margin-bottom:7px}
+.checkInputs .seg{margin-bottom:18px}
+.checkInputs .seg button{flex:1}
+.checkInputs>input:not([type=checkbox]){margin:0;font-size:14px}
+.checkInputs p{margin:7px 0 16px}
+.checkInputs button.textBtn{color:#edaa53;padding-left:0}
+.preflightRow{grid-template-columns:85px minmax(0,1fr) 72px;padding-block:10px}
+.preflightRow>span:nth-child(2){color:var(--text-secondary);line-height:1.7}
+.preflightRow .tag{justify-content:center}
+@media(max-width:950px){
+ .profileBar{gap:7px}
+ .profileBar>.seg button{padding-inline:9px}
+ .profileBar>.profileLabel{display:none}
+ .profileBar select{width:19%}
+ .diffSummary{gap:14px}
+ .diffSummary>span{gap:6px}
+ .diffRow{grid-template-columns:minmax(0,1fr) 96px 96px 60px 100px;gap:6px}
+ .batchRow{gap:6px;grid-template-columns:minmax(0,1fr) 48px 15px 48px 60px}
+ .batchRow.badRow{grid-template-columns:65px 1fr}
+ .preflightRow{grid-template-columns:75px minmax(0,1fr) 62px;gap:7px}
+}
+@media(max-height:685px){
+ .reviewTop{min-height:49px;padding-block:8px}
+ .diffSummary{padding-block:12px}
+ .diffRow,.preflightRow{min-height:43px}
+ .batchRow{min-height:37px}
+ .preflightRow{padding-block:6px}
+}

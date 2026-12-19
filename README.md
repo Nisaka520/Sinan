@@ -1,11 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心。推荐从 0.7.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.8.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.7.0 Windows | RouteDeck.Console.exe | WebView2 控制台，含设备库与加密备份、关系图、SSH 身份、网络诊断、规则试算、网卡、流量、Linux 只读查询和断网保护。禁止改网。 |
-| Console 0.7.0 HTML | RouteDeck-Console.html | 浏览器预览十一个页面、八台示例设备和五种失联演练。仅使用内存样本。 |
+| Console 0.8.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持多套分流草稿、差异对比、批量试算、接入前检查、设备库、SSH 身份、网络诊断、流量和断网保护。禁止改网。 |
+| Console 0.8.0 HTML | RouteDeck-Console.html | 浏览器预览十一个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -15,6 +15,8 @@
 **独立救援和可选的 Guarded 构建可以真实写入 Windows，Linux 组件可以真实重启指定服务。** 测试仅只读查询本机，写入、异常中断和恢复均使用模拟环境。没有进行物理网络写入或远端联调。
 
 ## 使用说明
+
+首次体验建议打开单文件 HTML，进入「代理分流 → 批量试算」。切换左侧基准方案即可观察哪些应用会改道。新旧 Windows 版分开保存分流草稿。0.8 首次加载可读取 0.7 的 rules.bin，手动保存时才建立 rulesets.bin。保留原文件，之后两个版本的改动互不自动同步。编辑和保存均不会应用代理配置。
 
 - [新版控制台指南](console/使用说明.md) 包含分类建议、加密备份、分流试算、SSH 身份绑定、断网演练和网络访问边界。
 - [Harness 报告说明](console/Harness.md) 说明脱敏字段、返回码和离线验证方法。源码包附 scripts/check_report.py。
@@ -53,9 +55,10 @@ python scripts/package.py
 - -FullTime 会按真实时间等待确认期。浏览器剪贴板测试使用替身。窗口测试用内存网卡，断开的是测试用父进程。模拟测试不会执行生产写入适配器。
 - tests/CatalogChecks.cs 在 work 中创建临时 SQLite 库，测试加密、事务、并发冲突和界面消息。tests/assets_ui.py 用 Edge 离线上下文检查演练版设备流程、图形和遮罩。测试宿主不访问正式设备库。
 - tests/ops_ui.py 覆盖设备导入预览、分类采纳、诊断、报告下载和规则片段互转。Windows 测试宿主对临时文件做合并与加密草稿测试。无需安装代理内核。
+- tests/profiles_ui.py 在离线浏览器中验证分流方案管理、独立撤销、批量试算与接入风险提示。原生测试用临时加密文件检查旧草稿迁移、冲突保护和满容量重载。
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
-- 打包按白名单取文件。dist/release/0.7.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.8.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 
