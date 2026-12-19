@@ -1,11 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心。推荐从 0.23.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.24.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.23.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持策略验证、智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、策略组与应用双向查询、代理线路预检、变更前核对、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
-| Console 0.23.0 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
+| Console 0.24.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持策略验证、智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、策略组与应用双向查询、代理线路预检、变更前核对、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
+| Console 0.24.0 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -99,7 +99,8 @@ python scripts/package.py
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
 - 内核实验室的 matrix.py 可批量检查 Mihomo 与 sing-box 的六份合成策略，并逐项输出结果。使用方法见 [代理内核离线校验](lab/使用说明.md)。
-- 打包按白名单取文件。dist/release/0.23.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 内核实验室的 traffic_lab.py 可在 Linux 隔离环境验证实际 TCP 分流，以及上游故障和恢复。
+- 打包按白名单取文件。dist/release/0.24.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 

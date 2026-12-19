@@ -12,6 +12,7 @@ root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "lab"))
 import kernel_lab as lab
 import matrix
+import traffic_lab as traffic
 
 sample = root / "lab" / "corecase-demo.json"
 data = sample.read_bytes()
@@ -152,4 +153,17 @@ with contextlib.redirect_stderr(io.StringIO()):
     else:
         raise AssertionError("matrix accepted a single image")
 print("PASS two-engine matrix, all six cases, isolated failures and image pairing")
+
+policy = matrix.replay.Policy("PROXY", ((1, "DIRECT"), (2, "REJECT"), (3, "PROXY")))
+static_configs = matrix.replay.round_trip(policy)
+runtime_configs = {engine: traffic.runtime_config(policy, engine, 15000, 15001) for engine in lab.ENGINES}
+sing = json.loads(runtime_configs["sing-box"])
+assert sing["route"] == json.loads(static_configs["sing-box"])["route"]
+assert sing["inbounds"] == [{"type": "socks", "listen": "127.0.0.1", "listen_port": 15000}]
+assert sing["outbounds"][1] == {"tag": "PROXY", "type": "http", "server": "127.0.0.1", "server_port": 15001}
+clash = runtime_configs["mihomo"].decode("ascii")
+assert clash.split("rules:\n")[1] == static_configs["mihomo"].decode("ascii").split("rules:\n")[1]
+assert 'bind-address: "127.0.0.1"' in clash and "server: 127.0.0.1" in clash
+assert "allow-lan: false" in clash and "external-controller:" not in clash
+print("PASS traffic fixtures preserve generated rules and only configure loopback endpoints")
 print("PASS offline CoreCase validation, two config generators, mocked local-only runner, limits, timeouts and cleanup; no Docker or kernel invoked")

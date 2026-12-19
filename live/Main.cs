@@ -20,7 +20,7 @@ using System.Reflection;
 [assembly: AssemblyProduct("RouteDeck Live")]
 #endif
 #if DECK
-[assembly: AssemblyVersion("0.23.0.0")]
+[assembly: AssemblyVersion("0.24.0.0")]
 #else
 [assembly: AssemblyVersion("0.4.0.0")]
 #endif
