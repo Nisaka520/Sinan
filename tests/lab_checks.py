@@ -184,4 +184,57 @@ for name in range(3):
         assert dns.answer(query.replace(b"test", b"else"), "proxy") is None
     assert dns.answer(dns.question(15, name=name), "direct") is None
 print("PASS UDP config, DNS transaction IDs, A and AAAA fixtures and bounded question parsing")
+
+if os.name == "nt":
+    from contextlib import ExitStack
+    import shutil
+    import socket
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="rd-client-check-") as temp:
+        work = Path(temp)
+        client = work / "rd001.exe"
+        shutil.copy2(sys.executable, client)
+        with patch.dict(os.environ, {"HTTP_PROXY": "unused", "PYTHONPATH": "unused"}):
+            env = traffic.process_environment(work)
+            assert "HTTP_PROXY" not in env and "PYTHONPATH" not in env
+            result = subprocess.run(traffic.process_command(str(client), "-Bs", "-c", "print('client ready')"),
+                                    env=env, cwd=work, capture_output=True, text=True, timeout=6,
+                                    **traffic.process_options())
+        assert result.returncode == 0 and result.stdout.strip() == "client ready", result
+        with ExitStack() as stack:
+            listeners = [stack.enter_context(socket.socket(family, socket.SOCK_STREAM))
+                         for family in (socket.AF_INET, socket.AF_INET6)]
+            for listener, host in zip(listeners, ("127.0.0.1", "::1")):
+                listener.bind((host, 0))
+                listener.listen(1)
+                listener.settimeout(7)
+            peers = [listener.getsockname()[:2] for listener in listeners]
+            code = ("import socket, sys; "
+                    f"streams = [socket.create_connection(peer, timeout=5) for peer in {peers!r}]; "
+                    "sys.stdin.buffer.read(1)")
+            child = stack.enter_context(subprocess.Popen(
+                traffic.process_command(str(client), "-Bs", "-c", code), cwd=work,
+                env=env, stdin=subprocess.PIPE, **traffic.process_options()))
+            try:
+                expected = []
+                for listener in listeners:
+                    accepted, remote = listener.accept()
+                    stack.enter_context(accepted)
+                    expected.append((remote[0], remote[1], listener.getsockname()[1]))
+                query = (f"@(Get-NetTCPConnection -OwningProcess {child.pid} -State Established | "
+                         "Select-Object LocalAddress,LocalPort,RemotePort) | "
+                         "ForEach-Object { ConvertTo-Json -Compress -InputObject $_ }")
+                results = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", query],
+                                         capture_output=True, text=True, check=True, timeout=30,
+                                         **traffic.process_options())
+                rows = [json.loads(line) for line in results.stdout.splitlines() if line.strip()]
+                assert sorted((r["LocalAddress"], r["LocalPort"], r["RemotePort"]) for r in rows) == sorted(expected)
+            finally:
+                child.stdin.close()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+    print("PASS Windows synthetic client launches with a temporary home")
+    print("PASS Windows IPv4 and IPv6 TCP connections match the live anonymous process PID")
 print("PASS offline CoreCase validation, two config generators, mocked local-only runner, limits, timeouts and cleanup; no Docker or kernel invoked")

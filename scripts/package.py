@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.26.0'
+out=dist/'release'/'0.27.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.5.0.zip'
-source='RouteDeck-0.26.0-Source.zip'
-console='RouteDeck-Console-0.26.0-x64.zip'
-preview='RouteDeck-0.26.0.html'
+source='RouteDeck-0.27.0-Source.zip'
+console='RouteDeck-Console-0.27.0-x64.zip'
+preview='RouteDeck-0.27.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -88,7 +88,7 @@ include=['README.md','项目进度.md','验收记录.md','package.json','.gitign
  'src/styles.css','src/workspace.css','tests/model.test.js','tests/workspace.test.js','tests/browser.py',
  'tests/guard.py','tests/host.py','tests/workspaces.py','tests/LiveChecks.cs','tests/LiveUiChecks.cs']
 include+=['vendor/webview2/'+s for s in demos[1:]]
-include+=['live/Health.cs','live/Rescue.cs','断网自救.md','tests/rollback.py','lab/guard_lab.py']+linux_files
+include+=['live/Health.cs','live/Rescue.cs','断网自救.md','tests/rollback.py','lab/guard_lab.py','lab/systemd_lab.sh','lab/systemd_case.py']+linux_files
 include+=['console/'+f for f in ['ConsoleHost.cs','app.js','icons.js','styles.css','index.html',
          'fixture.js','drill.js','使用说明.md','Catalog.cs','AssetBridge.cs','assets.css','assets.js','asset-fixture.js',
          'Transfer.cs','RuleDraft.cs','ops.css','ops.js','rules.js','Harness.md']]

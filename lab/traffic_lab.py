@@ -31,6 +31,27 @@ def namespace():
     return os.readlink("/proc/self/ns/net")
 
 
+def process_environment(work):
+    env = {"HOME": str(work), "XDG_CONFIG_HOME": str(work), "GOMAXPROCS": "2"}
+    if os.name == "nt":
+        system_root = Path(os.environ["SystemRoot"])
+        env.update({"SystemRoot": str(system_root), "TEMP": str(work), "TMP": str(work),
+                    "USERPROFILE": str(work), "APPDATA": str(work), "LOCALAPPDATA": str(work),
+                    "PYTHONHOME": sys.base_prefix,
+                    "PATH": os.pathsep.join((sys.base_prefix, str(system_root / "System32")))})
+    else:
+        env["PATH"] = "/usr/bin:/bin"
+    return env
+
+
+def process_options():
+    return {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+
+
+def process_command(*args):
+    return list(args) if os.name == "nt" else DROP + list(args)
+
+
 def read_exact(conn, length):
     data = bytearray()
     while len(data) < length:
@@ -146,7 +167,7 @@ def resolver_probe(port, qtype, transaction, name):
         try:
             conn.send(query)
             reply = conn.recv(4096)
-        except (socket.timeout, ConnectionRefusedError):
+        except (socket.timeout, ConnectionRefusedError, ConnectionResetError):
             return "timeout"
     expected = udp_fixture.answer(query, "direct")
     # Engines may re-encode the owner name or adjust header flags.
@@ -286,14 +307,13 @@ rules:
 @contextmanager
 def running(engine, binary, payload, config, port, work):
     with (work / "engine.log").open("w+b") as log:
-        env = {"PATH": "/usr/bin:/bin", "HOME": str(work), "XDG_CONFIG_HOME": str(work),
-               "GOMAXPROCS": "2"}
+        env = process_environment(work)
         config.write_bytes(payload)
         command = (["run", "-c", str(config)] if engine == "sing-box"
                    else ["-d", str(work), "-f", str(config)])
-        with subprocess.Popen(DROP + [str(binary), *command], cwd=work, env=env,
+        with subprocess.Popen(process_command(str(binary), *command), cwd=work, env=env,
                               stdin=subprocess.DEVNULL, stdout=log,
-                              stderr=subprocess.STDOUT) as process:
+                              stderr=subprocess.STDOUT, **process_options()) as process:
             try:
                 deadline = time.monotonic() + 15
                 while port is not None and time.monotonic() < deadline:
@@ -349,13 +369,13 @@ def simulate(engine, binary, work, target_host, use_udp=False):
                 def query(executable):
                     nonlocal transaction
                     option = "--udp-client" if use_udp else "--client"
-                    command = DROP + [str(executable), "-Bs", str(Path(__file__).resolve()), option,
-                                      str(inbound), target_host, str(target)]
+                    command = process_command(str(executable), "-Bs", str(Path(__file__).resolve()), option,
+                                              str(inbound), target_host, str(target))
                     if use_udp:
                         transaction += 1
                         command.append(str(transaction))
-                    env = {"PATH": "/usr/bin:/bin", "HOME": str(work)}
-                    result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=6)
+                    result = subprocess.run(command, env=process_environment(work), capture_output=True,
+                                            text=True, timeout=6, **process_options())
                     if result.returncode:
                         raise LabError(result.stderr.strip() or "测试客户端退出")
                     return result.stdout.strip()
@@ -408,6 +428,25 @@ def simulate(engine, binary, work, target_host, use_udp=False):
                     print(f"{engine} {family} upstream-restored proxy proxy", flush=True)
 
 
+def simulate_suite(args, root):
+    protocols = ("tcp", "udp", "dns") if args.protocol == "all" else (args.protocol,)
+    for engine in ENGINES:
+        source = getattr(args, engine.replace("-", "_")).resolve(strict=True)
+        binary = source
+        if os.name != "nt":
+            binary = root / engine
+            shutil.copyfile(source, binary)
+            binary.chmod(0o500)
+        for protocol in protocols:
+            if protocol == "dns":
+                simulate_resolver(engine, binary, root / f"{engine}-dns")
+                continue
+            for target_host, name in ((HOST, "ipv4"), ("::1", "ipv6")):
+                work = root / f"{engine}-{protocol}-{name}"
+                work.mkdir()
+                simulate(engine, binary, work, target_host, protocol == "udp")
+
+
 def main():
     if len(sys.argv) == 5 and sys.argv[1] == "--client" and sys.argv[3] in (HOST, "::1"):
         print(client(int(sys.argv[2]), sys.argv[3], int(sys.argv[4])))
@@ -419,9 +458,17 @@ def main():
     for engine in ENGINES:
         parser.add_argument("--" + engine, type=Path, required=True, help="已核验的 Linux 可执行文件")
     parser.add_argument("--protocol", choices=("tcp", "udp", "dns", "all"), default="all")
+    parser.add_argument("--windows-loopback", action="store_true",
+                        help="在 Windows 上仅使用回环和匿名测试进程")
     parser.add_argument("--isolated-from", help=argparse.SUPPRESS)
     parser.add_argument("--scratch", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.windows_loopback:
+        if os.name != "nt":
+            parser.error("--windows-loopback 仅支持 Windows。")
+        with tempfile.TemporaryDirectory(prefix="rd-win-traffic-") as directory:
+            simulate_suite(args, Path(directory))
+        return 0
     if sys.platform != "linux":
         parser.error("请在 Linux 或 WSL2 中执行。")
     if args.isolated_from is None:
@@ -436,20 +483,7 @@ def main():
             or [name for _, name in socket.if_nameindex()] != ["lo"] or os.getpid() != 1):
         raise LabError("未取得独立网络和进程命名空间。")
     subprocess.run(["ip", "link", "set", "lo", "up"], check=True, timeout=3)
-    for engine in ENGINES:
-        source = getattr(args, engine.replace("-", "_")).resolve(strict=True)
-        binary = args.scratch / engine
-        shutil.copyfile(source, binary)
-        binary.chmod(0o500)
-        protocols = ("tcp", "udp", "dns") if args.protocol == "all" else (args.protocol,)
-        for protocol in protocols:
-            if protocol == "dns":
-                simulate_resolver(engine, binary, args.scratch / f"{engine}-dns")
-                continue
-            for target_host, name in ((HOST, "ipv4"), ("::1", "ipv6")):
-                work = args.scratch / f"{engine}-{protocol}-{name}"
-                work.mkdir()
-                simulate(engine, binary, work, target_host, protocol == "udp")
+    simulate_suite(args, args.scratch)
     return 0
 
 

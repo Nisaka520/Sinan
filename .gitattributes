@@ -2,3 +2,4 @@ linux/*.py text eol=lf
 linux/*.service text eol=lf
 linux/*.timer text eol=lf
 live/*.sh text eol=lf
+lab/*.sh text eol=lf
