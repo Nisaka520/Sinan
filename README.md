@@ -1,11 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心。推荐从 0.9.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.10.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.9.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持分流方案历史与恢复、试算报告、接入检查、设备库、SSH 身份、网络诊断、流量和断网保护。禁止改网。 |
-| Console 0.9.0 HTML | RouteDeck-Console.html | 浏览器预览十一个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
+| Console 0.10.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持分流方案历史与恢复、试算报告、接入检查、设备库、SSH 身份、网络诊断、流量和断网保护。禁止改网。 |
+| Console 0.10.0 HTML | RouteDeck-Console.html | 浏览器预览十一个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -16,9 +16,11 @@
 
 ## 使用说明
 
+在「系统设置」中选择启动遮罩、关闭到托盘和流量图范围，点击「记住当前设置」确认。Windows 版支持在应用内查看第三方许可、核对本地控制台 ZIP 的版本与 SHA-256。版本号取自文件名，校验只说明与清单一致，不核验发布者身份。尚未配置 GitHub 地址和在线更新源。
+
 首次体验可打开单文件 HTML，进入「代理分流 → 历史」。选择旧版本，预览后恢复到草稿，再点「撤销恢复」。在「批量试算」可下载默认隐藏应用名称的 CSV 或 JSON。演练数据在刷新后重置。
 
-Windows 版使用 rule-history.bin 保存最近 10 个加密版本。该文件尚未建立时依次尝试加载 0.8 的 rulesets.bin 和 0.7 的 rules.bin。手动确认保存后才写入新文件，保留旧文件，各版的改动互不自动同步。恢复只替换编辑内容，保存不会应用代理配置。
+Windows 版从 0.9 起共用 rule-history.bin 保存最近 10 个加密版本。该文件尚未建立时依次尝试加载 0.8 的 rulesets.bin 和 0.7 的 rules.bin。手动确认保存后才写入新文件，旧文件保留，不向 0.7 或 0.8 同步更改。恢复只替换编辑内容，保存不会应用代理配置。
 
 - [新版控制台指南](console/使用说明.md) 包含分类建议、加密备份、分流试算、SSH 身份绑定、断网演练和网络访问边界。
 - [Harness 报告说明](console/Harness.md) 说明脱敏字段、返回码和离线验证方法。源码包附 scripts/check_report.py。
@@ -51,6 +53,7 @@ Windows x64，.NET Framework 4.8 和系统 C# 编译器。新版控制台和桌�
 npm.cmd test
 .\scripts\verify.ps1 -FullTime
 python scripts/package.py
+.\tests\release.ps1
 ~~~
 
 - npm test 只运行 JavaScript 模型测试，使用 Node.js 24，无第三方 npm 依赖。
@@ -60,9 +63,10 @@ python scripts/package.py
 - tests/ops_ui.py 覆盖设备导入预览、分类采纳、诊断、报告下载和规则片段互转。Windows 测试宿主对临时文件做合并与加密草稿测试。无需安装代理内核。
 - tests/profiles_ui.py 在离线浏览器中验证分流方案管理、独立撤销、批量试算与接入风险提示。原生测试用临时加密文件检查旧草稿迁移、冲突保护和满容量重载。
 - tests/journal_ui.py 覆盖历史预览、恢复、撤销、保留上限、清理与文件下载。tests/lab_checks.py 只使用模拟运行器核对内核参数、超时和清理限制，无需 Docker。
+- tests/settings_ui.py 核对六组尺寸的设置页操作。tests/release.ps1 在打包后调用本次编译的校验函数检查实际 ZIP，并比对程序集版本和嵌入的两份声明。测试不会加载候选压缩包里的程序。
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
-- 打包按白名单取文件。dist/release/0.9.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.10.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 

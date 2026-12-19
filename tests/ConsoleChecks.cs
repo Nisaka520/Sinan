@@ -33,6 +33,7 @@ internal sealed partial class ConsoleHost {
         await Expect("!demo && state && plans[1] && which()===0 && !loading");
         TestCatalog();
         await TestAssetPage();
+        await TestSettings();
         await core.ExecuteScriptAsync("act('preview1')");
         await Expect("document.querySelectorAll('.stepGrid p').length>=7");
         await core.ExecuteScriptAsync("$('separate').click()");

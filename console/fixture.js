@@ -36,6 +36,8 @@ window.sampleDeck=(()=>{
  }
  const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
  return {receive(cmd,emit){
+  if(cmd.startsWith('prefs|'))return emit({kind:'preferences',value:cmd.slice(6),locked:false,initial:false})
+  if(cmd==='tray0'||cmd==='tray1')return emit({kind:'tray',enabled:cmd==='tray1'})
   if(cmd.startsWith('draft|')){
    remember(cmd.slice(6),Date.now())
    return emit({kind:'ruleNotice',saved:cmd.slice(6),versions:metadata(),text:'已暂存版本，刷新后重置'})

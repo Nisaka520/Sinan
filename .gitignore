@@ -19,6 +19,7 @@ node_modules/
 rule-history.bin
 rulesets.bin
 rules.bin
+preferences.v1
 __pycache__/
 *.pyc
 *.next

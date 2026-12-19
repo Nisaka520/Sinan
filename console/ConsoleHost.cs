@@ -62,6 +62,7 @@ internal sealed partial class ConsoleHost:Form {
             if(File.Exists(DraftFile))File.Delete(DraftFile);
             if(File.Exists(RuleFile))File.Delete(RuleFile);
             if(File.Exists(JournalFile))File.Delete(JournalFile);
+            if(File.Exists(PreferenceFile))File.Delete(PreferenceFile);
         };
         ShowInTaskbar=false;Opacity=0;
 #endif
@@ -229,10 +230,18 @@ internal sealed partial class ConsoleHost:Form {
     async Task Dispatch(string command){
         if(IsDisposed||inDialog)return;
         if(command=="ready"){
-            if(!ready){ready=true;Inventory("inv:read");ReadRules();await RefreshData();}
+            if(!ready){ready=true;LoadPreferences();Inventory("inv:read");ReadRules();await RefreshData();}
             return;
         }
         if(!ready)return;
+        if(command.StartsWith("prefs|",StringComparison.Ordinal)){SavePreferences(command.Substring(6));return;}
+        if(command=="notices"){ReadNotices();return;}
+        if(command=="release"){
+#if !DECKTEST
+            await CheckRelease();
+#endif
+            return;
+        }
         if(command.StartsWith("draft|",StringComparison.Ordinal)){WriteRules(command.Substring(6));return;}
         if(command.StartsWith("version|",StringComparison.Ordinal)){ReviewRules(command.Substring(8));return;}
         if(command.StartsWith("prune|",StringComparison.Ordinal)){WriteRules(command.Substring(6),true);return;}

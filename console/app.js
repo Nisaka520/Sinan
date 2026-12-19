@@ -50,11 +50,11 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.9.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.10.0</span>`
 }
 function heading(){
  const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
- page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
+ page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
 function seg(labels,cmd,active){
@@ -223,17 +223,6 @@ function safety(){
  ${kv('网络写入','已从开发版移除') }${kv('配置快照',snapshot==='pending'?'待核对':snapshot==='last'?'已有历史快照':'尚无快照')}
  ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
 }
-function settings(){
- return `<section class="panel content">${panelHead('显示与窗口',tag('本次运行'))}${kv('隐藏网络地址',switcher('hide',hide))}
- ${demo?'':kv('关闭至系统托盘',switcher('tray',tray))}
- <p>地址遮罩仅作用于控制台。独立的本机窗口、网关编辑和系统对话框仍可能显示原始信息。</p></section>
- <section class="panel content">${panelHead('本机配置',button('edit','管理方案','edit','',!state||loading))}
- ${kv('旧版配置',button('import',demo?'加载旧版样本':'导入 app.cs…','files','textBtn',!state||loading||!!problem))}
- ${kv('方案存储',demo?'演练内存 · 关闭即清除':'当前 Windows 用户加密')}${kv('运维日志','仅本次会话 · 不上传')}</section>
- <section class="panel content">${panelHead('关于枢径')}${kv('版本','RouteDeck 0.9.0　/　'+(demo?'界面演练':'开发保护版'))}
- ${kv('快捷键',button('keys','查看快捷键','right','textBtn'))}${kv('运行组件',demo?'原生 HTML · CSS · JavaScript':'Microsoft Edge WebView2 · .NET Framework 4.8')}
- <p>${demo?'示例网段仅用于演练。':'WebView2 组件许可和声明见随附的 LICENSE.txt 与 NOTICE.txt。'} 此版本不会自动检查更新。</p></section>`
-}
 function draw(reset=false){
  const saved=$('main').scrollTop
  nav();footer()
@@ -333,6 +322,7 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('pref:'))return prefAction(k.slice(5))
  if(k.startsWith('archive:'))return archiveAction(k.slice(8))
  if(k.startsWith('profile:'))return profileAction(k.slice(8))
  if(k.startsWith('ops:'))return opsAction(k.slice(4))
@@ -375,6 +365,7 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
  case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break

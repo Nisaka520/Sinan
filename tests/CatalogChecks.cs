@@ -113,6 +113,61 @@ internal sealed partial class ConsoleHost {
         Reject(()=>CaseFile("DIRECT"+String.Concat(Enumerable.Repeat(",PROXY",33))));
         RequireTest(Encoding.UTF8.GetString(CaseFile("PROXY")).Contains("\"targets\":[]"),"no enabled rules");
     }
+    static void TestLocalPackage(string folder){
+        Directory.CreateDirectory(folder);
+        const string name="RouteDeck-Console-0.10.0-x64.zip";
+        string file=Path.Combine(folder,name);
+        string sums=Path.Combine(folder,"SHA256SUMS.txt");
+        try{
+            File.WriteAllBytes(file,Encoding.ASCII.GetBytes("abc"));
+            const string line="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  "+name;
+            Reject(()=>ConsoleArchive.Verify(file));
+            File.WriteAllText(sums,line+"\n");
+            RequireTest(ConsoleArchive.Verify(file).CompareTo(new Version(0,9,9))>0,"numeric version order");
+            RequireTest(File.ReadAllText(file)=="abc","verification leaves input untouched");
+            foreach(string text in new[]{"",line+"\n"+line,line.Replace(name,"Other.zip"),line.Replace(name,"../"+name),
+                line.Substring(1),new string('x',32769),line.Replace("ba78","0000")}){
+                File.WriteAllText(sums,text);Reject(()=>ConsoleArchive.Verify(file));
+            }
+            File.WriteAllText(sums,line);
+            foreach(string alt in new[]{"RouteDeck-Console-0.010.0-x64.zip","RouteDeck-Console-1.0.0.zip","invalid.exe"})
+                Reject(()=>ConsoleArchive.Verify(Path.Combine(folder,alt)));
+            File.AppendAllText(file,"x");Reject(()=>ConsoleArchive.Verify(file));
+            File.WriteAllText(file,"");Reject(()=>ConsoleArchive.Verify(file));
+        }finally{File.Delete(file);File.Delete(sums);Directory.Delete(folder);}
+    }
+    async Task TestSettings(){
+        var core=view.CoreWebView2;
+        TestLocalPackage(PreferenceFile+".test");
+        RequireTest(DeckPreferences.Read(PreferenceFile)==null,"preferences not written until confirmed");
+        await core.ExecuteScriptAsync("act('page6');act('pref:about')");
+        await Expect("$('license').textContent.includes('Copyright') && $('notice').textContent.includes('NOTICES AND INFORMATION')");
+        await core.ExecuteScriptAsync("act('dismiss');act('hide');act('period1');act('tray')");
+        await Expect("prefsWire()==='1|1|30' && tray");
+        await core.ExecuteScriptAsync("act('pref:save')");
+        await Expect("pref.saved==='1|1|30' && pref.saved===prefsWire()");
+        RequireTest(DeckPreferences.Read(PreferenceFile)=="1|1|30","remembered choices");
+        await core.ExecuteScriptAsync("act('hide');act('period2');act('tray')");
+        await Expect("!hide && !tray && period===60");
+        LoadPreferences();
+        await Expect("hide && tray && period===30");
+        RequireTest(tray.Visible&&minimize,"tray restored");
+        await core.ExecuteScriptAsync("act('page0')");
+        await Expect("!$('main').innerText.includes(state.ip)");
+        await core.ExecuteScriptAsync("act('page6');act('tray');act('period2');act('hide')");
+        await Expect("prefsWire()==='0|0|60'");
+        await core.ExecuteScriptAsync("act('pref:save')");
+        await Expect("pref.saved==='0|0|60'");
+        Reject(()=>DeckPreferences.Write(PreferenceFile,"1|1|30","1|0|15"));
+        foreach(string item in new[]{"1|0|60\n","2|1|15","1|1|99","0|0|15|0","0|0|ab"})
+            Reject(()=>DeckPreferences.Write(PreferenceFile,"0|0|60",item));
+        File.WriteAllText(PreferenceFile,"bad");
+        LoadPreferences();
+        await Expect("pref.locked && hide && !tray && period===60");
+        SavePreferences("1|0|30");
+        RequireTest(File.ReadAllText(PreferenceFile)=="bad","corrupt settings retained");
+        await core.ExecuteScriptAsync("act('hide');act('page0')");
+    }
     static void TestTransfer(){
         string path=Path.GetFullPath(Path.Combine("work","transfer-"+Guid.NewGuid().ToString("N")));
         try{
