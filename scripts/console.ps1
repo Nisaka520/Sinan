@@ -9,7 +9,7 @@ foreach($folder in @('dist/Console','work/Console-Test')){
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe','/win32icon:assets\preview.ico','/main:RouteDeckLive.ConsoleHost',
     '/resource:work\console.html,console.html','/resource:live\Inspect.ps1,Inspect.ps1','/resource:live\Status.sh,Status.sh',
-    '.\console\PolicyTrial.cs','.\console\InsightReport.cs','.\console\AppRoutes.cs','.\console\ProxySnapshot.cs','.\console\HealthWatch.cs','.\console\GatewayWatch.cs',
+    '.\console\PolicyTrial.cs','.\console\InsightReport.cs','.\console\AppRoutes.cs','.\console\ProxySnapshot.cs','.\console\WatchArchive.cs','.\console\HealthWatch.cs','.\console\GatewayWatch.cs',
     '/resource:console\Presence.ps1,Presence.ps1','.\console\Presence.cs',
     '/resource:console\CloudRoute.ps1,CloudRoute.ps1','.\console\Cloud.cs',
     '.\console\PathReference.cs','.\console\ExerciseReport.cs',

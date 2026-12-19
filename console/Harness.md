@@ -1,5 +1,9 @@
 # 枢径只读诊断报告
 
+## RouteDeck.Insight/2 详细诊断
+
+在精简报告预览中选择「详细版与建议」。保留 12 项检查，增加 capturedAt、localAt、gatewayAt 三个 UTC 毫秒时间戳。两端未取得有效时间时记 0。summary 按 blocked、review、unknown 和 ok 计数。actions 按检查顺序列出未通过项的 id 和固定建议 step。原生端根据状态重建统计和建议。下方校验器同时支持两种格式，并检查采样时间范围、统计与建议是否一致。详细版不含实时连接、凭据、地址或自由文本。
+
 ## RouteDeck.Insight/1 综合诊断
 
 从「智能运维 → 综合诊断」或「复查对比」选择「脱敏报告」。保存的是打开预览时的全量当前状态。原生程序只接受 12 个固定状态值，按固定顺序重建 JSON。顶层仅含 schema、source、readOnly 和 checks。schema 为 RouteDeck.Insight/1，source 为 desktop 或 demo，readOnly 固定为 true。单项仅含 id 和 status。状态含义与下方 Harness 相同。

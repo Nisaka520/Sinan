@@ -143,3 +143,11 @@ dialog:has(.assetForm) .dialogEnd{position:sticky;bottom:0}
  dialog:has(.assetForm) .body{padding-block:8px}
  dialog:has(.assetForm) :is(.dialogTitle,.dialogEnd){padding-block:10px}
 }
+.assetLevels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.assetLevels button{min-height:29px;padding:3px 10px;font-size:12px;background:transparent;color:var(--text-secondary);gap:6px;border-color:var(--line)}
+.assetLevels button[aria-pressed=true]{background:#393129;border-color:#87613d;color:#ffbe72}
+.assetLevels b{font-variant-numeric:tabular-nums}
+.relationRow{width:100%;display:flex;justify-content:flex-start;text-align:left;gap:12px;padding:9px 8px;border:none;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.relationRow b{flex:1;overflow-wrap:anywhere;white-space:normal;font-weight:500}
+.relationRow small{width:62px;color:var(--text-muted)}
+.relationRow span{color:var(--text-secondary)}

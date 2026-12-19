@@ -42,6 +42,7 @@ if($FullTime){$lineArgs+='--real'}
 Invoke-CheckedCommand 'python.exe' $lineArgs
 Invoke-CheckedCommand 'python.exe' @('tests/coverage_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/watch_ui.py')
+Invoke-CheckedCommand 'python.exe' @('tests/ops34_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/presence_ui.py')
 Invoke-CheckedCommand 'python.exe' @('tests/cloud_ui.py')
 if ($ReadOnly) {Invoke-CheckedCommand 'python.exe' @('tests/console_host.py','--read-only')}

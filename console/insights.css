@@ -50,3 +50,8 @@ button.insightDiff span:last-child{color:var(--accent);justify-content:space-bet
  .insightFilters button,.insightNext{min-height:45px}
  .insightDetail p,.insightDetail ol{line-height:1.65}
 }
+.reportSteps{max-height:25vh;overflow:auto}
+.reportSteps>div{display:grid;grid-template-columns:86px 1fr 1.8fr;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:center;font-size:12px}
+.reportSteps strong{font-weight:500}
+.reportSteps .tag{justify-self:start}
+.reportSteps>div>span:last-child{color:var(--text-secondary)}

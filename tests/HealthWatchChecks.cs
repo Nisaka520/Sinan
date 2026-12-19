@@ -7,6 +7,25 @@ internal sealed partial class ConsoleHost {
     async Task CheckHealthWatch(){
         // Temporary baseline, never open an SSH dialog or issue a real route lookup in this build.
         var core=view.CoreWebView2;
+        var fresh=new WatchFinding("same","ok","test");
+        RequireTest(DisplayWatch(fresh,true,1,300001)==fresh&&DisplayWatch(fresh,true,1,300002).level=="idle"&&
+            DisplayWatch(fresh,true,20,10).level=="idle"&&DisplayWatch(null,true,0,10).level=="idle","tray age");
+        RequireTest(!File.Exists(WatchFile),"archive initially off");
+        SetWatchArchive(true);
+        RecordWatch("gateway","domain","bad",10000);
+        RecordWatch("gateway","proxy","ok",20000);
+        RequireTest(File.Exists(WatchFile)&&transitions.Count==2,"archive enabled");
+        transitions.Clear();OpenWatchArchive();
+        RequireTest(transitions.Count==2&&transitions[1][1]==20000&&!archiveLocked,"archive roundtrip");
+        SetWatchArchive(false);
+        RequireTest(!File.Exists(WatchFile)&&transitions.Count==0,"archive disabled");
+        SetWatchArchive(true);
+        File.WriteAllText(WatchFile,"invalid");
+        RecordWatch("local","drift","bad",30000);
+        RequireTest(archiveLocked&&File.ReadAllText(WatchFile)=="invalid","external change preserved");
+        archiveLocked=false;transitions.Clear();OpenWatchArchive();
+        RequireTest(archiveLocked&&transitions.Count==0,"archive corruption locked");
+        File.Delete(WatchFile);archiveLocked=false;OpenWatchArchive();
         var safe=WatchFinding.Local(ParseSummary("3|0|0|0|0|0|different|1|0|0|0|0"));
         var bypass=WatchFinding.Local(ParseSummary("2|1|0|0|0|0|different|1|0|0|0|0"));
         var v6=WatchFinding.Local(ParseSummary("0|0|1|0|0|0|different|1|0|0|1|1"));

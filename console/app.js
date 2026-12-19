@@ -50,7 +50,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.29.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.34.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -203,9 +203,10 @@ function connectors(){
 function showNode(index){
  const a=known()[index]
  if(!a)return
+ const matches=hide?[]:book.devices.filter(d=>!d.archived&&d.host===a.address)
  dialog('node','地址用途',kv('IPv4 地址',ip(a.address))+(presenceKnown(a.address)?kv('本机缓存',presenceKnown(a.address)):'')+kv('当前默认网关',a.live?'是':'否')+kv('本机 DNS',a.dns<0?'未配置':'第 '+(1+a.dns)+' 位')+
  plans.map((p,i)=>kv(names[i],!p?'未配置':[p.gateway===a.address?'网关':'',p.dns.includes(a.address)?'DNS 第 '+(p.dns.indexOf(a.address)+1)+' 位':''].filter(Boolean).join(' · ')||'未使用')).join('')+
- '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>',button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
+ '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>', (matches.length===1?button('asset:locate:'+matches[0].id,'定位资产','dns'):'')+button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
 }
 function safety(){
  return protectionPanel()+connectionPanel()+`<section class="panel content">${panelHead('服务入口检查',button('probe',noDirect()?'直连检测已停用':probing?'检测中':'检测入口','radar','primary',noDirect()||probing||!state||loading))}
@@ -258,7 +259,7 @@ function dialog(kind,title,body,actions='',dismiss=button('dismiss',actions?'取
 function close(){
  if(modalKind==='lineReview')disposeLineReview()
  if(modalKind==='ruleTrialSample'||modalKind==='ruleProtect')policyPanel.pending=null
- if(modalKind==='insightReport')insightUI.report=null
+ if(modalKind==='insightReport')insightUI.report=insightUI.frozen=null
  if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
  if(modalKind==='ruleBatch'||modalKind==='ruleCase')journal.exported=null
@@ -389,7 +390,7 @@ function act(k){
 function receive(m){
  switch(m.kind){
  case 'windowHidden':invalidateLineReview('closed');break
- case 'watch':case 'watchNotify':case 'watchOpen':watchMessage(m);break
+ case 'watch':case 'watchArchive':case 'watchAge':case 'watchNotify':case 'watchOpen':watchMessage(m);break
  case 'presence':receivePresence(m);break
  case 'cloudStatus':cloudMessage(m);break
  case 'pathSaved':reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break

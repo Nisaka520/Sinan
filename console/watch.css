@@ -63,3 +63,10 @@
  .watchCaption time{display:none}
  .watchHeadline strong{font-size:14px}
 }
+.caseTools{display:flex;align-items:center;gap:10px}
+.caseTools select{width:auto;min-width:128px}
+#watchCaseList{max-height:39vh;overflow:auto}
+.caseItem{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.caseItem b{font-weight:500;margin-left:6px}
+.caseItem small{display:block;color:var(--text-secondary);margin-top:7px;font-variant-numeric:tabular-nums}
+.watchHistory .panelHead{flex-wrap:wrap}

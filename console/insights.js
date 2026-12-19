@@ -102,6 +102,34 @@ function bindInsights(){
  const now=Date.now(),next=Math.min(...times.filter(t=>t>now))
  if(Number.isFinite(next))insightUI.timer=setTimeout(insightChanged,Math.min(next-now,300000))
 }
+const diagnosticTips=["核对网卡和保护基准","核对待处理快照与离线救援说明","检查默认接口连接状态","对照已保存的 DNS 顺序","复查应用 IPv4 下一跳","核对 IPv6 网卡与路由","分开核对本机绑定和网关 UDP 出口","复查 TCP 代理与直连计数","核对相关域名的直连样本","复查服务状态和 IPv4 转发","检查 CPU、内存和根分区","在相同路径下重新采样并对照趋势"]
+function buildDiagnostic(){
+ const {input,cards}=insightData()
+ const checks=cards.map(({id,status})=>({id,status}))
+ const base={schema:'RouteDeck.Insight/1',source:demo?'demo':'desktop',readOnly:true,checks}
+ const stamp=s=>Number.isSafeInteger(s?.at)&&s.at>0&&s.at<=input.now?s.at:0
+ const summary=Object.fromEntries(insightOrder.map(k=>[k,checks.filter(c=>c.status===k).length]))
+ const actions=checks.flatMap((r,i)=>r.status==='ok'?[]:[{id:r.id,step:diagnosticTips[i]}])
+ return {base,titles:cards.map(r=>r.title),detail:{...base,schema:'RouteDeck.Insight/2',capturedAt:input.now,localAt:stamp(input.local),gatewayAt:stamp(input.gateway),summary,actions}}
+}
+function diagnosticWire(report){
+ const states=report.checks.map(r=>r.status).join(',')
+ return report.summary?[states,report.capturedAt,report.localAt,report.gatewayAt].join('|'):states
+}
+function showDiagnostic(detail){
+ const {base,titles,detail:full}=insightUI.frozen
+ const steps=full.checks.map((r,i)=>({...r,title:titles[i],step:diagnosticTips[i]}))
+  .filter(r=>r.status!=='ok').sort((a,b)=>insightOrder.indexOf(a.status)-insightOrder.indexOf(b.status))
+ const report=insightUI.report=detail?full:base
+ const {blocked,review,unknown,ok}=full.summary
+ const time=v=>v?new Date(v).toLocaleString('zh-CN',{hour12:false})+(full.capturedAt-v>300000?' · 过期':''):'无有效时间'
+ dialog('insightReport','脱敏运维报告',`<p>${demo?'示例演练 · '+insightModes[insightUI.mode]+'。':''}已固定打开时的 12 项状态。受阻 ${blocked} · 待核对 ${review} · 未判断 ${unknown} · 通过 ${ok}</p>
+ ${detail?kv('本机采样',time(full.localAt))+kv('小主机采样',time(full.gatewayAt))+
+ `<p>详细版含生成和采样时间。缺少读数时请先复查。</p>
+ <div class="reportSteps">${steps.map(r=>`<div>${badge(r.status)}<strong>${esc(r.title)}</strong><span>${esc(r.step)}</span></div>`).join('')||'<p>本次检查全部通过。</p>'}</div>`:'<p>精简版不含时间。详细版增加采样时间、统计和排查建议。两种版本均不含地址、日志和设备名称。</p>'}
+ <pre class="codeBox" id="insightJSON" tabindex="0">${esc(JSON.stringify(report,null,2))}</pre>`,
+ button('insight:format',detail?'切换精简版':'详细版与建议','files')+button('insight:export','保存 JSON','save','primary'))
+}
 function insightAction(k){
  if(k==='open'){Object.assign(insightUI,{tab:0,filter:'all',pick:'',mode:'current'});go(9);return}
  if(page!==9)return
@@ -141,14 +169,16 @@ function insightAction(k){
   break
  case 'report':
   if(loading)return
-  insightUI.report={schema:'RouteDeck.Insight/1',source:demo?'demo':'desktop',readOnly:true,checks:insightSnapshot().checks}
-  dialog('insightReport','脱敏运维报告',`<p>${demo?'示例演练 · '+insightModes[insightUI.mode]+'。':''}已固定打开时的 12 项状态。报告不含地址、日志、采样时间、观察依据或对照记录。</p>
-   <pre class="codeBox" id="insightJSON" tabindex="0">${esc(JSON.stringify(insightUI.report,null,2))}</pre>`,button('insight:export','保存 JSON','save','primary'))
+  insightUI.frozen=buildDiagnostic()
+  showDiagnostic(false)
+  break
+ case 'format':
+  if(modalKind==='insightReport')showDiagnostic(!insightUI.report.summary)
   break
  case 'export':{
   const report=insightUI.report
   if(!report||modalKind!=='insightReport')return
-  if(!demo){send('insight|'+report.checks.map(r=>r.status).join(','));return}
+  if(!demo){send('insight|'+diagnosticWire(report));return}
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
   a.download='RouteDeck-Insight-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()

@@ -1,6 +1,6 @@
 'use strict'
 const assetKinds={router:['路由器','router'],windows:['Windows','pc'],linux:['Linux','linux'],switch:['交换机','port'],nas:['网络存储','dns'],cloud:['云服务器','globe'],mobile:['移动设备','radar'],other:['其他设备','overview']}
-const book={version:-1,devices:[],error:'',pick:'',mode:0,bin:false,query:'',group:'',kind:'',tag:'',status:new Map()}
+const book={version:-1,devices:[],error:'',pick:'',mode:0,bin:false,query:'',presence:'',group:'',kind:'',tag:'',status:new Map()}
 const presence={items:null,at:0,when:0,next:0,busy:false,auto:false,error:false,expired:false}
 const presenceInterval=60000,presenceLifetime=120000
 const presenceLabels={recent:'近期可达',cached:'存在缓存',unknown:'未知',expired:'已过期'}
@@ -22,6 +22,14 @@ function presenceKnown(address){
  const ds=book.devices.filter(d=>!d.archived&&d.host===address)
  return ds.length===1?presenceBadge(ds[0]):''
 }
+function presenceFilters(){
+ const active=book.devices.filter(d=>!d.archived)
+ const choices=[['','全部状态'],...Object.entries(presenceLabels)]
+ return `<div class="assetLevels" aria-label="按被动状态筛选">${choices.map(([level,label])=>{
+  const count=level?active.filter(d=>presenceLevel(d)===level).length:active.length
+  return `<button data-act="asset:level:${level}" aria-pressed="${book.presence===level}">${level?presenceMark(level,true):''}${label} <b>${count}</b></button>`
+ }).join('')}</div>`
+}
 function presenceBar(){
  if(hide)return ''
  const detail=presence.busy?'正在读取…':presence.error?'读取失败，请核对当前网卡后重试。':!presence.items?'仅查看当前网卡的本机邻居缓存。':
@@ -29,7 +37,7 @@ function presenceBar(){
  return `<div class="presenceControls"><span role="status">${detail}</span><div>
   <button type="button" data-act="asset:presenceAuto" aria-pressed="${presence.auto}" title="每分钟自动同步">自动同步 · ${presence.auto?'开':'关'}</button>
   ${button('asset:presence','同步状态','reload','',!presenceReady()||presence.busy)}
-  ${button('asset:presenceHelp','','info','iconOnly',false,'设备状态说明')}</div></div>`
+  ${button('asset:presenceHelp','','info','iconOnly',false,'设备状态说明')}</div></div>${presenceFilters()}`
 }
 function invalidatePresence(){
  presence.items=null;presence.error=false;presence.expired=false
@@ -85,7 +93,7 @@ const assetUnique=values=>Array.from(new Set(values)).sort((a,b)=>a.localeCompar
 const assetOptions=(pairs,chosen)=>pairs.map(([v,label])=>`<option value="${esc(v)}" ${chosen===v?'selected':''}>${esc(label)}</option>`).join('')
 const assetKindsList=()=>Object.entries(assetKinds).map(([k,[v]])=>[k,v])
 function assetReset(){
- book.query=book.kind=book.group=book.tag=''
+ book.query=book.kind=book.group=book.tag=book.presence=''
 }
 function assetHeading(){
  const reload=button('asset:reload','刷新设备库','reload')
@@ -126,6 +134,7 @@ function assetMatches(){
  const words=book.query.toLowerCase().trim().split(/\s+/)
  return book.devices.filter(d=>{
   if(page!==8&&d.archived!==book.bin||book.group&&d.group!==book.group||book.tag&&!d.tags.includes(book.tag)||book.kind&&d.kind!==book.kind)return false
+  if(page===7&&!book.bin&&!hide&&book.presence&&presenceLevel(d)!==book.presence)return false
   const hay=[assetLabel(d),hide?assetName(d):[d.host,d.name,d.note,d.group,...d.tags].join(' ')].join(' ').toLowerCase()
   return words.every(s=>hay.includes(s))
  })
@@ -136,7 +145,7 @@ function assetResults(){
  const ds=assetMatches(),credentials=page===8
  const d=ds.find(x=>x.id===book.pick)||ds[0]
  book.pick=d?.id||''
- const filtered=!!(book.group||book.kind||book.query||book.tag)
+ const filtered=!!(book.group||book.kind||book.query||book.tag||page===7&&!book.bin&&book.presence)
  const mode=credentials||book.bin?0:book.mode
  if(!d){
   root.innerHTML=`<section class="panel assetEmpty">${icon(filtered?'search':'dns',36)}
@@ -176,6 +185,7 @@ function assetDetail(d){
  <div class="assetMeta">${kv('地址',`<span class="number">${ip(d.host)}</span>`)}
  ${kv('分组',hide?'已隐藏':esc(d.group))}
  ${!hide&&!d.archived?kv('被动状态',presenceBadge(d)):''}
+ ${!d.archived?kv('拓扑关系',button('asset:relations','查看上游与下级','branch','textBtn')):''}
  ${assetPolicyRow(d)}
  ${kv('SSH 身份',button('asset:key:'+d.id,d.bound?'已绑定 · 管理':'绑定身份','lock','textBtn',hide||d.archived&&!d.bound))}
  ${d.archived?'':kv('上级设备',parent?related(parent):'无')+count(children,'下级设备')+count(d.links.map(assetFind),'额外连接')}
@@ -300,10 +310,41 @@ function assetStatus(d){
  dialog('assetStatus',demo?'示例状态':'最近一次查询',kv('设备',assetName(d))+kv('查询时间',date(s.when))+kv('内核',esc(s.kernel))+kv('运行时间',Math.floor(s.seconds/3600)+' 小时')+s.states.map((v,i)=>kv(unitNames[i],esc(v))).join(''),
   !hide?button('asset:presenceAfterQuery','同步本机缓存','reload','',!presenceReady()||presence.busy):'')
 }
+function assetRelations(d){
+ const active=book.devices.filter(x=>!x.archived)
+ const byId=new Map(active.map(x=>[x.id,x])),seen=new Set([d.id])
+ const up=[],down=[],extra=active.filter(x=>d.links.includes(x.id)||x.links.includes(d.id))
+ let parent=byId.get(d.parent)
+ while(parent&&!seen.has(parent.id)){
+  seen.add(parent.id);up.unshift(parent);parent=byId.get(parent.parent)
+ }
+ const queue=[{node:d,depth:0}]
+ for(const {node,depth} of queue){
+  for(const x of active)if(x.parent===node.id&&!seen.has(x.id)){
+   seen.add(x.id);down.push({node:x,depth:depth+1});queue.push({node:x,depth:depth+1})
+  }
+ }
+ const jump=(x,label)=>`<button class="relationRow" data-act="asset:locate:${x.id}"><small>${label}</small>${assetIcon(x)}<b>${assetName(x)}</b><span>${assetLabel(x)}</span>${icon('right',14)}</button>`
+ const group=(title,items)=>`<h3>${title} · ${items.length}</h3>${items.join('')||'<p>未登记</p>'}`
+ dialog('assetRelations','拓扑关系',kv('当前设备',assetName(d))+
+ '<p>按完整设备库中的登记关系展开，含筛选外设备。额外连接单独列出。选择设备可清除筛选并定位。实际流量路径需另行核对。</p>'+
+ group('上游路径',up.map((x,i)=>jump(x,i===up.length-1?'直属上级':'上游')))+
+ group('下级设备',down.map(({node,depth})=>jump(node,'第 '+depth+' 层')))+
+ group('额外连接',extra.map(x=>jump(x,'关联'))))
+}
 function assetAction(k){
  const [,action,arg]=k.split(':'),d=assetFind(book.pick)
  const post=(op,id=d?.id)=>{if(id)send(`inv:${op}|${book.version}|${id}`)}
  switch(action){
+ case 'level':
+  if(page===7&&!book.bin&&!hide&&(!arg||Object.hasOwn(presenceLabels,arg))){
+   book.presence=arg;refreshPresenceView()
+  }
+  break
+ case 'relations':if(d&&!d.archived)assetRelations(d);break
+ case 'locate':
+  if(!['assetRelations','node'].includes(modalKind)||!assetFind(arg)||assetFind(arg).archived)return
+  close();assetReset();book.pick=arg;book.bin=false;book.mode=0;go(7);assetReveal();break
  case 'reload':send('inv:read');break
  case 'presenceOpen':book.bin=false;book.mode=0;assetReset();go(7);break
  case 'presence':syncPresence();break

@@ -241,7 +241,7 @@ internal sealed partial class ConsoleHost:Form {
     async Task Dispatch(string command){
         if(IsDisposed||inDialog)return;
         if(command=="ready"){
-            if(!ready){ready=true;LoadPreferences();Inventory("inv:read");ReadRules();await RefreshData();}
+            if(!ready){ready=true;LoadPreferences();OpenWatchArchive();Inventory("inv:read");ReadRules();await RefreshData();}
             return;
         }
         if(!ready)return;

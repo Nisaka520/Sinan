@@ -493,6 +493,14 @@ dialog:has(.assetForm) .dialogEnd{position:sticky;bottom:0}
  dialog:has(.assetForm) .body{padding-block:8px}
  dialog:has(.assetForm) :is(.dialogTitle,.dialogEnd){padding-block:10px}
 }
+.assetLevels{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.assetLevels button{min-height:29px;padding:3px 10px;font-size:12px;background:transparent;color:var(--text-secondary);gap:6px;border-color:var(--line)}
+.assetLevels button[aria-pressed=true]{background:#393129;border-color:#87613d;color:#ffbe72}
+.assetLevels b{font-variant-numeric:tabular-nums}
+.relationRow{width:100%;display:flex;justify-content:flex-start;text-align:left;gap:12px;padding:9px 8px;border:none;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.relationRow b{flex:1;overflow-wrap:anywhere;white-space:normal;font-weight:500}
+.relationRow small{width:62px;color:var(--text-muted)}
+.relationRow span{color:var(--text-secondary)}
 
 #aSuggest{display:flex;align-items:center;gap:6px;min-height:26px;color:var(--text-secondary);font-size:12px}
 #aSuggest .textBtn,#aSuggest b{color:#ecac5a}
@@ -881,6 +889,13 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
  .watchCaption time{display:none}
  .watchHeadline strong{font-size:14px}
 }
+.caseTools{display:flex;align-items:center;gap:10px}
+.caseTools select{width:auto;min-width:128px}
+#watchCaseList{max-height:39vh;overflow:auto}
+.caseItem{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.caseItem b{font-weight:500;margin-left:6px}
+.caseItem small{display:block;color:var(--text-secondary);margin-top:7px;font-variant-numeric:tabular-nums}
+.watchHistory .panelHead{flex-wrap:wrap}
 
 .cloudPanel{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:.65rem 0}
 .cloudPanel small,.cloudExplanation{color:var(--text-muted);line-height:1.55}
@@ -1186,6 +1201,11 @@ button.insightDiff span:last-child{color:var(--accent);justify-content:space-bet
  .insightFilters button,.insightNext{min-height:45px}
  .insightDetail p,.insightDetail ol{line-height:1.65}
 }
+.reportSteps{max-height:25vh;overflow:auto}
+.reportSteps>div{display:grid;grid-template-columns:86px 1fr 1.8fr;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:center;font-size:12px}
+.reportSteps strong{font-weight:500}
+.reportSteps .tag{justify-self:start}
+.reportSteps>div>span:last-child{color:var(--text-secondary)}
 
 .profileBar{flex-wrap:wrap}
 .profileBar>.seg button{padding-inline:clamp(8px,1vw,15px)}
@@ -1704,7 +1724,7 @@ function exportDrillReport(){
 </script>
 <script>'use strict'
 const assetKinds={router:['路由器','router'],windows:['Windows','pc'],linux:['Linux','linux'],switch:['交换机','port'],nas:['网络存储','dns'],cloud:['云服务器','globe'],mobile:['移动设备','radar'],other:['其他设备','overview']}
-const book={version:-1,devices:[],error:'',pick:'',mode:0,bin:false,query:'',group:'',kind:'',tag:'',status:new Map()}
+const book={version:-1,devices:[],error:'',pick:'',mode:0,bin:false,query:'',presence:'',group:'',kind:'',tag:'',status:new Map()}
 const presence={items:null,at:0,when:0,next:0,busy:false,auto:false,error:false,expired:false}
 const presenceInterval=60000,presenceLifetime=120000
 const presenceLabels={recent:'近期可达',cached:'存在缓存',unknown:'未知',expired:'已过期'}
@@ -1726,6 +1746,14 @@ function presenceKnown(address){
  const ds=book.devices.filter(d=>!d.archived&&d.host===address)
  return ds.length===1?presenceBadge(ds[0]):''
 }
+function presenceFilters(){
+ const active=book.devices.filter(d=>!d.archived)
+ const choices=[['','全部状态'],...Object.entries(presenceLabels)]
+ return `<div class="assetLevels" aria-label="按被动状态筛选">${choices.map(([level,label])=>{
+  const count=level?active.filter(d=>presenceLevel(d)===level).length:active.length
+  return `<button data-act="asset:level:${level}" aria-pressed="${book.presence===level}">${level?presenceMark(level,true):''}${label} <b>${count}</b></button>`
+ }).join('')}</div>`
+}
 function presenceBar(){
  if(hide)return ''
  const detail=presence.busy?'正在读取…':presence.error?'读取失败，请核对当前网卡后重试。':!presence.items?'仅查看当前网卡的本机邻居缓存。':
@@ -1733,7 +1761,7 @@ function presenceBar(){
  return `<div class="presenceControls"><span role="status">${detail}</span><div>
   <button type="button" data-act="asset:presenceAuto" aria-pressed="${presence.auto}" title="每分钟自动同步">自动同步 · ${presence.auto?'开':'关'}</button>
   ${button('asset:presence','同步状态','reload','',!presenceReady()||presence.busy)}
-  ${button('asset:presenceHelp','','info','iconOnly',false,'设备状态说明')}</div></div>`
+  ${button('asset:presenceHelp','','info','iconOnly',false,'设备状态说明')}</div></div>${presenceFilters()}`
 }
 function invalidatePresence(){
  presence.items=null;presence.error=false;presence.expired=false
@@ -1789,7 +1817,7 @@ const assetUnique=values=>Array.from(new Set(values)).sort((a,b)=>a.localeCompar
 const assetOptions=(pairs,chosen)=>pairs.map(([v,label])=>`<option value="${esc(v)}" ${chosen===v?'selected':''}>${esc(label)}</option>`).join('')
 const assetKindsList=()=>Object.entries(assetKinds).map(([k,[v]])=>[k,v])
 function assetReset(){
- book.query=book.kind=book.group=book.tag=''
+ book.query=book.kind=book.group=book.tag=book.presence=''
 }
 function assetHeading(){
  const reload=button('asset:reload','刷新设备库','reload')
@@ -1830,6 +1858,7 @@ function assetMatches(){
  const words=book.query.toLowerCase().trim().split(/\s+/)
  return book.devices.filter(d=>{
   if(page!==8&&d.archived!==book.bin||book.group&&d.group!==book.group||book.tag&&!d.tags.includes(book.tag)||book.kind&&d.kind!==book.kind)return false
+  if(page===7&&!book.bin&&!hide&&book.presence&&presenceLevel(d)!==book.presence)return false
   const hay=[assetLabel(d),hide?assetName(d):[d.host,d.name,d.note,d.group,...d.tags].join(' ')].join(' ').toLowerCase()
   return words.every(s=>hay.includes(s))
  })
@@ -1840,7 +1869,7 @@ function assetResults(){
  const ds=assetMatches(),credentials=page===8
  const d=ds.find(x=>x.id===book.pick)||ds[0]
  book.pick=d?.id||''
- const filtered=!!(book.group||book.kind||book.query||book.tag)
+ const filtered=!!(book.group||book.kind||book.query||book.tag||page===7&&!book.bin&&book.presence)
  const mode=credentials||book.bin?0:book.mode
  if(!d){
   root.innerHTML=`<section class="panel assetEmpty">${icon(filtered?'search':'dns',36)}
@@ -1880,6 +1909,7 @@ function assetDetail(d){
  <div class="assetMeta">${kv('地址',`<span class="number">${ip(d.host)}</span>`)}
  ${kv('分组',hide?'已隐藏':esc(d.group))}
  ${!hide&&!d.archived?kv('被动状态',presenceBadge(d)):''}
+ ${!d.archived?kv('拓扑关系',button('asset:relations','查看上游与下级','branch','textBtn')):''}
  ${assetPolicyRow(d)}
  ${kv('SSH 身份',button('asset:key:'+d.id,d.bound?'已绑定 · 管理':'绑定身份','lock','textBtn',hide||d.archived&&!d.bound))}
  ${d.archived?'':kv('上级设备',parent?related(parent):'无')+count(children,'下级设备')+count(d.links.map(assetFind),'额外连接')}
@@ -2004,10 +2034,41 @@ function assetStatus(d){
  dialog('assetStatus',demo?'示例状态':'最近一次查询',kv('设备',assetName(d))+kv('查询时间',date(s.when))+kv('内核',esc(s.kernel))+kv('运行时间',Math.floor(s.seconds/3600)+' 小时')+s.states.map((v,i)=>kv(unitNames[i],esc(v))).join(''),
   !hide?button('asset:presenceAfterQuery','同步本机缓存','reload','',!presenceReady()||presence.busy):'')
 }
+function assetRelations(d){
+ const active=book.devices.filter(x=>!x.archived)
+ const byId=new Map(active.map(x=>[x.id,x])),seen=new Set([d.id])
+ const up=[],down=[],extra=active.filter(x=>d.links.includes(x.id)||x.links.includes(d.id))
+ let parent=byId.get(d.parent)
+ while(parent&&!seen.has(parent.id)){
+  seen.add(parent.id);up.unshift(parent);parent=byId.get(parent.parent)
+ }
+ const queue=[{node:d,depth:0}]
+ for(const {node,depth} of queue){
+  for(const x of active)if(x.parent===node.id&&!seen.has(x.id)){
+   seen.add(x.id);down.push({node:x,depth:depth+1});queue.push({node:x,depth:depth+1})
+  }
+ }
+ const jump=(x,label)=>`<button class="relationRow" data-act="asset:locate:${x.id}"><small>${label}</small>${assetIcon(x)}<b>${assetName(x)}</b><span>${assetLabel(x)}</span>${icon('right',14)}</button>`
+ const group=(title,items)=>`<h3>${title} · ${items.length}</h3>${items.join('')||'<p>未登记</p>'}`
+ dialog('assetRelations','拓扑关系',kv('当前设备',assetName(d))+
+ '<p>按完整设备库中的登记关系展开，含筛选外设备。额外连接单独列出。选择设备可清除筛选并定位。实际流量路径需另行核对。</p>'+
+ group('上游路径',up.map((x,i)=>jump(x,i===up.length-1?'直属上级':'上游')))+
+ group('下级设备',down.map(({node,depth})=>jump(node,'第 '+depth+' 层')))+
+ group('额外连接',extra.map(x=>jump(x,'关联'))))
+}
 function assetAction(k){
  const [,action,arg]=k.split(':'),d=assetFind(book.pick)
  const post=(op,id=d?.id)=>{if(id)send(`inv:${op}|${book.version}|${id}`)}
  switch(action){
+ case 'level':
+  if(page===7&&!book.bin&&!hide&&(!arg||Object.hasOwn(presenceLabels,arg))){
+   book.presence=arg;refreshPresenceView()
+  }
+  break
+ case 'relations':if(d&&!d.archived)assetRelations(d);break
+ case 'locate':
+  if(!['assetRelations','node'].includes(modalKind)||!assetFind(arg)||assetFind(arg).archived)return
+  close();assetReset();book.pick=arg;book.bin=false;book.mode=0;go(7);assetReveal();break
  case 'reload':send('inv:read');break
  case 'presenceOpen':book.bin=false;book.mode=0;assetReset();go(7);break
  case 'presence':syncPresence();break
@@ -2803,10 +2864,10 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.29.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.34.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
- <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
+ <p>离线核对 SHA-256，无法确认发布者身份。安装、升级或回退请用可信包内的 Setup.ps1，详见控制台说明。</p></section>
  <section class="panel content">${title('关于枢径','info',button('pref:about','关于与许可','right','textBtn'))}
  ${kv('运行组件',demo?'HTML · CSS · JavaScript':'WebView2 · .NET Framework 4.8')}
  ${kv('GitHub 项目','暂未公开')}
@@ -2851,7 +2912,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.29.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.34.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2865,7 +2926,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.29.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.34.0',order:0});break
  }
 }
 
@@ -3151,15 +3212,36 @@ function ipv6Evidence(o){
 }
 
 'use strict'
-function newChannel(seconds){return {seconds,active:false,pending:false,at:0,finding:null,sample:null}}
+function newChannel(seconds){return {seconds,active:false,expired:false,pending:false,at:0,finding:null,sample:null}}
 const watch={local:newChannel(60),gateway:newChannel(120),notify:false,events:[],history:[],range:30,alertsOnly:false,pick:-1}
 const watchLabel={local:'本机路径',gateway:'小主机'}
 const watchTone=level=>({ok:'teal',bad:'red',warn:'amber',idle:'muted'}[level]||'muted')
 const watchAlert=x=>['warn','bad'].includes(x?.level)
-function watchStatus(){
- const levels=[watch.local,watch.gateway].map(x=>x.finding?.level)
- return levels.includes('bad')?'red':levels.includes('warn')?'amber':watch.local.active||watch.gateway.active?'teal':''
+const archive={rows:[],enabled:false,locked:false,source:'all',period:0}
+function watchOld(c,now=Date.now()){
+ return c.active&&!!c.finding&&(!c.at||now<c.at||now-c.at>300000)
 }
+function watchStatus(){
+ const levels=[watch.local,watch.gateway].filter(x=>x.active||x.finding).map(x=>watchOld(x)?'idle':x.finding?.level||'idle')
+ return levels.includes('bad')?'red':levels.includes('warn')?'amber':levels.includes('idle')?'muted':levels.length?'teal':''
+}
+function updateWatchAge(){
+ let changed=false
+ for(const key of ['local','gateway']){
+  const c=watch[key],expired=watchOld(c)
+  if(expired===c.expired)continue
+  if(expired)watchLog(key,{code:'expired',level:'idle',title:'样本过期，等待复查'},Date.now())
+  c.expired=expired;changed=true
+ }
+ if(!changed)return
+ if(modalKind==='watchCases')renderCases()
+ nav()
+ if(page===11&&!modalKind)draw()
+ else if(page===9)insightChanged()
+ else if(modalKind)watch.dirty=true
+}
+setInterval(updateWatchAge,1000)
+setInterval(()=>{if(modalKind==='watchCases')renderCases()},15000)
 function watchLog(source,finding,when){
  watch.events.unshift({source,...finding,when})
  watch.events.length=Math.min(120,watch.events.length)
@@ -3177,6 +3259,13 @@ function watchReset(){
  watch.history=[];watch.pick=-1
 }
 function watchMessage(m){
+ if(m.kind==='watchAge'){updateWatchAge();return}
+ if(m.kind==='watchArchive'){
+  Object.assign(archive,{rows:m.rows,enabled:m.enabled,locked:m.locked})
+  if(modalKind==='watchCases')watchCases()
+  if(m.locked)toast('监测历史不可写，保留原文件。请重新打开控制台核对。')
+  return
+ }
  if(m.kind==='watchOpen'){if(!modalKind)go(11);return}
  if(m.kind==='watchNotify'){watch.notify=m.enabled;if(page===11)draw();return}
  if(m.revision!==revision||!['local','gateway'].includes(m.source))return
@@ -3184,13 +3273,15 @@ function watchMessage(m){
  const channel=watch[source],prior=channel.finding
  const local=source==='local'
  if(stage==='sample'&&!channel.active)return
- channel.pending=false
+ const expired=channel.expired||watchOld(channel,when)
+ if(expired&&!channel.expired)watchLog(source,{code:'expired',level:'idle',title:'样本过期，等待复查'},when)
+ channel.expired=false;channel.pending=false
  if(stage==='started'||stage==='sample'){
   channel.active=true;channel.seconds=interval
-  if(stage==='started')watchLog(source,{level:'idle',title:'开始监测，每 '+interval/60+' 分钟一次'},when)
+  if(stage==='started')watchLog(source,{code:'started',level:'idle',title:'开始监测，每 '+interval/60+' 分钟一次'},when)
   channel.at=finding?when:0
   channel.finding=finding;channel.sample=sample
-  if(finding&&prior?.code!==finding.code)watchLog(source,finding,when)
+  if(finding&&(stage==='started'||expired||prior?.code!==finding.code))watchLog(source,finding,when)
   if(local&&finding){
    observation=sample?{...sample,at:when}:{error:true}
    coverageRecord(0,observation,when)
@@ -3209,7 +3300,7 @@ function watchMessage(m){
    coverageRecord(local?0:1,null,when)
    watchLog(source,finding,when)
   }else if(stage==='stopped'){
-   watchLog(source,{level:'idle',title:'已停止监测'},when)
+   watchLog(source,{code:'stopped',level:'idle',title:'已停止监测'},when)
   }
  }
  const localChange=local&&prior?.code!==channel.finding?.code
@@ -3218,6 +3309,7 @@ function watchMessage(m){
  }else if(localChange&&modalKind==='lineReview'){
   invalidateLineReview('path')
  }
+ if(modalKind==='watchCases')renderCases()
  if(page===9){insightChanged();return}
  const changed=page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
@@ -3226,23 +3318,70 @@ function watchMessage(m){
   nav()
  }
 }
+const archiveTitles={
+ read:'无法读取路径',other:'其他 IPv4 下一跳',v6other:'IPv6 使用其他网卡',v6:'存在 IPv6 连接',scope:'部分路径未核实',drift:'接口或路径已变化',
+ domain:'OpenAI 相关域名出现直连',direct:'应用出现直连',reject:'应用连接被拒绝',forward:'IPv4 转发关闭',service:'Mihomo 服务异常',
+ disk:'根分区占用高',memory:'内存占用高',cpu:'CPU 占用高',udpDirect:'来源地址有 UDP 直连',audit:'出口未核实',incomplete:'部分连接未核实',
+ path:'保护路径已变化',timeout:'网关联查超时',connection:'网关联查中断',unsupported:'缺少联查组件',identity:'主机身份待核对',auth:'认证失败',data:'响应无效',stopped:'网关监测中止'
+}
+function watchIncidents(events){
+ const next=new Map(),rows=[]
+ for(const e of events){
+  const key=(e.run??'live')+'|'+e.source,end=next.get(key)
+  next.set(key,e)
+  if(!watchAlert(e))continue
+  const active=e.run==null&&watch[e.source].active&&!watchOld(watch[e.source])
+  const elapsed=(end?.when??Date.now())-e.when
+  const ok=end?.level==='ok'&&elapsed>=0
+  const label=ok?'已恢复':end?.code==='expired'?'样本过期，未确认恢复':end?'状态变化，未确认恢复':active?'待复查':'监测中断，未确认恢复'
+  const seconds=Math.floor(elapsed/1000)
+  const duration=elapsed<0||(!end&&!active)?'':seconds<60?seconds+' 秒':Math.floor(seconds/60)+' 分 '+seconds%60+' 秒'
+  rows.push({...e,title:e.title||archiveTitles[e.code]||'监测异常',ok,
+   result:label+(end?' · '+date(end.when):'')+(duration?' · '+duration:'')})
+ }
+ return rows
+}
+function renderCases(){
+ const root=$('watchCaseList')
+ if(!root||modalKind!=='watchCases')return
+ const rows=watchIncidents([...watch.events,...archive.rows]).filter(e=>
+  (archive.source==='all'||archive.source===e.source)&&(!archive.period||Date.now()-e.when<=archive.period*86400000))
+ const recovered=rows.filter(r=>r.ok).length
+ $('watchCounts').textContent=rows.length+' 次异常 · '+recovered+' 次已恢复 · '+(rows.length-recovered)+' 次未确认'
+ root.innerHTML=rows.map(e=>`<div class="caseItem"><div>${tag(watchLabel[e.source],watchTone(e.level))} <b>${esc(e.title)}</b></div>
+  <small>${new Date(e.when).toLocaleString('zh-CN',{hour12:false})} 起 · ${esc(e.result)}</small></div>`).join('')||'<p>当前范围内没有异常记录。</p>'
+}
+function watchCases(){
+ const note=demo?'演练只保留本页事件。':archive.locked?'历史文件不可写，已保留原文件。':archive.enabled?'已加密保存最近 300 条状态变化。关闭保存会删除本机历史。':'跨会话保存默认关闭。开启后只保存时间、来源、状态编号和会话标记。'
+ dialog('watchCases','异常事件中心',`<div class="caseTools">
+ <select id="caseSource" aria-label="事件来源"><option value="all">全部来源</option><option value="local">本机路径</option><option value="gateway">小主机</option></select>
+ <select id="casePeriod" aria-label="时间范围"><option value="0">全部时间</option><option value="1">近 24 小时</option><option value="7">近 7 天</option></select></div>
+ <p id="watchCounts" role="status"></p><div id="watchCaseList"></div>
+ <p>按同一来源的相邻状态变化计算时长。只在下一次状态明确通过时标记恢复。中断和跨会话不推断恢复。</p>
+ <p>${note}</p>`,(demo?'':button('watch:archive',archive.enabled?'关闭并删除历史':'开启本机保存','lock','',archive.locked))+button('watch:report','当前诊断报告','files','primary'),button('dismiss','关闭'))
+ $('caseSource').value=archive.source;$('casePeriod').value=archive.period
+ $('caseSource').onchange=e=>{archive.source=e.target.value;renderCases()}
+ $('casePeriod').onchange=e=>{archive.period=+e.target.value;renderCases()}
+ renderCases()
+}
 function watchActions(){
  const stop=watch.local.active||watch.gateway.active||watch.gateway.pending||watch.local.finding||watch.gateway.finding
  return button('watch:notify',watch.notify?'通知已开':'通知已关',watch.notify?'bell':'quiet',watch.notify?'notifyOn':'',false,'切换本次会话的 Windows 异常通知')+
   button('watch:stop','全部停止','pause','',!stop)
 }
 function watchChannel(key){
- const c=watch[key],f=c.finding,g=c.sample,local=key==='local',color=watchTone(f?.level)
+ const c=watch[key],old=watchOld(c),f=old?{level:'idle',title:'样本过期，等待复查'}:c.finding,g=old?null:c.sample,local=key==='local',color=watchTone(f?.level)
  const options=local?[60,120,300]:[120,300,600]
  const ready=reference[0]==='match'&&!!state&&!loading&&!observing&&!gatewayBusy&&!probing&&(local||!hide)
  const secondary=!ready&&reference[0]!=='match'?'先在风险评估中核对保护基准':!local&&hide?'先关闭地址遮罩，以便核实登录目标':
    local?'核对网卡、网关、DNS 和应用 TCP 路径':'通过 SSH 读取 Mihomo 出口与主机资源'
  const title=f?f.title:c.active||c.pending?'正在等待采样':local?'GPT 连接路径':'代理与资源'
- const level=c.active?'监测中':c.pending?'等待确认':f?'已中止':'未开启'
+ const level=old?'已过期':c.active?'监测中':c.pending?'等待确认':f?'已中止':'未开启'
  let detail=secondary
  if(g&&local)detail=`保护网关 ${g.counts[0]}　其他 IPv4 ${g.counts[1]}　IPv6 ${g.counts[2]}　未核实 ${g.counts[3]+g.counts[4]+g.more}`
  if(g&&!local)detail=g.counts?`代理 ${g.counts[0]}　直连 ${g.counts[1]}　相关域名 ${g.counts[5]}　未纳入 ${g.skipped}`:'本次没有可核实的出口分布'
  if(f&&!g)detail=local?'未取得可用样本，请核对网卡与基准。':'已停止定时连接，核实后可手动重新开启。'
+ if(old)detail='样本有效期为 5 分钟。上次结果仅供回看。'
  return `<section class="panel watchChannel" data-watch="${key}">
   <div class="watchTitle">${icon(local?'shield':'linux',17)}<h2>${watchLabel[key]}</h2>${tag(level,color)}
     <span class="flex"></span>${button(local?'page5':'page4','查看详情','right','textBtn')}</div>
@@ -3287,7 +3426,7 @@ function watchCharts(){
 }
 function watchPage(){
  const n=watch.history.length
- const list=watch.events.filter(e=>!watch.alertsOnly||watchAlert(e))
+ const list=watch.alertsOnly?watchIncidents(watch.events):watch.events
  const tip=demo?'演练只使用示例数据，开启联查会载入一段模拟历史。':'本机监测不发包。网关联查需另行授权，失败后停止登录。'
  return `<div class="watchPair">${watchChannel('local')}${watchChannel('gateway')}</div>
  <section class="panel content watchTrend">
@@ -3297,8 +3436,8 @@ function watchPage(){
  <span class="flex"></span>${n?`<time>${date(watch.history.slice(-watch.range)[0].at)} — ${date(watch.history.at(-1).at)}</time>`:''}</div>
  </section>
  <section class="panel content watchHistory">
- ${panelHead('监测时间线',button('insight:open','智能运维','radar','textBtn')+button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'状态变化 · 最近 120 条')}
- ${list.length?`<div class="watchList">${list.map(e=>`<div class="watchRow"><time>${date(e.when)}</time>${tag(watchLabel[e.source],watchTone(e.level))}<span>${esc(e.title)}</span></div>`).join('')}</div>`:
+ ${panelHead('监测时间线',button('watch:cases','事件中心','history','textBtn')+button('insight:open','智能运维','radar','textBtn')+button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'最近 120 条')}
+ ${list.length?`<div class="watchList">${list.map(e=>`<div class="watchRow"><time>${date(e.when)}</time>${tag(watchLabel[e.source],watchTone(e.level))}<span>${esc(e.title)}${e.result?' · '+esc(e.result):''}</span></div>`).join('')}</div>`:
  `<div class="watchPlaceholder">${watch.alertsOnly?'没有异常记录':'监测开启后，在这里查看异常和恢复时间。'}</div>`}
  </section>
  <div class="hint">${icon('lock',15)}<span>${tip}仅本次会话有效。刷新配置或保存网关方案会停止监测。${tray?'关闭到托盘后继续监测。':'关闭窗口将退出，可在设置中开启「关闭到托盘」。'}</span></div>
@@ -3330,6 +3469,11 @@ function bindWatch(){
  }
 }
 function watchAction(k){
+ if(k==='cases'){watchCases();return}
+ if(modalKind==='watchCases'&&k==='archive'&&!demo&&!archive.locked){
+  send(archive.enabled?'watch|forget':'watch|keep');return
+ }
+ if(modalKind==='watchCases'&&k==='report'){close();insightAction('open');insightAction('report');return}
  if(k==='local'||k==='gateway'){
   const c=watch[k]
   if(c.pending||(!c.active&&(!state||loading||reference[0]!=='match'||k==='gateway'&&hide)))return
@@ -4702,6 +4846,34 @@ function bindInsights(){
  const now=Date.now(),next=Math.min(...times.filter(t=>t>now))
  if(Number.isFinite(next))insightUI.timer=setTimeout(insightChanged,Math.min(next-now,300000))
 }
+const diagnosticTips=["核对网卡和保护基准","核对待处理快照与离线救援说明","检查默认接口连接状态","对照已保存的 DNS 顺序","复查应用 IPv4 下一跳","核对 IPv6 网卡与路由","分开核对本机绑定和网关 UDP 出口","复查 TCP 代理与直连计数","核对相关域名的直连样本","复查服务状态和 IPv4 转发","检查 CPU、内存和根分区","在相同路径下重新采样并对照趋势"]
+function buildDiagnostic(){
+ const {input,cards}=insightData()
+ const checks=cards.map(({id,status})=>({id,status}))
+ const base={schema:'RouteDeck.Insight/1',source:demo?'demo':'desktop',readOnly:true,checks}
+ const stamp=s=>Number.isSafeInteger(s?.at)&&s.at>0&&s.at<=input.now?s.at:0
+ const summary=Object.fromEntries(insightOrder.map(k=>[k,checks.filter(c=>c.status===k).length]))
+ const actions=checks.flatMap((r,i)=>r.status==='ok'?[]:[{id:r.id,step:diagnosticTips[i]}])
+ return {base,titles:cards.map(r=>r.title),detail:{...base,schema:'RouteDeck.Insight/2',capturedAt:input.now,localAt:stamp(input.local),gatewayAt:stamp(input.gateway),summary,actions}}
+}
+function diagnosticWire(report){
+ const states=report.checks.map(r=>r.status).join(',')
+ return report.summary?[states,report.capturedAt,report.localAt,report.gatewayAt].join('|'):states
+}
+function showDiagnostic(detail){
+ const {base,titles,detail:full}=insightUI.frozen
+ const steps=full.checks.map((r,i)=>({...r,title:titles[i],step:diagnosticTips[i]}))
+  .filter(r=>r.status!=='ok').sort((a,b)=>insightOrder.indexOf(a.status)-insightOrder.indexOf(b.status))
+ const report=insightUI.report=detail?full:base
+ const {blocked,review,unknown,ok}=full.summary
+ const time=v=>v?new Date(v).toLocaleString('zh-CN',{hour12:false})+(full.capturedAt-v>300000?' · 过期':''):'无有效时间'
+ dialog('insightReport','脱敏运维报告',`<p>${demo?'示例演练 · '+insightModes[insightUI.mode]+'。':''}已固定打开时的 12 项状态。受阻 ${blocked} · 待核对 ${review} · 未判断 ${unknown} · 通过 ${ok}</p>
+ ${detail?kv('本机采样',time(full.localAt))+kv('小主机采样',time(full.gatewayAt))+
+ `<p>详细版含生成和采样时间。缺少读数时请先复查。</p>
+ <div class="reportSteps">${steps.map(r=>`<div>${badge(r.status)}<strong>${esc(r.title)}</strong><span>${esc(r.step)}</span></div>`).join('')||'<p>本次检查全部通过。</p>'}</div>`:'<p>精简版不含时间。详细版增加采样时间、统计和排查建议。两种版本均不含地址、日志和设备名称。</p>'}
+ <pre class="codeBox" id="insightJSON" tabindex="0">${esc(JSON.stringify(report,null,2))}</pre>`,
+ button('insight:format',detail?'切换精简版':'详细版与建议','files')+button('insight:export','保存 JSON','save','primary'))
+}
 function insightAction(k){
  if(k==='open'){Object.assign(insightUI,{tab:0,filter:'all',pick:'',mode:'current'});go(9);return}
  if(page!==9)return
@@ -4741,14 +4913,16 @@ function insightAction(k){
   break
  case 'report':
   if(loading)return
-  insightUI.report={schema:'RouteDeck.Insight/1',source:demo?'demo':'desktop',readOnly:true,checks:insightSnapshot().checks}
-  dialog('insightReport','脱敏运维报告',`<p>${demo?'示例演练 · '+insightModes[insightUI.mode]+'。':''}已固定打开时的 12 项状态。报告不含地址、日志、采样时间、观察依据或对照记录。</p>
-   <pre class="codeBox" id="insightJSON" tabindex="0">${esc(JSON.stringify(insightUI.report,null,2))}</pre>`,button('insight:export','保存 JSON','save','primary'))
+  insightUI.frozen=buildDiagnostic()
+  showDiagnostic(false)
+  break
+ case 'format':
+  if(modalKind==='insightReport')showDiagnostic(!insightUI.report.summary)
   break
  case 'export':{
   const report=insightUI.report
   if(!report||modalKind!=='insightReport')return
-  if(!demo){send('insight|'+report.checks.map(r=>r.status).join(','));return}
+  if(!demo){send('insight|'+diagnosticWire(report));return}
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
   a.download='RouteDeck-Insight-Demo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);close()
@@ -4984,7 +5158,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.29.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.34.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -5137,9 +5311,10 @@ function connectors(){
 function showNode(index){
  const a=known()[index]
  if(!a)return
+ const matches=hide?[]:book.devices.filter(d=>!d.archived&&d.host===a.address)
  dialog('node','地址用途',kv('IPv4 地址',ip(a.address))+(presenceKnown(a.address)?kv('本机缓存',presenceKnown(a.address)):'')+kv('当前默认网关',a.live?'是':'否')+kv('本机 DNS',a.dns<0?'未配置':'第 '+(1+a.dns)+' 位')+
  plans.map((p,i)=>kv(names[i],!p?'未配置':[p.gateway===a.address?'网关':'',p.dns.includes(a.address)?'DNS 第 '+(p.dns.indexOf(a.address)+1)+' 位':''].filter(Boolean).join(' · ')||'未使用')).join('')+
- '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>',button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
+ '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>', (matches.length===1?button('asset:locate:'+matches[0].id,'定位资产','dns'):'')+button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
 }
 function safety(){
  return protectionPanel()+connectionPanel()+`<section class="panel content">${panelHead('服务入口检查',button('probe',noDirect()?'直连检测已停用':probing?'检测中':'检测入口','radar','primary',noDirect()||probing||!state||loading))}
@@ -5192,7 +5367,7 @@ function dialog(kind,title,body,actions='',dismiss=button('dismiss',actions?'取
 function close(){
  if(modalKind==='lineReview')disposeLineReview()
  if(modalKind==='ruleTrialSample'||modalKind==='ruleProtect')policyPanel.pending=null
- if(modalKind==='insightReport')insightUI.report=null
+ if(modalKind==='insightReport')insightUI.report=insightUI.frozen=null
  if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
  if(modalKind==='ruleBatch'||modalKind==='ruleCase')journal.exported=null
@@ -5323,7 +5498,7 @@ function act(k){
 function receive(m){
  switch(m.kind){
  case 'windowHidden':invalidateLineReview('closed');break
- case 'watch':case 'watchNotify':case 'watchOpen':watchMessage(m);break
+ case 'watch':case 'watchArchive':case 'watchAge':case 'watchNotify':case 'watchOpen':watchMessage(m);break
  case 'presence':receivePresence(m);break
  case 'cloudStatus':cloudMessage(m);break
  case 'pathSaved':reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break

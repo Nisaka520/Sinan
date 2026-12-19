@@ -16,6 +16,10 @@ internal sealed partial class ConsoleHost {
         string wire=json.Deserialize<string>(await core.ExecuteScriptAsync("insightUI.report.checks.map(c=>c.status).join(',')"));
         string preview=json.Deserialize<string>(await core.ExecuteScriptAsync("JSON.stringify(insightUI.report)"));
         RequireTest(Encoding.UTF8.GetString(InsightFile(wire))==preview,"native Insight export must match frozen preview");
+        await core.ExecuteScriptAsync("act('insight:format')");
+        string detail=json.Deserialize<string>(await core.ExecuteScriptAsync("diagnosticWire(insightUI.report)"));
+        string full=json.Deserialize<string>(await core.ExecuteScriptAsync("JSON.stringify(insightUI.report)"));
+        RequireTest(full.Contains("Insight/2")&&Encoding.UTF8.GetString(InsightFile(detail))==full,"detailed native report matches preview");
         await core.ExecuteScriptAsync("act('dismiss');act('insight:tab:2');act('insight:clear');act('insight:confirm');act('insight:tab:0');act('insight:link:guard')");
         await Expect("page===5 && !insightUI.report && !insightUI.pinned && !modalKind");
         PathReference.Capture(ReferenceFile,state);

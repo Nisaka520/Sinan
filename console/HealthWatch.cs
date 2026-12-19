@@ -82,10 +82,31 @@ internal sealed partial class ConsoleHost {
         }
         watchIcons.Add(level,found);return found;
     }
+    long localStamp,gatewayStamp;
+    bool localExpired,gatewayExpired;
+    static WatchFinding DisplayWatch(WatchFinding current,bool active,long at,long now){
+        if(!active)return current;
+        if(current==null)return new WatchFinding("waiting","idle","等待首次采样");
+        if(at<=0||now<at||now-at>300000)return new WatchFinding("expired","idle","样本过期，等待复查");
+        return current;
+    }
+    void CheckWatchAge(){
+        long now=Ms(DateTime.UtcNow);
+        bool local=localPeriod!=0&&localFlag!=null&&(now<localStamp||now-localStamp>300000);
+        bool gateway=gatewayPeriod!=0&&gatewayFlag!=null&&(now<gatewayStamp||now-gatewayStamp>300000);
+        if(local==localExpired&&gateway==gatewayExpired)return;
+        if(local&&!localExpired)RecordWatch("local","expired","idle",now);
+        if(gateway&&!gatewayExpired)RecordWatch("gateway","expired","idle",now);
+        localExpired=local;gatewayExpired=gateway;
+        UpdateWatchTray();
+        Emit(new{kind="watchAge"});
+    }
     void UpdateWatchTray(){
         if(watchDisposed)return;
         var active=localPeriod!=0||gatewayPeriod!=0;
-        var findings=new[]{localFlag,gatewayFlag}.Where(x=>x!=null).ToList();
+        long now=Ms(DateTime.UtcNow);
+        var findings=new[]{DisplayWatch(localFlag,localPeriod!=0,localStamp,now),
+            DisplayWatch(gatewayFlag,gatewayPeriod!=0,gatewayStamp,now)}.Where(x=>x!=null).ToList();
         var primary=findings.FirstOrDefault(x=>x.level=="bad")??findings.FirstOrDefault(x=>x.level=="warn")
             ??findings.FirstOrDefault(x=>x.level=="idle")??findings.FirstOrDefault();
         watchStop.Enabled=active||primary!=null;
@@ -105,7 +126,18 @@ internal sealed partial class ConsoleHost {
         if(watchDisposed||IsDisposed)return;
         bool local=source=="local";
         var previous=local?localFlag:gatewayFlag;
-        if(local)localFlag=finding;else gatewayFlag=finding;
+        long when=Ms(DateTime.UtcNow);
+        bool expired=local?localExpired:gatewayExpired;
+        long last=local?localStamp:gatewayStamp;
+        if(!expired&&previous!=null&&stage=="sample"&&(when<last||when-last>300000)){
+            RecordWatch(source,"expired","idle",when);
+            expired=true;
+        }
+        if(stage=="started"&&finding!=null)RecordWatch(source,"started","idle",when);
+        if(local){localStamp=when;localFlag=finding;localExpired=false;}
+        else{gatewayStamp=when;gatewayFlag=finding;gatewayExpired=false;}
+        if(stage!="sample"||expired||previous==null||finding==null||previous.code!=finding.code)
+            RecordWatch(source,finding==null?stage:finding.code,finding==null?"idle":finding.level,when);
         UpdateWatchTray();
         if(ShouldNotify(source,previous,finding,clock.ElapsedMilliseconds)){
 #if !DECKTEST
@@ -116,7 +148,7 @@ internal sealed partial class ConsoleHost {
 #endif
         }
         Emit(new{kind="watch",source,stage,revision,interval=local?localPeriod:gatewayPeriod,
-            notify=notifyWatch,when=Ms(DateTime.UtcNow),finding,sample});
+            notify=notifyWatch,when,finding,sample});
     }
     void OnGatewayWatch(string stage,object result){
         if(watchDisposed)return;
@@ -150,6 +182,7 @@ internal sealed partial class ConsoleHost {
         foreach(var icon in watchIcons.Values)icon.Dispose();
     }
     async Task WatchDispatch(string command){
+        if(command=="watch|keep"||command=="watch|forget"){SetWatchArchive(command=="watch|keep");return;}
         if(command=="watch|stop"){StopAllWatches();return;}
         if(command=="watch|local|0"){StopLocal();return;}
         if(command=="watch|gateway|0"){EndGateway();return;}
@@ -175,12 +208,15 @@ internal sealed partial class ConsoleHost {
             await PollLocal();
         }else{
             gatewayPeriod=seconds;
+            gatewayFlag=null;gatewayExpired=false;UpdateWatchTray();
             try{await StartGatewayWatch(seconds);}
             catch{OnGatewayWatch("failed",null);}
         }
     }
     async Task WatchTick(){
-        if(watchDisposed||loading||inDialog||probing||observing||localReading||GatewayReading)return;
+        if(watchDisposed)return;
+        CheckWatchAge();
+        if(loading||inDialog||probing||observing||localReading||GatewayReading)return;
         try{
             if(GatewayWatching)await TickGatewayWatch();
             if(watchDisposed||inDialog||loading||localReading||localPeriod==0||GatewayReading)return;

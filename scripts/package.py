@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.29.0'
+out=dist/'release'/'0.34.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.6.0-x64.zip'
 rescue='RouteDeck-Rescue-0.6.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.5.0.zip'
-source='RouteDeck-0.29.0-Source.zip'
-console='RouteDeck-Console-0.29.0-x64.zip'
-preview='RouteDeck-0.29.0.html'
+source='RouteDeck-0.34.0-Source.zip'
+console='RouteDeck-Console-0.34.0-x64.zip'
+preview='RouteDeck-0.34.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -64,7 +64,13 @@ if not all(x.startswith(b'192.0.2.') for x in re.findall(rb'\b(?:\d{1,3}\.){3}\d
     raise RuntimeError('Unexpected address in console fixture')
 (out/preview).write_bytes(fixture)
 lab=['lab/replay.py','lab/matrix.py','lab/traffic_lab.py','lab/udp_fixture.py','lab/policy-trial-demo.json','lab/kernel_lab.py','lab/使用说明.md','lab/corecase-demo.json']
-archive(console,[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]+
+runtime=[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]
+template=Path('scripts/Setup.ps1').read_text(encoding='utf-8-sig')
+hashes=','.join("'"+sha256(p.read_bytes()).hexdigest()+"'" for p,_ in runtime)
+setup=Path('work/Setup.ps1')
+assert "$release='0.34.0'" in template and template.count('@() # PACKAGE_HASHES')==1
+setup.write_text(template.replace('@() # PACKAGE_HASHES','@('+hashes+')'),encoding='utf-8-sig')
+archive(console,runtime+[(setup,'Setup.ps1')]+
         [(f,f) for f in lab]+
         [('console/使用说明.md','先读我-控制台.md'),('断网自救.md','断网自救.md'),('验收记录.md','验收记录.md'),('console/Harness.md','Harness.md'),
          ('scripts/check_report.py','check_report.py'),('scripts/check_insight.py','check_insight.py')])
@@ -94,14 +100,14 @@ include+=['console/'+f for f in ['ConsoleHost.cs','app.js','icons.js','styles.cs
          'Transfer.cs','RuleDraft.cs','ops.css','ops.js','rules.js','Harness.md']]
 include+=['tests/ops_ui.py','scripts/check_report.py','tests/profiles_ui.py','console/profiles.js','console/profiles.css']
 include+=['tests/CatalogChecks.cs','tests/assets_ui.py']
-include+=['console/Preferences.cs','console/preferences.js','console/preferences.css','tests/settings_ui.py','tests/release.ps1']
+include+=['console/Preferences.cs','console/preferences.js','console/preferences.css','tests/settings_ui.py','tests/release.ps1','scripts/Setup.ps1','tests/setup.ps1']
 include+=['console/PathReference.cs','console/ExerciseReport.cs','console/links.js','console/risk.js',
           'console/review.css','tests/safety_ui.py']
 include+=['console/Gateway.cs','console/GatewaySession.py','console/ProbeGateway.py','console/gateway.css',
           'console/gateway.js','tests/gateway.py','tests/gateway_ui.py']
-include+=['console/HealthWatch.cs','console/GatewayWatch.cs','console/watch.js','console/watch.css','console/watch-fixture.js',
+include+=['console/WatchArchive.cs','console/HealthWatch.cs','console/GatewayWatch.cs','console/watch.js','console/watch.css','console/watch-fixture.js',
           'console/Cloud.cs','console/CloudRoute.ps1','console/cloud.js','console/cloud.css','console/Presence.cs','console/Presence.ps1',
-          'tests/HealthWatchChecks.cs','tests/GatewayWatchChecks.cs','tests/CloudChecks.cs','tests/watch_ui.py','tests/cloud_ui.py','tests/presence_ui.py']
+          'tests/HealthWatchChecks.cs','tests/GatewayWatchChecks.cs','tests/CloudChecks.cs','tests/watch_ui.py','tests/ops34_ui.py','tests/cloud_ui.py','tests/presence_ui.py']
 include+=['console/AppRoutes.cs','console/ProxySnapshot.cs','console/proxy.js','console/proxy.css','console/proxy-fixture.js',
           'console/line-review.css','console/line-safety.js','console/line-drill.js','console/line-review.js','tests/line_review.js','tests/app_routes.py','tests/proxy_ui.py','tests/line_drill_ui.py','tests/line_safety_ui.py',
           'tests/ProxyChecks.cs','tests/AppRouteChecks.cs','tests/ProxySnapshotChecks.cs']
