@@ -92,7 +92,7 @@ function ruleUpdate(next){
 function ruleHeading(){
  const same=!ruleUI.legacy&&ruleUI.saved===profilesWire()
  const save=button('rule:save',same?(demo?'已暂存':'已保存'):(demo?'暂存版本':'保存全部'),'save','',hide||ruleUI.locked||same)
- if(profiles.view)return button('profile:view:0','返回编辑','back')+save
+ if(profiles.view)return (profiles.view===4?button('rule:undo','撤销','history','',hide||!ruleUI.past):'')+button('profile:view:0','返回编辑','back')+save
  return button('rule:undo','撤销','history','',hide||!ruleUI.past)+button('rule:import','导入片段','files','',hide)+save+
  button('rule:new','添加规则','plus','primary',hide||ruleUI.model.rules.length>=32)
 }

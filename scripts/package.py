@@ -9,15 +9,15 @@ import os
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.17.0'
+out=dist/'release'/'0.18.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='RouteDeck-0.3.0-Offline-x64.zip'
 live='RouteDeck-Developer-0.4.0-x64.zip'
 rescue='RouteDeck-Rescue-0.4.0-x64.zip'
 linux='RouteDeck-Linux-Guard-0.4.0.zip'
-source='RouteDeck-0.17.0-Source.zip'
-console='RouteDeck-Console-0.17.0-x64.zip'
-preview='RouteDeck-0.17.0.html'
+source='RouteDeck-0.18.0-Source.zip'
+console='RouteDeck-Console-0.18.0-x64.zip'
+preview='RouteDeck-0.18.0.html'
 page='RouteDeck-0.3.0.html'
 
 def archive(name, files):
@@ -63,7 +63,7 @@ for page_bytes in (embedded,fixture):
 if not all(x.startswith(b'192.0.2.') for x in re.findall(rb'\b(?:\d{1,3}\.){3}\d{1,3}\b',fixture)):
     raise RuntimeError('Unexpected address in console fixture')
 (out/preview).write_bytes(fixture)
-lab=['lab/kernel_lab.py','lab/使用说明.md','lab/corecase-demo.json']
+lab=['lab/replay.py','lab/policy-trial-demo.json','lab/kernel_lab.py','lab/使用说明.md','lab/corecase-demo.json']
 archive(console,[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]+
         [(f,f) for f in lab]+
         [('console/使用说明.md','先读我-控制台.md'),('断网自救.md','断网自救.md'),('console/Harness.md','Harness.md'),
@@ -107,6 +107,8 @@ include+=['console/AppRoutes.cs','console/ProxySnapshot.cs','console/proxy.js','
           'tests/ProxyChecks.cs','tests/AppRouteChecks.cs','tests/ProxySnapshotChecks.cs']
 include+=['console/coverage.js','console/coverage.css','console/coverage-fixture.js','tests/coverage_ui.py',
           'tests/coverage.test.js','tests/CoverageLocalChecks.cs','tests/TrafficChecks.cs','tests/CoverageChecks.cs']
+include+=['console/policy-trial.js','console/trial-panel.js','console/trial-panel.css','console/PolicyTrial.cs',
+          'tests/policy_trial.test.js','tests/trial_panel_ui.py','tests/TrialPanelChecks.cs','tests/PolicyTrialChecks.cs','tests/replay_checks.py','tests/policy_interop.ps1','tests/policy_interop.py']
 include+=['console/insight-engine.js','console/insights.js','console/insights.css','console/insight-fixture.js',
           'console/InsightReport.cs','tests/insight_ui.py','tests/insight.test.js','tests/insight_report.py',
           'tests/InsightChecks.cs','tests/InsightReportChecks.cs','scripts/check_insight.py']

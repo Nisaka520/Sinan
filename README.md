@@ -1,11 +1,11 @@
 # 枢径 RouteDeck
 
-个人网络管理中心。推荐从 0.17.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
+个人网络管理中心。推荐从 0.18.0 控制台开始。Windows 控制台只读真实网卡，单文件 HTML 使用示例数据。独立救援、Linux 保护和完整离线演练另行打包。测试包只在本地交付，未发布到 GitHub 或网站。
 
 | 版本 | 入口 | 能做什么 |
 | --- | --- | --- |
-| Console 0.17.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、代理线路预检、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
-| Console 0.17.0 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
+| Console 0.18.0 Windows | RouteDeck.Console.exe | WebView2 控制台，支持策略验证、智能运维、复查对比、健康中心、托盘告警、设备状态与拓扑、云主机查询、网关联查、代理线路预检、分流试算、按应用查看流量、IPv6 与 UDP 诊断、异常趋势与断网保护。禁止改网。 |
+| Console 0.18.0 HTML | RouteDeck-Console.html | 浏览器预览十三个页面、八台示例设备、三套示例分流方案和五种失联演练。仅使用内存样本。 |
 | Live 0.4.0 开发保护版 | RouteDeck.Live.exe | 网卡、流量、SSH、入口检测、加密方案、演练与预检。编译时禁用真实改网。 |
 | Rescue 0.4.0 独立救援 | RouteDeck.Rescue.exe | 断网时读取现有快照，核对网卡后经管理员确认恢复原 IPv4 网关和有序 DNS。 |
 | Linux Guard 0.4.0 | routedeck_guard.py | 小主机本地 systemd 计时保护程序。未安装，需先隔离验证。 |
@@ -15,6 +15,10 @@
 **独立救援和可选的 Guarded 构建可以真实写入 Windows，Linux 组件可以真实重启指定服务。** 自动测试对本机网卡只读，写入、异常中断和恢复均使用模拟环境。未进行物理网络写入。另按授权完成了一次局域网主机只读核对。
 
 ## 使用说明
+
+**先核对代理草稿**。进入「代理分流 → 策略验证」，将对比基准改为「当前方案初始版本」，点「预览保护规则」。确认后只编辑当前草稿，可撤销。ChatGPT.exe、Codex.exe 和 codex-app-server.exe 固定预期为 PROXY。匹配草稿不代表这些应用已通过小主机。已有联查记录可用「对照出口快照」核对。
+
+[隔离验证工具](lab/使用说明.md)可用 Python 在本机回放匿名的两份方案。命令 `python lab/replay.py lab/policy-trial-demo.json --allow-demo` 不调用代理内核，也不建立网络连接。
 
 **先试一次复查**。打开单文件演练，进入「智能运维」，选「相关域名直连」，点击「设为对照」。将场景改为「复查通过」，在「复查对比」里看三项变化。再改为「采样过期」，检查域名出口会显示「缺少数据」。整个演练不访问网络。
 
@@ -80,6 +84,7 @@ python scripts/package.py
 - tests/CatalogChecks.cs 在 work 中创建临时 SQLite 库，测试加密、事务、并发冲突和界面消息。tests/assets_ui.py 用 Edge 离线上下文检查演练版设备流程、图形和遮罩。测试宿主不访问正式设备库。
 - tests/insight.test.js 验证快照有效期、路径变化和两端趋势。tests/insight_ui.py 核对六种窗口、场景隔离、复查与固定预览。tests/insight_report.py 验证离线脚本，原生测试对照预览与实际序列化字节。
 - tests/ops_ui.py 覆盖设备导入预览、分类采纳、诊断、报告下载和规则片段互转。Windows 测试宿主对临时文件做合并与加密草稿测试。无需安装代理内核。
+- tests/policy_trial.test.js 和 tests/trial_panel_ui.py 检查两套草稿的路径、附加预期、匿名导出、容量与撤销。tests/replay_checks.py 独立解析两种格式并模拟双版本容器调用。tests/policy_interop.ps1 使用固定随机种子生成 512 对草稿，交叉核对 JavaScript、Python 与本机构建的 .NET 导出结果。
 - tests/profiles_ui.py 在离线浏览器中验证分流方案管理、独立撤销、批量试算与接入风险提示。原生测试用临时加密文件检查旧草稿迁移、冲突保护和满容量重载。
 - tests/journal_ui.py 覆盖历史预览、恢复、撤销、保留上限、清理与文件下载。tests/lab_checks.py 只使用模拟运行器核对内核参数、超时和清理限制，无需 Docker。
 - tests/settings_ui.py 核对六组尺寸的设置页操作。tests/release.ps1 在打包后调用本次编译的校验函数检查实际 ZIP，并比对程序集版本和嵌入的两份声明。测试不会加载候选压缩包里的程序。
@@ -91,7 +96,7 @@ python scripts/package.py
 - tests/presence_ui.py 使用模拟网卡及缓存，检查状态有效期、遮罩和三种图。tests/CloudChecks.cs 和 tests/cloud_ui.py 覆盖资产条件、受保护的目标路由、固定状态格式与单次确认。自动测试没有真实 SSH 登录。
 - tests/host.py 使用 OpenSSH 的 -G 参数打印测试地址对应的配置，不连接目标。Git sh 通过本地替身执行查询脚本。系统缺少对应客户端或 Git sh 时，会打印跳过原因。测试不依赖用户密钥。
 - Linux 离线故障测试使用 tests/rollback.py，禁止实际服务管理和外部进程。Windows 入口检测使用注入的固定结果。
-- 打包按白名单取文件。dist/release/0.17.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.18.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 ## 代码地图
 

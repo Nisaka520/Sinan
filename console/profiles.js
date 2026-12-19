@@ -43,7 +43,7 @@ function profileBar(){
   ${button('archive:list','历史','history','',hide||ruleUI.locked)}
   ${button('link:list',hide?'设备':'设备 '+p.members.length,'dns','memberBtn',hide||ruleUI.locked)}
   ${title?tag(title,'amber'):''}
-  <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查'],'profile:view:',profiles.view)}
+  <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查','策略验证'],'profile:view:',profiles.view)}
  </div>${ruleUI.locked?'<div class="warning">本机方案无法读取。为保留原文件，本次禁止保存。</div>':''}`
 }
 function manageProfiles(){
@@ -94,7 +94,7 @@ function rulePage(){
  const view=profiles.view
  const hidden=hide&&view!==0
  return profileBar()+(journal.rollback&&!hide?restoreBanner():'')+(hidden?`<section class="panel assetEmpty">${icon('hidden',32)}<h2>分流详情已隐藏</h2><p>关闭标题栏的遮罩后可查看方案和试算结果。</p></section>`:
- [ruleEditorPage,diffPage,batchPage,preflightPage][view]())
+ [ruleEditorPage,diffPage,batchPage,preflightPage,policyTrialPage][view]())
 }
 function ruleBind(){
  $('profilePick').onchange=e=>pickProfile(Number(e.target.value))
@@ -202,12 +202,13 @@ function inspectProfile(d,format,declarations,control){
  const declared=declarations.split(/[,，\s]+/).filter(Boolean)
  const missing=[...required].filter(x=>!declared.includes(x))
  const result=routeLookup(d,control.trim())
+ const protectedDirect=result?.target==='DIRECT'&&isTrialCore(control.trim())
  const pending=snapshot==='pending'
  add('snapshot','恢复快照',pending?'blocked':loading?'unknown':'ok',pending?'有待核对的恢复快照，请先查看离线救援。':loading?'正在检查本机快照。':'没有待处理的恢复快照。')
  add('network','默认路由',loading?'unknown':!state?.active?.length?'blocked':state.active.length===1?'ok':'review',
   loading?'等待读取网卡。':!state?.active?.length?'没有可用的默认路由快照。':'已读取 '+state.active.length+' 条 IPv4 默认路由。')
- add('control','控制应用',!result?'unknown':result.target==='REJECT'?'blocked':result.target==='PROXY'?'review':'ok',
-  !result?'请填写有效的 .exe 进程名。':result.target==='REJECT'?'试算结果为拒绝，可能导致控制连接中断。':result.target==='PROXY'?'试算走代理。代理失效时可能失联。':'试算走直连，实际可达性仍需验证。')
+ add('control','控制应用',!result?'unknown':protectedDirect||result.target==='REJECT'?'blocked':result.target==='PROXY'?'review':'ok',
+  !result?'请填写有效的 .exe 进程名。':protectedDirect?'核心应用被分配到直连，请在策略验证中核对代理规则。':result.target==='REJECT'?'试算结果为拒绝，可能导致控制连接中断。':result.target==='PROXY'?'试算走代理。代理失效时可能失联。':'试算走直连，实际可达性仍需验证。')
  add('names','出站引用',!missing.length?'ok':declared.length?'blocked':'unknown',!required.size?'无外部策略组引用。':
   !declared.length?'未声明所需名称 '+[...required].join('、')+'。':missing.length?'缺少 '+missing.join('、')+'，请核对名称与大小写。':'所需名称均在手动填写的清单内。')
  add('fallback','默认路径',d.fallback==='PROXY'?'review':'ok',d.fallback==='PROXY'?'未匹配的应用都将依赖代理。':'未匹配的应用使用直连。')

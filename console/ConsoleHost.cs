@@ -124,7 +124,7 @@ internal sealed partial class ConsoleHost:Form {
             try{cmd=e.TryGetWebMessageAsString();}catch{return;}
             if(String.IsNullOrEmpty(cmd)||cmd.Length>54006)return;
             int limit=cmd.StartsWith("inv:",StringComparison.Ordinal)?8192:cmd.StartsWith("report|",StringComparison.Ordinal)?1024:
-                      cmd.StartsWith("batch|",StringComparison.Ordinal)?16000:cmd.StartsWith("draft|",StringComparison.Ordinal)?54006:256;
+                      cmd.StartsWith("trialcase|",StringComparison.Ordinal)?1024:cmd.StartsWith("batch|",StringComparison.Ordinal)?16000:cmd.StartsWith("draft|",StringComparison.Ordinal)?54006:256;
             if(cmd.Length>limit)return;
             // Dispatch after the WebView callback returns. Native modal dialogs require a free message loop.
             BeginInvoke((Action)(async delegate{try{await Dispatch(cmd);}catch{Error("未能完成操作，请刷新后重试。");}}));
@@ -274,6 +274,12 @@ internal sealed partial class ConsoleHost:Form {
             return;
         }
         if(command.StartsWith("inv:",StringComparison.Ordinal)){Inventory(command);return;}
+        if(command.StartsWith("trialcase|",StringComparison.Ordinal)){
+#if !DECKTEST
+            ExportPolicyTrial(command.Substring(10));
+#endif
+            return;
+        }
         if(command.StartsWith("insight|",StringComparison.Ordinal)){
 #if !DECKTEST
             ExportInsightReport(command.Substring(8));

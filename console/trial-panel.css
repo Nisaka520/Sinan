@@ -1,0 +1,45 @@
+.profileBar{flex-wrap:wrap}
+.profileBar>.seg button{padding-inline:clamp(8px,1vw,15px)}
+.trialSummary,.trialStatus,.trialOptions,.trialFoot,.trialRow>span{display:flex;align-items:center;gap:10px;min-width:0}
+.trialSummary{padding:20px var(--pad);gap:clamp(14px,2.8vw,46px)}
+.trialSummary>div:not(:first-child){display:grid;gap:3px;padding-left:clamp(15px,2vw,35px);border-left:1px solid var(--border-strong)}
+.trialSummary b{color:var(--accent);font:600 21px var(--font-mono)}
+.trialStatus{margin-right:auto;gap:14px}
+.trialStatus>.icon{width:44px;height:44px;padding:10px;border-radius:9px;background:var(--tint);color:var(--accent)}
+.trialStatus h2{font-size:16px}
+.trialStatus p{margin-top:5px;font-size:12px;color:var(--text-secondary)}
+.trialOptions,.trialFoot{padding:13px var(--pad);font-size:12px;color:var(--text-secondary)}
+.trialFoot{border-top:1px solid var(--line);padding-block:9px}
+.trialFoot .textBtn{color:#efad5d}
+.trialRow{display:grid;grid-template-columns:minmax(0,2.1fr) 1.02fr 1.02fr .8fr 1.1fr;align-items:center;gap:9px;padding:0 var(--pad);min-height:46px;border-top:1px solid var(--line)}
+.trialRow.tableTitle{background:var(--section);font-size:12px;min-height:37px}
+.trialRow>span{gap:6px}
+.trialRow b{font:13px var(--font-mono);overflow-wrap:anywhere;user-select:text}
+.trialRow .icon{color:#e7a758}
+.trialRow.miss{background:#2d2527}
+.trialScroll{max-height:clamp(190px,calc(100vh - 510px),680px);overflow:auto;scrollbar-width:thin}
+.trialExtra{display:block;margin:17px 0 8px;color:var(--text-secondary)}
+textarea#trialExtra{height:clamp(95px,20vh,220px)}
+@media(max-width:1120px){
+ .profileBar>.seg{margin-left:0}
+ .trialOptions,.trialSummary,.trialStatus{gap:9px}
+ .trialRow{grid-template-columns:minmax(0,1fr) 94px 94px 62px 108px;gap:5px}
+ .trialOptions .seg button{padding-inline:8px}
+ .trialTable .reviewTop{flex-wrap:wrap;gap:7px}
+ .trialTable .baselineMenu{flex:1 1 300px}
+ .trialTable .baselineMenu select{max-width:140px}
+ .trialSummary>div:not(:first-child){padding-left:12px}
+ .trialStatus h2{font-size:14px}
+}
+@media(max-width:930px){
+ .trialStatus>.icon{display:none}
+ .trialSummary>button{padding-inline:9px}
+ .trialSummary b{font-size:17px}
+ .trialOptions{flex-wrap:wrap}
+ .trialStatus p{font-size:11px}
+}
+@media(max-height:700px){
+ .trialSummary{padding-block:13px}
+ .trialRow{min-height:41px}
+ .trialFoot,.trialOptions{padding-block:8px}
+}

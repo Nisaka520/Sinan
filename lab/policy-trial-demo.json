@@ -1,0 +1,84 @@
+{
+  "schema": "RouteDeck.PolicyTrial/1",
+  "source": "demo",
+  "before": {
+    "fallback": "DIRECT",
+    "rules": [
+      {
+        "slot": 4,
+        "target": "PROXY"
+      },
+      {
+        "slot": 5,
+        "target": "DIRECT"
+      },
+      {
+        "slot": 7,
+        "target": "PROXY"
+      },
+      {
+        "slot": 6,
+        "target": "REJECT"
+      }
+    ]
+  },
+  "after": {
+    "fallback": "DIRECT",
+    "rules": [
+      {
+        "slot": 4,
+        "target": "PROXY"
+      },
+      {
+        "slot": 5,
+        "target": "DIRECT"
+      },
+      {
+        "slot": 7,
+        "target": "PROXY"
+      },
+      {
+        "slot": 6,
+        "target": "REJECT"
+      },
+      {
+        "slot": 1,
+        "target": "PROXY"
+      },
+      {
+        "slot": 2,
+        "target": "PROXY"
+      },
+      {
+        "slot": 3,
+        "target": "PROXY"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "slot": 1,
+      "target": "PROXY"
+    },
+    {
+      "slot": 2,
+      "target": "PROXY"
+    },
+    {
+      "slot": 3,
+      "target": "PROXY"
+    },
+    {
+      "slot": 4,
+      "target": "PROXY"
+    },
+    {
+      "slot": 5,
+      "target": "DIRECT"
+    },
+    {
+      "slot": 6,
+      "target": "REJECT"
+    }
+  ]
+}

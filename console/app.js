@@ -50,7 +50,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.17.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.18.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -256,6 +256,7 @@ function dialog(kind,title,body,actions=''){
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='ruleTrialSample'||modalKind==='ruleProtect')policyPanel.pending=null
  if(modalKind==='insightReport')insightUI.report=null
  if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
@@ -323,6 +324,7 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('policy:'))return trialPanelAction(k.slice(7))
  if(k.startsWith('insight:'))return insightAction(k.slice(8))
  if(k.startsWith('cover:'))return coverageAction(k.slice(6))
  if(k.startsWith('proxy:'))return proxyAction(k.slice(6))
@@ -411,7 +413,7 @@ function receive(m){
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
- case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
+ case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','ruleTrialSample','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
   resetInsights()

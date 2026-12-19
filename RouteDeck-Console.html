@@ -1125,6 +1125,52 @@ button.insightDiff span:last-child{color:var(--accent);justify-content:space-bet
  .insightFilters button,.insightNext{min-height:45px}
  .insightDetail p,.insightDetail ol{line-height:1.65}
 }
+
+.profileBar{flex-wrap:wrap}
+.profileBar>.seg button{padding-inline:clamp(8px,1vw,15px)}
+.trialSummary,.trialStatus,.trialOptions,.trialFoot,.trialRow>span{display:flex;align-items:center;gap:10px;min-width:0}
+.trialSummary{padding:20px var(--pad);gap:clamp(14px,2.8vw,46px)}
+.trialSummary>div:not(:first-child){display:grid;gap:3px;padding-left:clamp(15px,2vw,35px);border-left:1px solid var(--border-strong)}
+.trialSummary b{color:var(--accent);font:600 21px var(--font-mono)}
+.trialStatus{margin-right:auto;gap:14px}
+.trialStatus>.icon{width:44px;height:44px;padding:10px;border-radius:9px;background:var(--tint);color:var(--accent)}
+.trialStatus h2{font-size:16px}
+.trialStatus p{margin-top:5px;font-size:12px;color:var(--text-secondary)}
+.trialOptions,.trialFoot{padding:13px var(--pad);font-size:12px;color:var(--text-secondary)}
+.trialFoot{border-top:1px solid var(--line);padding-block:9px}
+.trialFoot .textBtn{color:#efad5d}
+.trialRow{display:grid;grid-template-columns:minmax(0,2.1fr) 1.02fr 1.02fr .8fr 1.1fr;align-items:center;gap:9px;padding:0 var(--pad);min-height:46px;border-top:1px solid var(--line)}
+.trialRow.tableTitle{background:var(--section);font-size:12px;min-height:37px}
+.trialRow>span{gap:6px}
+.trialRow b{font:13px var(--font-mono);overflow-wrap:anywhere;user-select:text}
+.trialRow .icon{color:#e7a758}
+.trialRow.miss{background:#2d2527}
+.trialScroll{max-height:clamp(190px,calc(100vh - 510px),680px);overflow:auto;scrollbar-width:thin}
+.trialExtra{display:block;margin:17px 0 8px;color:var(--text-secondary)}
+textarea#trialExtra{height:clamp(95px,20vh,220px)}
+@media(max-width:1120px){
+ .profileBar>.seg{margin-left:0}
+ .trialOptions,.trialSummary,.trialStatus{gap:9px}
+ .trialRow{grid-template-columns:minmax(0,1fr) 94px 94px 62px 108px;gap:5px}
+ .trialOptions .seg button{padding-inline:8px}
+ .trialTable .reviewTop{flex-wrap:wrap;gap:7px}
+ .trialTable .baselineMenu{flex:1 1 300px}
+ .trialTable .baselineMenu select{max-width:140px}
+ .trialSummary>div:not(:first-child){padding-left:12px}
+ .trialStatus h2{font-size:14px}
+}
+@media(max-width:930px){
+ .trialStatus>.icon{display:none}
+ .trialSummary>button{padding-inline:9px}
+ .trialSummary b{font-size:17px}
+ .trialOptions{flex-wrap:wrap}
+ .trialStatus p{font-size:11px}
+}
+@media(max-height:700px){
+ .trialSummary{padding-block:13px}
+ .trialRow{min-height:41px}
+ .trialFoot,.trialOptions{padding-block:8px}
+}
 </style>
 </head>
 <body>
@@ -2198,7 +2244,7 @@ function ruleUpdate(next){
 function ruleHeading(){
  const same=!ruleUI.legacy&&ruleUI.saved===profilesWire()
  const save=button('rule:save',same?(demo?'已暂存':'已保存'):(demo?'暂存版本':'保存全部'),'save','',hide||ruleUI.locked||same)
- if(profiles.view)return button('profile:view:0','返回编辑','back')+save
+ if(profiles.view)return (profiles.view===4?button('rule:undo','撤销','history','',hide||!ruleUI.past):'')+button('profile:view:0','返回编辑','back')+save
  return button('rule:undo','撤销','history','',hide||!ruleUI.past)+button('rule:import','导入片段','files','',hide)+save+
  button('rule:new','添加规则','plus','primary',hide||ruleUI.model.rules.length>=32)
 }
@@ -2333,7 +2379,7 @@ function profileBar(){
   ${button('archive:list','历史','history','',hide||ruleUI.locked)}
   ${button('link:list',hide?'设备':'设备 '+p.members.length,'dns','memberBtn',hide||ruleUI.locked)}
   ${title?tag(title,'amber'):''}
-  <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查'],'profile:view:',profiles.view)}
+  <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查','策略验证'],'profile:view:',profiles.view)}
  </div>${ruleUI.locked?'<div class="warning">本机方案无法读取。为保留原文件，本次禁止保存。</div>':''}`
 }
 function manageProfiles(){
@@ -2384,7 +2430,7 @@ function rulePage(){
  const view=profiles.view
  const hidden=hide&&view!==0
  return profileBar()+(journal.rollback&&!hide?restoreBanner():'')+(hidden?`<section class="panel assetEmpty">${icon('hidden',32)}<h2>分流详情已隐藏</h2><p>关闭标题栏的遮罩后可查看方案和试算结果。</p></section>`:
- [ruleEditorPage,diffPage,batchPage,preflightPage][view]())
+ [ruleEditorPage,diffPage,batchPage,preflightPage,policyTrialPage][view]())
 }
 function ruleBind(){
  $('profilePick').onchange=e=>pickProfile(Number(e.target.value))
@@ -2492,12 +2538,13 @@ function inspectProfile(d,format,declarations,control){
  const declared=declarations.split(/[,，\s]+/).filter(Boolean)
  const missing=[...required].filter(x=>!declared.includes(x))
  const result=routeLookup(d,control.trim())
+ const protectedDirect=result?.target==='DIRECT'&&isTrialCore(control.trim())
  const pending=snapshot==='pending'
  add('snapshot','恢复快照',pending?'blocked':loading?'unknown':'ok',pending?'有待核对的恢复快照，请先查看离线救援。':loading?'正在检查本机快照。':'没有待处理的恢复快照。')
  add('network','默认路由',loading?'unknown':!state?.active?.length?'blocked':state.active.length===1?'ok':'review',
   loading?'等待读取网卡。':!state?.active?.length?'没有可用的默认路由快照。':'已读取 '+state.active.length+' 条 IPv4 默认路由。')
- add('control','控制应用',!result?'unknown':result.target==='REJECT'?'blocked':result.target==='PROXY'?'review':'ok',
-  !result?'请填写有效的 .exe 进程名。':result.target==='REJECT'?'试算结果为拒绝，可能导致控制连接中断。':result.target==='PROXY'?'试算走代理。代理失效时可能失联。':'试算走直连，实际可达性仍需验证。')
+ add('control','控制应用',!result?'unknown':protectedDirect||result.target==='REJECT'?'blocked':result.target==='PROXY'?'review':'ok',
+  !result?'请填写有效的 .exe 进程名。':protectedDirect?'核心应用被分配到直连，请在策略验证中核对代理规则。':result.target==='REJECT'?'试算结果为拒绝，可能导致控制连接中断。':result.target==='PROXY'?'试算走代理。代理失效时可能失联。':'试算走直连，实际可达性仍需验证。')
  add('names','出站引用',!missing.length?'ok':declared.length?'blocked':'unknown',!required.size?'无外部策略组引用。':
   !declared.length?'未声明所需名称 '+[...required].join('、')+'。':missing.length?'缺少 '+missing.join('、')+'，请核对名称与大小写。':'所需名称均在手动填写的清单内。')
  add('fallback','默认路径',d.fallback==='PROXY'?'review':'ok',d.fallback==='PROXY'?'未匹配的应用都将依赖代理。':'未匹配的应用使用直连。')
@@ -2690,7 +2737,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.17.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.18.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2738,7 +2785,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.17.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.18.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2752,7 +2799,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.17.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.18.0',order:0});break
  }
 }
 
@@ -2886,9 +2933,9 @@ function riskRows(index){
    !profile?missing:!fresh?'设备资料有变化，请在设备资产中核对关联。':hide?'已匹配关联草稿。':device.name+' → '+profile.name+(profilesWire()!==ruleUI.saved?'（含未保存内容）':'（本机草稿）'))
   if(fresh){
    const result=routeLookup(profile.model,profiles.control.trim())
-   add('control','控制应用',!result?'unknown':result.target==='REJECT'?'blocked':'review',
+   add('control','控制应用',!result?'unknown':result.target==='REJECT'||result.target==='DIRECT'&&isTrialCore(profiles.control.trim())?'blocked':'review',
     (hide||!result?'':profiles.control.trim()+' · ')+(!result?'请在分流接入检查填写进程名。':result.target==='REJECT'?'规则拒绝此进程，可能导致控制连接中断。':
-    result.target==='PROXY'?'试算依赖代理，尚未验证出口。':'试算为直连。不能据此确认经过小主机的代理。'))
+    result.target==='PROXY'?'试算依赖代理，尚未验证出口。':isTrialCore(profiles.control.trim())?'核心应用试算为直连，不符合代理要求。':'试算为直连。不能据此确认经过小主机的代理。'))
   }
  }
  const v6=!!state?.v6Gateway?.length
@@ -4281,6 +4328,163 @@ function insightCompare(cards){
   ${rows.map(({r,before,delta})=>`<button class="insightDiff" data-diff="${r.id}" data-act="insight:pick:${r.id}"><span>${esc(r.title)}</span><span>${badge(before)}</span><span>${badge(r.status)}</span><span class="${delta[1]}">${delta[0]}${icon('right',14)}</span></button>`).join('')}
  </section>`
 }
+
+'use strict'
+// Shared validation set: the three process names already used by ConnectionSummary.ps1.
+const trialCore=['ChatGPT.exe','Codex.exe','codex-app-server.exe']
+const isTrialCore=name=>trialCore.some(s=>s.toLowerCase()===name.toLowerCase())
+function trialExpectations(extra){
+ const list=trialCore.map(name=>({name,target:'PROXY'}))
+ if(extra.length>4096)throw Error('验证清单最多 4096 个字符。')
+ for(const [i,line] of extra.split(/\r?\n/).entries()){
+  if(!line.trim())continue
+  if(list.length>=16)throw Error('最多补充 13 个应用。')
+  const parts=line.trim().split(/[,，]/),name=parts[0].trim(),target=parts[1]?.trim().toUpperCase()
+  if(parts.length!==2||!processPattern.test(name)||name.includes('..')||!Object.hasOwn(routesByName,target))
+   throw Error('第 '+(i+1)+' 行需要有效的 .exe 文件名和 DIRECT、PROXY 或 REJECT。')
+  if(list.some(x=>x.name.toLowerCase()===name.toLowerCase()))throw Error('第 '+(i+1)+' 行与已有应用重复。')
+  list.push({name,target})
+ }
+ return list
+}
+function trialPatch(model){
+ const next=cloneRules(model),changes=[]
+ for(const name of trialCore){
+  const r=next.rules.find(x=>x.name.toLowerCase()===name.toLowerCase())
+  if(r?.enabled&&r.target==='PROXY')continue
+  changes.push({name:r?.name||name,was:r?(r.enabled?'':'停用 · ')+routesByName[r.target]:'默认 · '+routesByName[next.fallback],added:!r})
+  if(r)Object.assign(r,{target:'PROXY',enabled:true})
+  else next.rules.push({name,target:'PROXY',enabled:true})
+ }
+ const shortage=Math.max(0,next.rules.length-32)
+ return {changes,shortage,next:shortage?null:validPolicy(next)}
+}
+function policyTrial(before,after,extra,source){
+ const expected=trialExpectations(extra)
+ const slots=new Map()
+ function assign({name,target}){
+  const key=name.toLowerCase()
+  if(!slots.has(key))slots.set(key,{slot:slots.size+1,name})
+  return {slot:slots.get(key).slot,target}
+ }
+ // Only enabled rules receive slots. Keep one mapping across both drafts.
+ const goals=expected.map(assign)
+ const project=d=>({fallback:d.fallback,rules:validPolicy(d).rules.filter(r=>r.enabled).map(assign)})
+ const sample={schema:'RouteDeck.PolicyTrial/1',source,before:project(before),after:project(after),expected:goals}
+ const rows=[...slots.values()].map(({slot,name})=>{
+  const from=routeLookup(before,name),to=routeLookup(after,name),goal=goals[slot-1]?.target
+  return {slot,name,from,to,goal,core:slot<=3,changed:from.target!==to.target,miss:!!goal&&goal!==to.target}
+ })
+ const formats=[0,1].map(format=>[before,after].every(d=>{
+  try{
+   const parsed=parsePolicy(showPolicy(d,format),format)
+   return ruleWire(parsed)===ruleWire({fallback:d.fallback,rules:d.rules.filter(x=>x.enabled)})&&
+    rows.every(r=>routeLookup(parsed,r.name).target===routeLookup(d,r.name).target)
+  }catch{return false}
+ }))
+ const encode=items=>items.map(x=>x.slot+':'+x.target)
+ const wire=[sample.before,sample.after].map(d=>[d.fallback,...encode(d.rules)].join(',')).concat(encode(goals).join(',')).join('|')
+ return {rows,formats,sample,wire,patch:trialPatch(after)}
+}
+
+'use strict'
+const policyPanel={extra:'',filter:0,pending:null}
+function currentTrial(){
+ return policyTrial(baseline().model,ruleUI.model,policyPanel.extra,demo?'demo':'desktop')
+}
+function policyTrialPage(){
+ const {rows,formats,patch,sample}=currentTrial()
+ const core=rows.filter(r=>r.core&&r.miss).length,misses=rows.filter(r=>r.miss).length
+ const changed=rows.filter(r=>r.changed).length
+ const picked=rows.filter(r=>[true,r.miss,r.changed,!!r.goal][policyPanel.filter])
+ const status=core?'草稿中有 '+core+' 个核心应用未选代理':misses?misses+' 项不符合预期':'草稿符合全部预期'
+ const counter=(v,label,color)=>`<div class="${color}"><b>${v}</b><small>${label}</small></div>`
+ const detail=rows.filter(r=>r.core&&r.to.index<0).length
+ const summary=`<section class="panel trialSummary">
+  <div class="trialStatus ${core?'red':misses?'amber':'teal'}">${icon(misses?'alert':'shield',23)}
+   <div><h2>${status}</h2><p>${detail?'核心应用中有 '+detail+' 个使用默认路径':'三个核心应用均有启用的专用规则'} · 仅试算</p></div></div>
+  ${counter(sample.expected.length-misses+' / '+sample.expected.length,'符合预期',misses?'amber':'teal')}
+  ${counter(changed,'路径变化','neutral')}
+  ${button('policy:plan',patch.changes.length?'预览保护规则':'已设置保护规则','shield','primary',!patch.changes.length||ruleUI.locked)}
+ </section>`
+ function route(hit){return `<span>${routeBadge(hit.target)}<small>${hit.index<0?'默认':'#'+(hit.index+1)}</small></span>`}
+ const table=picked.map(r=>`<div class="trialRow ${r.miss?'miss':''}" data-slot="${r.slot}">
+  <span>${r.core?icon('lock',14):''}<b title="${esc(r.name)}">${esc(r.name)}</b></span>
+  ${route(r.from)}${route(r.to)}<span>${r.goal?routeBadge(r.goal):'—'}</span>
+  <span>${r.miss?tag('不符合','red'):r.goal?tag('符合','teal'):tag('未设预期','muted')}${r.changed?tag('改道','amber'):''}</span></div>`).join('')
+ const delta=sample.before.fallback!==sample.after.fallback
+ const syntax=formats.map((ok,i)=>tag((i?'sing-box':'Clash')+(ok?' 往返一致':' 往返失败'),ok?'teal':'red')).join('')
+ return summary+`<section class="panel trialTable">
+  <div class="reviewTop">${baselineMenu()}<span class="flex"></span>${button('policy:expect','设置预期','edit')}${button('policy:sample','导出验证样本','down')}</div>
+  <div class="trialOptions">${seg(['全部 '+rows.length,'不符合 '+misses,'改道 '+changed,'已设预期 '+sample.expected.length],'policy:filter:',policyPanel.filter)}
+   <span class="flex"></span>默认路径 ${routeBadge(sample.before.fallback)}${icon('arrow',14)}${routeBadge(sample.after.fallback)}${delta?tag('已修改','amber'):''}</div>
+  <div class="trialRow tableTitle"><span>应用程序</span><span>基准路径</span><span>当前草稿</span><span>预期</span><span>验证结果</span></div>
+  <div class="trialScroll">${table||'<div class="emptyReview">当前筛选下没有应用。</div>'}</div>
+  <div class="trialFoot">${syntax}<span class="flex"></span>${button('policy:compare','对照出口快照','paths','textBtn',ruleUI.locked)}${button('profile:view:3','接入检查','right','textBtn')}</div>
+ </section>
+ <div class="hint">${icon('info',15)}仅比较启用规则和预期清单中的应用。编号对应原草稿。未启动内核或验证小主机出口。</div>`
+}
+function trialPanelAction(key){
+ if(hide||page!==10||profiles.view!==4)return
+ const [op,value]=key.split(':')
+ switch(op){
+ case 'compare':
+  if(ruleUI.locked)return
+  proxyView.draft=currentProfile();proxyView.tab=3;go(12);break
+ case 'filter':
+  if(/^[0-3]$/.test(value)){policyPanel.filter=+value;draw()}
+  break
+ case 'expect':
+  dialog('ruleGoals','设置应用预期',`<p>以下三项固定要求走代理，所有方案共用。附加清单仅保留到退出。</p>
+   ${trialCore.map(name=>kv(name,routeBadge('PROXY'))).join('')}
+   <label class="trialExtra" for="trialExtra">附加应用 · 最多 13 行</label>
+   <textarea class="codeBox" id="trialExtra" autocomplete="off" spellcheck="false" placeholder="browser.exe,PROXY&#10;meeting.exe,DIRECT&#10;updater.exe,REJECT">${esc(policyPanel.extra)}</textarea>
+   <p>每行填写进程文件名、逗号和目标。清空后仅检查固定项。</p>`,
+   button('policy:accept','更新预期','check','primary'))
+  $('trialExtra').focus();break
+ case 'accept':
+  if(modalKind!=='ruleGoals')return
+  try{
+   const extra=$('trialExtra').value
+   trialExpectations(extra)
+   policyPanel.extra=extra;policyPanel.filter=0;close();draw()
+  }catch(e){$('feedback').textContent=e.message}
+  break
+ case 'plan':{
+  if(ruleUI.locked)return
+  const {patch}=currentTrial()
+  if(!patch.changes.length)return
+  const blocked=patch.shortage>0
+  policyPanel.pending={profile:currentProfile(),wire:ruleWire()}
+  dialog('ruleProtect','预览代理保护规则',`<p>只更新「${esc(currentProfile().name)}」的内存草稿。保留默认路径、其他应用和设备关联。已有停用项将重新启用。</p>
+   ${patch.changes.map(c=>kv(esc(c.name),esc(c.was)+' → 代理 · '+(c.added?'新增':'修改'))).join('')}
+   <p class="notice">${icon(blocked?'alert':'lock',16)}${blocked?'还缺 '+patch.shortage+' 个规则位置，请先整理草稿。不会部分写入。':'此操作可撤销一步，不会保存、下发规则或改变网络。'}</p>`,
+   button('policy:apply','更新草稿','check','primary',blocked))
+  break
+ }
+ case 'apply':{
+  const p=policyPanel.pending
+  if(modalKind!=='ruleProtect'||!p||ruleUI.locked)return
+  if(currentProfile()!==p.profile||ruleWire()!==p.wire){close();toast('草稿已变化，请重新预览');return}
+  const {patch}=currentTrial()
+  if(!patch.next||!patch.changes.length)return
+  policyPanel.filter=0;ruleUpdate(patch.next);toast('已更新当前草稿，网络未改变');break
+ }
+ case 'sample':{
+  const {sample,wire}=currentTrial()
+  policyPanel.pending={wire,text:JSON.stringify(sample,null,2)}
+  dialog('ruleTrialSample','匿名策略验证样本',`<p>槽位 1 至 3 固定对应三个核心应用。其余名称替换为编号。两套方案的默认路径、启用规则顺序、目标和预期仍可见。</p>
+   <pre class="codeBox" id="trialJSON" tabindex="0">${esc(policyPanel.pending.text)}</pre>
+   <p>使用随附的 lab/replay.py 离线复核。导出内容固定为此次预览。</p>`,button('policy:download','保存 JSON','save','primary'))
+  break
+ }
+ case 'download':
+  if(modalKind!=='ruleTrialSample'||!policyPanel.pending)return
+  if(demo)downloadLocal('PolicyTrial',policyPanel.pending.text,'json')
+  else send('trialcase|'+policyPanel.pending.wire)
+  break
+ }
+}
 </script>
 <script>'use strict'
 const $=id=>document.getElementById(id)
@@ -4334,7 +4538,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.17.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.18.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -4540,6 +4744,7 @@ function dialog(kind,title,body,actions=''){
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='ruleTrialSample'||modalKind==='ruleProtect')policyPanel.pending=null
  if(modalKind==='insightReport')insightUI.report=null
  if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
@@ -4607,6 +4812,7 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('policy:'))return trialPanelAction(k.slice(7))
  if(k.startsWith('insight:'))return insightAction(k.slice(8))
  if(k.startsWith('cover:'))return coverageAction(k.slice(6))
  if(k.startsWith('proxy:'))return proxyAction(k.slice(6))
@@ -4695,7 +4901,7 @@ function receive(m){
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
- case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
+ case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','ruleTrialSample','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
   resetInsights()

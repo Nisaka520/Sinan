@@ -31,9 +31,9 @@ function riskRows(index){
    !profile?missing:!fresh?'设备资料有变化，请在设备资产中核对关联。':hide?'已匹配关联草稿。':device.name+' → '+profile.name+(profilesWire()!==ruleUI.saved?'（含未保存内容）':'（本机草稿）'))
   if(fresh){
    const result=routeLookup(profile.model,profiles.control.trim())
-   add('control','控制应用',!result?'unknown':result.target==='REJECT'?'blocked':'review',
+   add('control','控制应用',!result?'unknown':result.target==='REJECT'||result.target==='DIRECT'&&isTrialCore(profiles.control.trim())?'blocked':'review',
     (hide||!result?'':profiles.control.trim()+' · ')+(!result?'请在分流接入检查填写进程名。':result.target==='REJECT'?'规则拒绝此进程，可能导致控制连接中断。':
-    result.target==='PROXY'?'试算依赖代理，尚未验证出口。':'试算为直连。不能据此确认经过小主机的代理。'))
+    result.target==='PROXY'?'试算依赖代理，尚未验证出口。':isTrialCore(profiles.control.trim())?'核心应用试算为直连，不符合代理要求。':'试算为直连。不能据此确认经过小主机的代理。'))
   }
  }
  const v6=!!state?.v6Gateway?.length

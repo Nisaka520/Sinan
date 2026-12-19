@@ -47,7 +47,7 @@ with sync_playwright() as engine:
         action('clear');assert not t.locator('.reviewRows .batchRow').count()
         action('fill');assert t.locator('.reviewRows .batchRow').count()==5
         view(3);check('preflight');shot('preflight')
-        assert status('control')=='ok' and status('engine')=='unknown' and status('names')=='ok'
+        assert status('control')=='blocked' and status('engine')=='unknown' and status('names')=='ok'
         t.fill('#controlName','UPDATER.EXE');assert status('control')=='blocked'
         t.fill('#controlName','browser.exe');assert status('control')=='review'
         t.fill('#controlName','');assert status('control')=='unknown'
@@ -55,7 +55,7 @@ with sync_playwright() as engine:
         assert status('names')=='blocked' and 'PROXY' in t.inner_text('#preflightReport')
         t.fill('#outputNames','DIRECT PROXY');assert status('names')=='ok'
         click('hide')
-        for i in (0,1,2,3):
+        for i in (0,1,2,3,4):
             view(i);check('masked')
             assert all(s not in t.inner_text('main') for s in ['日常办公','browser.exe','PROXY','专注模式','云端协作'])
             assert t.is_disabled('#profilePick')

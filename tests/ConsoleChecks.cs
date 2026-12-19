@@ -35,6 +35,7 @@ internal sealed partial class ConsoleHost {
         await Expect("!demo && state && plans[1] && which()===0 && !loading");
         TestCatalog();
         TestInsightReport();
+        TestPolicyTrial();
         TestAppRoutes();
         TestCoverageLocal();
         TestTraffic();
@@ -44,6 +45,7 @@ internal sealed partial class ConsoleHost {
         await CheckProxyPanel();
         await CheckCoveragePanel();
         await CheckInsights();
+        await CheckTrialPanel();
         await TestAssetPage();
         await TestSafetyFeatures();
         await TestSettings();
@@ -69,7 +71,7 @@ internal sealed partial class ConsoleHost {
         RestoreWindow();
         await core.ExecuteScriptAsync("act('refresh')");
         await Expect("revision===3 && !loading");
-        File.WriteAllText(Path.Combine("work","console-test.log"),"PASS native WebView2, commands, profile draft, evidence, rehearsal, counters, tray, refresh, SQLite, DPAPI, identity boundaries, proxy snapshot, application routes, traffic counters, insight reports and comparison, IPv6, UDP, trend, read-only preflight, rollback, protected backup, merge conflicts, classification, Harness and offline rules");
+        File.WriteAllText(Path.Combine("work","console-test.log"),"PASS native WebView2, commands, profile draft, evidence, rehearsal, counters, tray, refresh, SQLite, DPAPI, identity boundaries, proxy snapshot, application routes, traffic counters, insight reports, policy trial and comparison, IPv6, UDP, trend, read-only preflight, rollback, protected backup, merge conflicts, classification, Harness and offline rules");
 #endif
         Environment.ExitCode=0;exiting=true;Close();
     }
