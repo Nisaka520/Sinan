@@ -9,6 +9,8 @@ foreach($folder in @('dist/Console','work/Console-Test')){
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe','/win32icon:assets\preview.ico','/main:RouteDeckLive.ConsoleHost',
     '/resource:work\console.html,console.html','/resource:live\Inspect.ps1,Inspect.ps1','/resource:live\Status.sh,Status.sh',
+    '.\console\PathReference.cs','.\console\ExerciseReport.cs',
+    '/resource:console\ConnectionSummary.ps1,ConnectionSummary.ps1','.\console\ConnectionSummary.cs',
     '/resource:vendor\webview2\LICENSE.txt,component-license.txt','/resource:vendor\webview2\NOTICE.txt,component-notice.txt','.\console\Preferences.cs',
     '/reference:System.Web.Extensions.dll','/reference:System.Security.dll','/reference:System.Core.dll',
     '/reference:vendor\webview2\Microsoft.Web.WebView2.Core.dll','/reference:vendor\webview2\Microsoft.Web.WebView2.WinForms.dll',

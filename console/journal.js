@@ -18,10 +18,11 @@ function receiveArchive(m){
  const existing=profiles.list
  const inBoth=entries.filter(([name])=>existing.some(p=>p.name.toLowerCase()===name.toLowerCase())).length
  const removal=existing.length-inBoth
- const preview=entries.map(([name,model],i)=>{
+ const preview=entries.map(([name,model,members],i)=>{
   const found=existing.find(p=>p.name.toLowerCase()===name.toLowerCase())
-  const label=!found?tag('将新增','teal'):ruleWire(found.model)!==ruleWire(model)||name!==found.name?tag('将修改','amber'):tag('相同')
-  return `<div class="revProfile"><span>${esc(name)} ${i===selected?icon('check',15):''}</span><small>${model.rules.length} 条 · 默认${routesByName[model.fallback]}</small>${label}</div>`
+  const linksChanged=found&&found.members.join(',')!==members.join(',')
+  const label=!found?tag('将新增','teal'):ruleWire(found.model)!==ruleWire(model)||name!==found.name||linksChanged?tag('将修改','amber'):tag('相同')
+  return `<div class="revProfile"><span>${esc(name)} ${i===selected?icon('check',15):''}${linksChanged?'<small> · 关联变化</small>':''}</span><small>${model.rules.length} 条 · ${members.length} 台设备</small>${label}</div>`
  }).join('')
  const lost=existing.filter(p=>!entries.some(([name])=>name.toLowerCase()===p.name.toLowerCase())).map(p=>
   `<div class="revProfile"><span>${esc(p.name)}</span><small>仅在当前草稿中</small>${tag('将移除','red')}</div>`).join('')

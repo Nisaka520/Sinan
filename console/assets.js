@@ -97,6 +97,7 @@ function assetDetail(d){
  return `<section class="panel inspector"><div class="assetHero">${assetTitle(d)}${query}</div>
  <div class="assetMeta">${kv('地址',`<span class="number">${ip(d.host)}</span>`)}
  ${kv('分组',hide?'已隐藏':esc(d.group))}
+ ${assetPolicyRow(d)}
  ${kv('SSH 身份',button('asset:key:'+d.id,d.bound?'已绑定 · 管理':'绑定身份','lock','textBtn',hide||d.archived&&!d.bound))}
  ${d.archived?'':kv('上级设备',parent?related(parent):'无')+count(children,'下级设备')+count(d.links.map(assetFind),'额外连接')}
  ${hide?'':`<div class="assetTags">${d.tags.map(t=>tag(esc(t))).join('')||'<small>暂无标签</small>'}</div>
@@ -255,7 +256,7 @@ function assetAction(k){
 }
 function assetMessage(m){
  if(m.kind==='inventoryError'){
-  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=9)draw()}
+  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=10)draw()}
   if(modalKind.startsWith('asset')||modalKind==='report')$('feedback').textContent=m.text
   else toast(m.text)
   return
@@ -275,7 +276,7 @@ function assetMessage(m){
   }
   note(m.message,'通过');toast(m.message)
  }
- if(page>=7&&page<=9){
+ if(page>=7&&page<=10){
   draw()
   assetReveal()
  }

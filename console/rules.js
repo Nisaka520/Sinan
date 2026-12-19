@@ -76,7 +76,7 @@ function receiveRules(m){
   if(m.kind==='ruleNotice'){
    journal.rollback=null
    ruleUI.legacy=false
-   if(m.saved===profilesWire())for(const p of profiles.list){p.base=cloneRules(p.model);p.original=p.name}
+   if(m.saved===profilesWire())for(const p of profiles.list){p.base=cloneRules(p.model);p.original=p.name;p.originalMembers=p.members.join(',')}
   }
  }
  if(m.text){note(m.text,m.saved?'通过':'警告');toast(m.text)}

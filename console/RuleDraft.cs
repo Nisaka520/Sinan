@@ -48,18 +48,23 @@ internal static class RuleCollection {
     const int Limit=12;
     static readonly byte[] Context=Encoding.UTF8.GetBytes("RouteDeck/ProcessDraft/2");
     static readonly Regex Title=new Regex(@"\A[a-zA-Z0-9\u4e00-\u9fff _().（）-]{1,24}\z",RegexOptions.CultureInvariant);
-    internal static int Validate(string raw){
-        Catalog.Check(raw!=null&&raw.Length<=38000,"方案内容过长。");
+    internal static int Validate(string raw,bool linked=false){
+        Catalog.Check(raw!=null&&raw.Length<=(linked?54000:38000),"方案内容过长。");
         string[] lines=raw.Split('\n');
         int index;
         Catalog.Check(lines.Length>=2&&lines.Length<=Limit+1&&Int32.TryParse(lines[0],out index)&&index>=0&&
             index<lines.Length-1&&index.ToString()==lines[0],"方案数量或选择无效。");
         var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var owners=new HashSet<string>();
         for(int i=1;i<lines.Length;i++){
             string[] parts=lines[i].Split('\t');
-            Catalog.Check(parts.Length==2&&Title.IsMatch(parts[0])&&parts[0].Trim()==parts[0]&&names.Add(parts[0]),
+            Catalog.Check((parts.Length==2||linked&&parts.Length==3)&&Title.IsMatch(parts[0])&&parts[0].Trim()==parts[0]&&names.Add(parts[0]),
                 "方案名称无效或重复。");
             RuleDraft.Validate(parts[1]);
+            if(parts.Length==3)foreach(var token in parts[2].Split(',')){
+                Catalog.Check(Regex.IsMatch(token,@"\A[0-9a-f]{32}@[1-9][0-9]{0,14}\z")&&
+                    owners.Add(token.Substring(0,32))&&owners.Count<=Catalog.Max,"设备关联无效、重复或超过容量。");
+            }
         }
         return lines.Length-1;
     }

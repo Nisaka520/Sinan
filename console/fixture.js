@@ -53,7 +53,7 @@ window.sampleDeck=(()=>{
   }
   if(cmd.startsWith('inv:'))return window.assetSample(cmd,emit)
   let [op,...args]=cmd.split('|')
-  const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
+ const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last',reference:['match',...plans.map(p=>p.gateway!==state.active[0].gateway?'gateway':p.dns.join()!==state.dns.join()?'dns':'match')]})
   if(op==='ready'){
    ruleUI.model=parsePolicy('rules:\n  - PROCESS-NAME,browser.exe,PROXY\n  - PROCESS-NAME,meeting.exe,DIRECT\n  - PROCESS-NAME,sync.exe,PROXY\n  - PROCESS-NAME,updater.exe,REJECT\n  - MATCH,DIRECT',0)
    ruleUI.trial='browser.exe'
@@ -64,16 +64,19 @@ window.sampleDeck=(()=>{
    ])
    profiles.batch='browser.exe\nmeeting.exe\nsync.exe\nupdater.exe\nmusic.exe\neditor.exe'
    profiles.outputs=['PROXY','DIRECT, PROXY']
+   window.assetSample('inv:read',emit)
+   const attach=(i,end)=>profiles.list[i].members.push(deviceToken(book.devices.find(d=>d.host==='192.0.2.'+end)))
+   attach(0,50);attach(0,57);attach(1,1);attach(2,81)
    remember('0\n日常办公\tDIRECT|1,meeting.exe,DIRECT',Date.now()-7200000)
    remember(profilesWire().split('\n').slice(0,3).join('\n'),Date.now()-3600000)
    remember(profilesWire(),Date.now())
    emit({kind:'ruleDraft',versions:metadata(),saved:profilesWire()})
-   window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()
    const meter=()=>emit({kind:'meter',samples:[...buf],revision})
    meter();setInterval(()=>{measure();meter()},1000)
-  }else if(op==='refresh')setTimeout(()=>config(false),350)
+  }else if(op==='observe')emit({kind:'connections',revision,summary:{counts:[6,0,1,0,0],more:0,peer:'different'}})
+  else if(op==='refresh')setTimeout(()=>config(false),350)
   else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
   else if(op==='probeChat'||op==='probeApi')setTimeout(()=>emit({kind:'health',revision,result:'模拟可达',ok:true}),420)
   else if(op==='evidence')emit({kind:'evidence',name:'以太网 2',gateway:'192.0.2.1',dns:['192.0.2.1']})

@@ -3,28 +3,28 @@ const profiles={list:[],index:0,view:0,compare:-1,all:false,batch:'',outputs:[''
 const cloneRules=d=>({rules:d.rules.map(r=>({...r})),fallback:d.fallback})
 const currentProfile=()=>profiles.list[profiles.index]
 const blankRules=()=>({rules:[],fallback:'DIRECT'})
-function newProfile(name,model){
- return {name,original:name,model:cloneRules(model),base:cloneRules(model),past:null}
+function newProfile(name,model,members=[]){
+ return {name,original:name,model:cloneRules(model),base:cloneRules(model),past:null,members:[...members],originalMembers:members.join(',')}
 }
 function installProfiles(index,pairs){
- profiles.list=pairs.map(([name,d])=>newProfile(name,validPolicy(d)))
+ profiles.list=pairs.map(([name,d,members])=>newProfile(name,validPolicy(d),members))
  profiles.index=index;profiles.compare=profiles.list.findIndex((_,i)=>i!==index)
 }
 installProfiles(0,[['默认方案',blankRules()]])
 function parseProfiles(text){
  const [selected,...items]=text.split('\n')
  return [Number(selected),items.map(line=>{
-  const [name,wire]=line.split('\t')
+  const [name,wire,refs]=line.split('\t')
   const [fallback,...rules]=wire.split('|')
   return [name,{fallback,rules:rules.map(item=>{
    const [enabled,name,target]=item.split(',')
    return {name,target,enabled:enabled==='1'}
-  })}]
+  })},refs?refs.split(','):[]]
  })]
 }
 function loadProfiles(text){installProfiles(...parseProfiles(text))}
 function profilesWire(){
- return [profiles.index,...profiles.list.map(p=>p.name+'\t'+ruleWire(p.model))].join('\n')
+ return [profiles.index,...profiles.list.map(p=>p.name+'\t'+ruleWire(p.model)+(p.members.length?'\t'+p.members.join(','):''))].join('\n')
 }
 function pickProfile(index,reference=profiles.index){
  profiles.index=index
@@ -35,12 +35,13 @@ function pickProfile(index,reference=profiles.index){
 function profileBar(){
  const p=currentProfile()
  const options=profiles.list.map((x,i)=>[String(i),hide?'方案 '+(i+1):x.name])
- const changed=p.name!==p.original||ruleWire(p.base)!==ruleWire()
+ const changed=p.name!==p.original||ruleWire(p.base)!==ruleWire()||p.originalMembers!==p.members.join(',')
  const title=ruleUI.legacy?'待迁移':changed?'已修改':''
  return `<div class="profileBar"><span class="profileLabel">方案</span>
   <select id="profilePick" aria-label="当前分流方案" ${hide?'disabled':''}>${assetOptions(options,String(profiles.index))}</select>
   ${button('profile:manage','管理','settings','',hide)}
   ${button('archive:list','历史','history','',hide||ruleUI.locked)}
+  ${button('link:list',hide?'设备':'设备 '+p.members.length,'dns','memberBtn',hide||ruleUI.locked)}
   ${title?tag(title,'amber'):''}
   <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查'],'profile:view:',profiles.view)}
  </div>${ruleUI.locked?'<div class="warning">本机方案无法读取。为保留原文件，本次禁止保存。</div>':''}`
@@ -49,7 +50,7 @@ function manageProfiles(){
  const p=currentProfile(),limit=profiles.list.length>=12
  dialog('ruleManage','管理分流方案',
   `<div class="profileManage">${kv('当前方案',esc(p.name))+kv('方案容量',profiles.list.length+' / 12')}
-  <p>每套方案单独保留规则、默认路径和一步撤销记录。切换方案仅切换编辑内容，不改变网络。</p>
+  <p>每套方案单独保留规则、默认路径和一步撤销记录。重命名保留关联，复制不会带入设备。</p>
   <div class="profileButtons">${button('profile:new','新建空白','plus','',limit)}${button('profile:copy','复制当前','files','',limit)}
   ${button('profile:rename','重命名','edit')}${button('profile:delete','删除当前','','dangerText',profiles.list.length===1)}</div>
   <p>${demo?'演练版本仅在当前页面保留更改。':'更改只在点击「保存全部」并确认后写入本机，包含删除操作。'}</p></div>`)
@@ -78,7 +79,7 @@ function profileAction(key){
   profiles.list.push(newProfile(name,what==='copy'?p.model:blankRules()))
   profiles.view=0;pickProfile(profiles.list.length-1);break
  }
- case 'delete':if(profiles.list.length>1)dialog('ruleDelete','删除当前方案',kv('即将删除',esc(p.name))+
+ case 'delete':if(profiles.list.length>1)dialog('ruleDelete','删除当前方案',kv('即将删除',esc(p.name))+kv('同时解除设备关联',p.members.length+' 条')+
   '<p>该方案和未保存的修改将从本次编辑中移除，其他方案不受影响。此操作无法在编辑器内撤销。</p>',button('profile:remove','确认删除','','dangerText'));break
  case 'remove':
   if(modalKind!=='ruleDelete'||profiles.list.length===1)return

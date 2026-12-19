@@ -62,7 +62,9 @@ internal sealed partial class ConsoleHost:Form {
             if(File.Exists(DraftFile))File.Delete(DraftFile);
             if(File.Exists(RuleFile))File.Delete(RuleFile);
             if(File.Exists(JournalFile))File.Delete(JournalFile);
+            if(File.Exists(OldJournalFile))File.Delete(OldJournalFile);
             if(File.Exists(PreferenceFile))File.Delete(PreferenceFile);
+            if(File.Exists(ReferenceFile))File.Delete(ReferenceFile);
         };
         ShowInTaskbar=false;Opacity=0;
 #endif
@@ -118,9 +120,9 @@ internal sealed partial class ConsoleHost:Form {
             if(e.Source!="about:blank")return;
             string cmd;
             try{cmd=e.TryGetWebMessageAsString();}catch{return;}
-            if(String.IsNullOrEmpty(cmd)||cmd.Length>38006)return;
+            if(String.IsNullOrEmpty(cmd)||cmd.Length>54006)return;
             int limit=cmd.StartsWith("inv:",StringComparison.Ordinal)?8192:cmd.StartsWith("report|",StringComparison.Ordinal)?1024:
-                      cmd.StartsWith("batch|",StringComparison.Ordinal)?16000:cmd.StartsWith("draft|",StringComparison.Ordinal)?38006:256;
+                      cmd.StartsWith("batch|",StringComparison.Ordinal)?16000:cmd.StartsWith("draft|",StringComparison.Ordinal)?54006:256;
             if(cmd.Length>limit)return;
             // Dispatch after the WebView callback returns. Native modal dialogs require a free message loop.
             BeginInvoke((Action)(async delegate{try{await Dispatch(cmd);}catch{Error("未能完成操作，请刷新后重试。");}}));
@@ -144,7 +146,8 @@ internal sealed partial class ConsoleHost:Form {
 #else
         var snapshot=Vault.Exists("pending")?"pending":Vault.Exists("last")?"last":"";
 #endif
-        Emit(new{kind="config",revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot});
+        var reference=PathReference.Inspect(ReferenceFile,s,plans);
+        Emit(new{kind="config",revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot,reference});
     }
     async Task RefreshData(){
         if(loading||probing){Error("当前操作还未完成。");return;}
@@ -234,6 +237,14 @@ internal sealed partial class ConsoleHost:Form {
             return;
         }
         if(!ready)return;
+        if(command=="observe"){await Observe();return;}
+        if(command.StartsWith("pin|",StringComparison.Ordinal)){await PinCurrent(command.Substring(4));return;}
+        if(command.StartsWith("exercise|",StringComparison.Ordinal)){
+#if !DECKTEST
+            SaveExercise(command);
+#endif
+            return;
+        }
         if(command.StartsWith("prefs|",StringComparison.Ordinal)){SavePreferences(command.Substring(6));return;}
         if(command=="notices"){ReadNotices();return;}
         if(command=="release"){
@@ -305,6 +316,9 @@ internal sealed partial class ConsoleHost:Form {
                 }
             }else if(command=="probeChat"||command=="probeApi"){
                 if(probing)return;
+                if(PathReference.Inspect(ReferenceFile,state,plans)[0]!="unset"){
+                    Error("已设置保护路径，控制台不执行直连入口检测。");return;
+                }
                 if(!Ask("通过已选 IPv4 地址直接检查 "+Health.Host(command=="probeApi")+" 的 HTTPS 入口？\n\n仅发送未认证 HEAD 请求，不使用模型凭据。","枢径  /  手动检测")){
                     Emit(new{kind="health",revision});return;
                 }

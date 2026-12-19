@@ -17,6 +17,8 @@ node_modules/
 *.db-*
 *.rdassets
 rule-history.bin
+linked-history.bin
+protected-route.bin
 rulesets.bin
 rules.bin
 preferences.v1

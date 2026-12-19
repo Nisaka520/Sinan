@@ -50,10 +50,10 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.10.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.11.0</span>`
 }
 function heading(){
- const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
+ const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
  page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -66,6 +66,7 @@ function panelHead(title,right='',subtitle=''){
 function banner(){
  if(snapshot==='pending')return `<div class="warning">${icon('alert')}存在待核对的恢复快照。请先核对原配置。${button('rescue','查看救援','right','plain')}</div>`
  if(!loading&&!state)return `<div class="warning">${icon('alert')}未能读取默认接口。请核对网卡和默认路由后刷新。${button('refresh','重试','reload','plain')}</div>`
+ if(!loading&&noDirect()&&reference[0]!=='match')return `<div class="warning">${icon('alert')}${pinText[reference[0]]}。请先核对工作路径。${button('risk:open','查看风险','shield','plain')}</div>`
  if(state&&problem)return `<div class="warning soft">${icon('info')}${esc(problem)}</div>`
  return ''
 }
@@ -76,14 +77,15 @@ function chain(){
   ['router','已配置路径',s?path():'等待网卡',gw.length?'网关　'+list(gw,' / '):'未读取默认网关',tone,'adapter'],
   ['dns','IPv4 DNS',ip(s?.dns[0]),s?.dns.length>1?'备用　'+list(s.dns.slice(1),' / '):s?'无备用服务器':'等待配置','teal','adapter'],
   ['topo','IPv6 路由',s?.v6Gateway.length?'已有默认路由':s?'无默认路由':'待读取','未托管 · 保持不变','muted','adapter'],
-  ['globe','服务入口',probing?'检测中':health?health.text:'尚未检测',health?date(health.time)+' · '+(api?'API':'ChatGPT'):(api?'api.openai.com':'chatgpt.com'),health?(health.ok?'teal':'red'):'muted','page5']
+  noDirect()?['shield','工作路径',pinText[reference[0]],s?.v6Gateway.length?'IPv6 另有路径 · 需核对':'IPv4 网关和 DNS',reference[0]==='match'?'teal':'red','risk:open']:
+   ['globe','服务入口',probing?'检测中':health?health.text:'尚未检测',health?date(health.time)+' · '+(api?'API':'ChatGPT'):(api?'api.openai.com':'chatgpt.com'),health?(health.ok?'teal':'red'):'muted','page5']
  ]
  return `<section class="panel signals">${endpoints.map(([symbol,title,value,sub,col,action],i)=>`<button type="button" data-act="${action}" class="signal ${col}" ${!state&&i<3?'disabled':''}>
  <div><span class="signalIcon">${icon(symbol,18)}</span>${title}<em>0${i+1}</em></div>
  <strong class="${i===1?'number':''}">${value}</strong><small>${sub}</small></button>`).join('')}</section>`
 }
 function routes(){
- return `<section class="panel routes">${panelHead('本机路径',button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
+ return `<section class="panel routes">${panelHead('本机路径',button('risk:open','风险评估','shield','textBtn')+button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
  <div class="routeList">${plans.map((p,i)=>{
   const active=match(p),col=i?'amber':'teal',label=active?'当前配置':p?'预检演练':'配置方案'
   return `<article class="route ${col} ${active?'active':''}"><div class="routeTop"><span class="routeIcon">${icon(i?'linux':'router',21)}</span><h3>${names[i]}</h3>${active?tag(icon('check',13)+'当前',col):''}</div>
@@ -215,11 +217,12 @@ function linux(){
  <div class="hint">${icon('lock',16)}${demo?'使用内置样本，不发起 SSH 连接。':'在独立窗口核对地址，点击「查询一次」才会连接。无远程写入权限。'}</div>`
 }
 function safety(){
- return `<section class="panel content">${panelHead('服务入口检查',button('probe',probing?'检测中':'检测入口','radar','primary',probing||!state||loading))}
+ return protectionPanel()+connectionPanel()+`<section class="panel content">${panelHead('服务入口检查',button('probe',noDirect()?'直连检测已停用':probing?'检测中':'检测入口','radar','primary',noDirect()||probing||!state||loading))}
  ${kv('本次检测目标',seg(['ChatGPT','OpenAI API'],'api',api?1:0))}${kv('HTTPS 地址',api?'api.openai.com':'chatgpt.com')}
  ${kv('检测结果',probing?'检测中':health?esc(health.text)+'　'+date(health.time):'尚未检测')}
- <p>${demo?'当前仅模拟入口响应。':'手动检测前会请求确认。请求通过当前网卡的 IPv4 地址直连，不带账号、口令或令牌。'}入口可达不能证明模型可以回复。</p></section>
+ <p>${demo?'当前仅模拟入口响应。':noDirect()?'已记录保护路径，控制台不会直接请求服务入口。':'手动检测前会请求确认。请求通过当前网卡的 IPv4 地址直连，不带账号、口令或令牌。'}入口可达不能证明模型可以回复。</p></section>
  <section class="panel content">${panelHead('断网自救',button('drill','失联演练','play','')+button('rescue','离线救援','rescue',''),tag('开发保护已锁定','teal'))}
+ ${kv('本次演练',button('drillReport','演练报告 · '+drillHistory.length,'log','textBtn',!drillHistory.length))}
  ${kv('网络写入','已从开发版移除') }${kv('配置快照',snapshot==='pending'?'待核对':snapshot==='last'?'已有历史快照':'尚无快照')}
  ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
 }
@@ -259,10 +262,11 @@ function dialog(kind,title,body,actions=''){
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
  if(modalKind==='ruleBatch'||modalKind==='ruleCase')journal.exported=null
  if(modalKind==='drill'){
-  if(exerciseState)endDrill('主动退出演练')
+  if(exerciseState)endDrill('closed')
   stopDrill()
  }
  if($('modal').open)$('modal').close()
@@ -297,6 +301,7 @@ function rehearsal(i){
  dialog('trial','预检演练 · '+names[i],
  `<p class="notice">${icon('shield',16)}使用配置副本演练，不修改网关、DNS 或 IPv6。</p>
  ${delta('网关',list(state.active.map(x=>x.gateway)),ip(p.gateway))}${delta('DNS',list(state.dns),list(p.dns))}
+ <div class="trialRisk">${riskLabel(riskRows(i+1))}<span>${pinText[reference[i+1]]}</span>${button('risk:tab:'+(i+1),'查看风险','right','textBtn')}</div>
  <div class="fault"><label>模拟中断点 <select id="fault"><option value="0">完整切换后撤销</option></select></label><label><input type="checkbox" id="separate"> 路由表分步生效</label></div><div id="steps">正在演练…</div>`)
  $('fault').onchange=runTrial;$('separate').onchange=()=>{$('fault').value='0';runTrial()}
  runTrial()
@@ -322,6 +327,8 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('link:'))return linkAction(k.slice(5))
+ if(k.startsWith('risk:'))return riskAction(k.slice(5))
  if(k.startsWith('pref:'))return prefAction(k.slice(5))
  if(k.startsWith('archive:'))return archiveAction(k.slice(8))
  if(k.startsWith('profile:'))return profileAction(k.slice(8))
@@ -340,9 +347,13 @@ function act(k){
  case 'drill':drill();break
  case 'startDrill':beginDrill();break
  case 'keepDrill':keepDrill();break
- case 'undoDrill':endDrill('主动撤销');break
+ case 'undoDrill':endDrill('cancelled');break
+ case 'drillReport':openDrillReport();break
+ case 'drillExport':exportDrillReport();break
+ case 'drillClear':if(!exerciseState&&drillHistory.length)dialog('drillClear','清空演练报告','<p>清空本次会话中保留的演练报告。已导出的文件和运维日志不受影响。</p>',button('drillPurge','确认清空','','dangerText'));break
+ case 'drillPurge':if(modalKind==='drillClear'){drillHistory.length=0;close();draw()};break
  case 'min':case 'max':case 'close':send(k);break
- case 'refresh':if(!loading&&!probing){loading=true;health=null;draw();send('refresh')}break
+ case 'refresh':if(!loading&&!probing&&!observing){loading=true;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
  case 'hide':hide=!hide;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
@@ -354,6 +365,7 @@ function act(k){
  case 'import':if(hide){toast('请先关闭地址遮罩再导入');break}send('import');break
  case 'ssh':send('linux');break
  case 'probe':
+  if(noDirect())return toast('已记录保护路径，不执行直连检测。')
   if(!state||loading||probing)return
   probing=true;draw();send(api?'probeApi':'probeChat');break
  case 'pause':paused=!paused;hover=-1;draw();break
@@ -365,12 +377,20 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'pathSaved':reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break
+ case 'connections':
+  observing=false
+  observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
+  if(page===5)draw()
+  break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
- case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
+ case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
+  observation=null
+  reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}
   if(m.saved)service=null

@@ -1,0 +1,50 @@
+.assetMeta .assetPolicy{white-space:normal;overflow-wrap:anywhere;text-align:right}
+.memberSelect,.memberLine,.riskTabs,.riskLine,.trialRisk,.resultActions,.runHead,.recordMenu{display:flex;align-items:center;gap:12px}
+.memberSelect,.riskTabs,.riskLine,.resultActions,.recordMenu{justify-content:space-between}
+.memberSelect{margin:14px 0;color:var(--text-secondary)}
+.memberSelect select{max-width:77%;text-overflow:ellipsis}
+.memberList,.riskList,.checksList{max-height:min(335px,38vh);overflow:auto;scrollbar-width:thin}
+.memberLine{padding:10px 0;border-bottom:1px solid var(--line)}
+.memberLine>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.memberLine small{display:block;margin-top:3px}
+.memberLine button{padding-inline:5px}
+.riskLine{margin:13px 0;color:var(--text-secondary);font-size:12px;flex-wrap:wrap;gap:6px}
+.riskList,.checksList{border-radius:6px;border:1px solid var(--line);background:var(--section)}
+.riskRow{display:grid;grid-template-columns:86px minmax(0,1fr) 70px;align-items:center;gap:10px;padding:12px 14px;font-size:12px}
+.riskRow+.riskRow{border-top:1px solid var(--line)}
+.riskRow>span:nth-child(2){line-height:1.7;color:var(--text-secondary);overflow-wrap:anywhere}
+.riskRow .tag{justify-content:center}
+.trialRisk{margin:7px 0;font-size:12px;color:var(--text-secondary)}
+.trialRisk button{margin-left:auto}
+@media(max-width:1210px){
+ .profileBar{gap:7px}
+ .profileBar>.seg button{padding-inline:9px}
+ .profileBar>button{padding-inline:8px}
+ .profileBar .tag{display:none}
+}
+@media(max-width:970px){
+ .profileBar>button .icon{display:none}
+ .profileBar>.seg button{padding-inline:6px}
+ .profileBar .profileLabel{display:none}
+}
+
+.runHead .scenario{flex:1;justify-content:start}
+.runHead select,.recordMenu select{max-width:75%;text-overflow:ellipsis}
+.runSummary,.checkLine{display:flex;align-items:center;gap:12px;padding:12px}
+.checkLine+.checkLine{border-top:1px solid var(--line)}
+.runSummary{padding:20px 0 13px}
+.runSummary small,.checkLine .tag{margin-left:auto}
+.checkLine time{color:var(--text-muted);font-size:12px;min-width:81px}
+.checkLine{font-size:12px}
+.drillData{margin-top:14px}
+.drillData summary{cursor:pointer;color:var(--text-secondary)}
+.drillData pre{max-height:180px;user-select:text}
+
+
+.obsSummary,.obsCards{display:flex;align-items:center;gap:12px}
+.obsSummary{justify-content:space-between;border-top:1px solid var(--line);padding:11px 0}
+.obsCards{gap:0;background:var(--section);border-radius:6px;padding:12px 0;margin-bottom:10px}
+.obsCards>div{flex:1;text-align:center;border-right:1px solid var(--line)}
+.obsCards>div:last-child{border:none}
+.obsCards b{display:block;margin-top:4px;font:600 19px var(--font-mono)}
+.obsCards>div:first-child b{color:#46c0ae}

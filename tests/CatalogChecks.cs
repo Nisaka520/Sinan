@@ -241,6 +241,70 @@ internal sealed partial class ConsoleHost {
             foreach(string suffix in new[]{".db","-copy.db",".rdassets",".draft",".sets",".history"})if(File.Exists(path+suffix))File.Delete(path+suffix);
         }
     }
+    async Task TestSafetyFeatures(){
+        var core=view.CoreWebView2;
+        string[] cases={"exercise|0|loss|2200|500,2000","exercise|1|confirmed|4022|550,2000,3500",
+            "exercise|2|final_failure|2300|500,2000","exercise|3|parent_exit|2210|500,2000",
+            "exercise|4|timeout|20100|510,2000","exercise|1|closed|18|","exercise|2|cancelled|610|600"};
+        foreach(var wire in cases){
+            var text=Encoding.UTF8.GetString(ExerciseFile(wire));
+            RequireTest(text.Contains("\"simulated\":true")&&text.Contains("RouteDeck.Drill/1")&&
+                !text.Contains(".exe")&&!text.Contains("192.0.2."),"simulated report schema");
+        }
+        foreach(var wire in new[]{"exercise|0|loss|1800|500","exercise|1|confirmed|2200|500,2000",
+            "exercise|3|confirmed|2120|500,2000","exercise|4|timeout|19999|","exercise|2|confirmed|2200|500,2000",
+            "exercise|0|confirmed|2300|500,2000","exercise|4|closed|110|500","exercise|4|closed|900|450",
+            "exercise|4|timeout|20100|20000","exercise|4|closed|8000|500,5000,4000","exercise|4|name|0|",
+            "exercise|4|closed|0||anything","exercise|0|cancelled|3000|500,2000"})Reject(()=>ExerciseFile(wire));
+        await core.ExecuteScriptAsync("act('page5');act('drill');$('scenario').value='2';act('startDrill');exerciseState.t-=550;tickDrill();exerciseState.t-=1600;tickDrill();act('keepDrill');act('drillReport')");
+        await Expect("drillHistory[0].reason==='final_failure' && $('drillJSON').textContent.includes('restored')");
+        string bridge=json.Deserialize<string>(await core.ExecuteScriptAsync("drillWire(drillHistory[0])"));
+        RequireTest(Encoding.UTF8.GetString(ExerciseFile(bridge))==json.Deserialize<string>(await core.ExecuteScriptAsync("JSON.stringify(drillHistory[0])")),"exercise preview parity");
+        await core.ExecuteScriptAsync("act('dismiss');act('page0');act('risk:open');act('risk:pin')");
+        await Expect("reference[0]==='match' && reference[1]==='match' && reference[2]==='gateway' && noDirect() && !$('modal').open");
+        await core.ExecuteScriptAsync("act('page5');act('risk:observe')");
+        await Expect("!observing && observation && observation.counts.join(',')==='3,1,1,0,0' && $('connectionSummary').innerText.includes('不同')");
+        Reject(()=>ParseSummary("9|10|20|0|0|0|same"));
+        Reject(()=>ParseSummary("0|0|1|0|0|0|untrusted"));
+        Reject(()=>ParseSummary("10|1|0|0|0|5|same"));
+        Reject(()=>ParseSummary("10|1|0|0|0|0|same|other"));
+        Reject(()=>ParseSummary("10|1|0|0|0|-1|unknown"));
+        RequireTest(!Encoding.UTF8.GetString(File.ReadAllBytes(ReferenceFile)).Contains("192.0.2."),"protected path encryption");
+        var alt=Fake.Fixture();
+        alt.dns=new[]{"192.0.2.50"};
+        RequireTest(PathReference.Inspect(ReferenceFile,alt,plans)[0]=="dns","DNS drift");
+        alt.guid=Guid.NewGuid().ToString("D");
+        RequireTest(PathReference.Inspect(ReferenceFile,alt,plans)[0]=="adapter","adapter drift");
+        alt.active=new Route[0];
+        RequireTest(PathReference.Inspect(ReferenceFile,alt,plans)[0]=="unknown","absent route");
+        var broken=File.ReadAllBytes(ReferenceFile);broken[broken.Length-1]^=1;
+        File.WriteAllBytes(ReferenceFile,broken);
+        RequireTest(PathReference.Inspect(ReferenceFile,state,plans).All(x=>x=="unreadable"),"corrupt baseline");
+        bool stopped=false;
+        try{PathReference.Capture(ReferenceFile,state);}catch(IOException){stopped=true;}
+        RequireTest(stopped&&File.ReadAllBytes(ReferenceFile).SequenceEqual(broken),"baseline never overwritten");
+        var old=new[]{RuleRevision.Make("0\n基准\tDIRECT",600),RuleRevision.Make("0\n历史\tPROXY",500)};
+        var legacy=ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(old)),Encoding.UTF8.GetBytes("RouteDeck/ProcessDraft/3"),DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(OldJournalFile,legacy);
+        File.Delete(JournalFile); // All paths in this test host are temporary fixtures.
+        ReadRules();
+        await Expect("ruleUI.legacy && journal.versions.length===2 && currentProfile().name==='基准'");
+        string token=new string('a',32)+"@123";
+        Reject(()=>RuleCollection.Validate("0\n基准\tDIRECT\t"+token));
+        Reject(()=>RuleCollection.Validate("0\n基准\tDIRECT\t"+token+"\n新\tDIRECT\t"+token,true));
+        Reject(()=>RuleCollection.Validate("0\n基准\tDIRECT\tbad",true));
+        Reject(()=>CheckNewMembers("0\n基准\tDIRECT\t"+token));
+        var ids=Enumerable.Range(1,257).Select(i=>i.ToString("x32")+"@123").ToArray();
+        RequireTest(RuleCollection.Validate("0\n基准\tDIRECT\t"+String.Join(",",ids.Take(256)),true)==1,"full reference list");
+        Reject(()=>RuleCollection.Validate("0\n基准\tDIRECT\t"+String.Join(",",ids),true));
+        await core.ExecuteScriptAsync("act('page7');act('link:edit:'+book.devices[0].id);act('link:confirm');act('rule:save')");
+        await Expect("page===10 && !ruleUI.legacy && journal.versions.length===3 && profilesWire()===ruleUI.saved && currentProfile().members.length===1");
+        RequireTest(File.ReadAllBytes(OldJournalFile).SequenceEqual(legacy)&&RuleJournal.Read(JournalFile).Last().id==old.Last().id,"old history retained");
+        await core.ExecuteScriptAsync("installProfiles(0,[['空',blankRules()]])");
+        ReadRules();
+        await Expect("memberOwner(book.devices[0].id)===0 && !membership(currentProfile().members[0]).status");
+        await core.ExecuteScriptAsync("act('page0')");
+    }
     async Task TestAssetPage(){
         var core=view.CoreWebView2;
         await Expect("book.version===0 && book.devices.length===0");

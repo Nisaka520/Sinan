@@ -699,6 +699,57 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
  .prefGrid .panelHead{gap:6px}
 }
 @media(max-width:760px){.prefGrid{grid-template-columns:minmax(0,1fr)}}
+
+.assetMeta .assetPolicy{white-space:normal;overflow-wrap:anywhere;text-align:right}
+.memberSelect,.memberLine,.riskTabs,.riskLine,.trialRisk,.resultActions,.runHead,.recordMenu{display:flex;align-items:center;gap:12px}
+.memberSelect,.riskTabs,.riskLine,.resultActions,.recordMenu{justify-content:space-between}
+.memberSelect{margin:14px 0;color:var(--text-secondary)}
+.memberSelect select{max-width:77%;text-overflow:ellipsis}
+.memberList,.riskList,.checksList{max-height:min(335px,38vh);overflow:auto;scrollbar-width:thin}
+.memberLine{padding:10px 0;border-bottom:1px solid var(--line)}
+.memberLine>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.memberLine small{display:block;margin-top:3px}
+.memberLine button{padding-inline:5px}
+.riskLine{margin:13px 0;color:var(--text-secondary);font-size:12px;flex-wrap:wrap;gap:6px}
+.riskList,.checksList{border-radius:6px;border:1px solid var(--line);background:var(--section)}
+.riskRow{display:grid;grid-template-columns:86px minmax(0,1fr) 70px;align-items:center;gap:10px;padding:12px 14px;font-size:12px}
+.riskRow+.riskRow{border-top:1px solid var(--line)}
+.riskRow>span:nth-child(2){line-height:1.7;color:var(--text-secondary);overflow-wrap:anywhere}
+.riskRow .tag{justify-content:center}
+.trialRisk{margin:7px 0;font-size:12px;color:var(--text-secondary)}
+.trialRisk button{margin-left:auto}
+@media(max-width:1210px){
+ .profileBar{gap:7px}
+ .profileBar>.seg button{padding-inline:9px}
+ .profileBar>button{padding-inline:8px}
+ .profileBar .tag{display:none}
+}
+@media(max-width:970px){
+ .profileBar>button .icon{display:none}
+ .profileBar>.seg button{padding-inline:6px}
+ .profileBar .profileLabel{display:none}
+}
+
+.runHead .scenario{flex:1;justify-content:start}
+.runHead select,.recordMenu select{max-width:75%;text-overflow:ellipsis}
+.runSummary,.checkLine{display:flex;align-items:center;gap:12px;padding:12px}
+.checkLine+.checkLine{border-top:1px solid var(--line)}
+.runSummary{padding:20px 0 13px}
+.runSummary small,.checkLine .tag{margin-left:auto}
+.checkLine time{color:var(--text-muted);font-size:12px;min-width:81px}
+.checkLine{font-size:12px}
+.drillData{margin-top:14px}
+.drillData summary{cursor:pointer;color:var(--text-secondary)}
+.drillData pre{max-height:180px;user-select:text}
+
+
+.obsSummary,.obsCards{display:flex;align-items:center;gap:12px}
+.obsSummary{justify-content:space-between;border-top:1px solid var(--line);padding:11px 0}
+.obsCards{gap:0;background:var(--section);border-radius:6px;padding:12px 0;margin-bottom:10px}
+.obsCards>div{flex:1;text-align:center;border-right:1px solid var(--line)}
+.obsCards>div:last-child{border:none}
+.obsCards b{display:block;margin-top:4px;font:600 19px var(--font-mono)}
+.obsCards>div:first-child b{color:#46c0ae}
 </style>
 </head>
 <body>
@@ -856,7 +907,7 @@ window.sampleDeck=(()=>{
   }
   if(cmd.startsWith('inv:'))return window.assetSample(cmd,emit)
   let [op,...args]=cmd.split('|')
-  const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last'})
+ const config=saved=>emit({kind:'config',revision:++revision,state,plans,saved,snapshot:'last',reference:['match',...plans.map(p=>p.gateway!==state.active[0].gateway?'gateway':p.dns.join()!==state.dns.join()?'dns':'match')]})
   if(op==='ready'){
    ruleUI.model=parsePolicy('rules:\n  - PROCESS-NAME,browser.exe,PROXY\n  - PROCESS-NAME,meeting.exe,DIRECT\n  - PROCESS-NAME,sync.exe,PROXY\n  - PROCESS-NAME,updater.exe,REJECT\n  - MATCH,DIRECT',0)
    ruleUI.trial='browser.exe'
@@ -867,16 +918,19 @@ window.sampleDeck=(()=>{
    ])
    profiles.batch='browser.exe\nmeeting.exe\nsync.exe\nupdater.exe\nmusic.exe\neditor.exe'
    profiles.outputs=['PROXY','DIRECT, PROXY']
+   window.assetSample('inv:read',emit)
+   const attach=(i,end)=>profiles.list[i].members.push(deviceToken(book.devices.find(d=>d.host==='192.0.2.'+end)))
+   attach(0,50);attach(0,57);attach(1,1);attach(2,81)
    remember('0\n日常办公\tDIRECT|1,meeting.exe,DIRECT',Date.now()-7200000)
    remember(profilesWire().split('\n').slice(0,3).join('\n'),Date.now()-3600000)
    remember(profilesWire(),Date.now())
    emit({kind:'ruleDraft',versions:metadata(),saved:profilesWire()})
-   window.assetSample('inv:read',emit)
    config(false)
    for(let i=0;i<60;i++)measure()
    const meter=()=>emit({kind:'meter',samples:[...buf],revision})
    meter();setInterval(()=>{measure();meter()},1000)
-  }else if(op==='refresh')setTimeout(()=>config(false),350)
+  }else if(op==='observe')emit({kind:'connections',revision,summary:{counts:[6,0,1,0,0],more:0,peer:'different'}})
+  else if(op==='refresh')setTimeout(()=>config(false),350)
   else if(op==='linux')emit({kind:'linux',value:{kernel:'6.1.0-28-amd64',seconds:1128800,states:['运行中','未找到服务','运行中','未运行']}})
   else if(op==='probeChat'||op==='probeApi')setTimeout(()=>emit({kind:'health',revision,result:'模拟可达',ok:true}),420)
   else if(op==='evidence')emit({kind:'evidence',name:'以太网 2',gateway:'192.0.2.1',dns:['192.0.2.1']})
@@ -931,10 +985,15 @@ function icon(key,size=18){
 // Educational timeline only. Has no transport, adapter, worker or saved profile access.
 let drillTimer=null,exerciseState=null
 const situations=['切换后连续失联','短暂超时后恢复','保留前复核失败','主窗口意外退出','入口稳定，等待确认']
+const drillModes=['loss','transient','final_failure','parent_exit','stable']
+const drillReasons={timeout:'确认超时',closed:'主动退出演练',cancelled:'主动撤销',parent_exit:'模拟主进程退出',loss:'连续两次失联',final_failure:'最后一次复核失败',confirmed:'最后一次复核通过'}
+const drillHistory=[]
+let drillIndex=0
 function drill(){
  stopDrill()
  dialog('drill','断网自救演练',`<p class="notice">${icon('shield')}仅模拟保护规则，不连接服务，不改网，不创建真实快照。</p>
- <label class="scenario">失联场景 <select id="scenario">${situations.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select></label>
+ <div class="runHead"><label class="scenario">失联场景 <select id="scenario">${situations.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select></label>
+ ${button('drillReport','查看报告','log','textBtn',!drillHistory.length)}</div>
  <div class="drillBox"><div class="drillHead"><b id="drillState" role="status">等待开始</b><strong id="seconds">20 秒</strong></div>
  <progress id="bar" max="20000" value="20000" aria-label="确认时间剩余"></progress>
  <div id="drillRows"><p>从切换后完成配置回读的时刻开始。连续两次成功可模拟保留，连续两次失败将提前模拟恢复。</p></div></div>`,
@@ -947,9 +1006,10 @@ function control(key){return $('modal').querySelector('[data-act="'+key+'"]')}
 function beginDrill(){
  if(modalKind!=='drill'||exerciseState)return
  $('scenario').disabled=control('startDrill').disabled=true
+ control('drillReport').disabled=true
  control('undoDrill').disabled=false
  $('drillState').textContent='等待入口复核';$('drillRows').innerHTML=''
- exerciseState={mode:+$('scenario').value,t:performance.now(),round:0,ok:0,fail:0}
+ exerciseState={mode:+$('scenario').value,t:performance.now(),round:0,ok:0,fail:0,checks:[]}
  drillRow('模拟配置已回读，独立确认期开始。','teal')
  drillTimer=setInterval(tickDrill,100)
  tickDrill()
@@ -960,44 +1020,85 @@ function drillRow(text,col){
  $('drillRows').prepend(line)
  while($('drillRows').childElementCount>4)$('drillRows').lastChild.remove()
 }
-function endDrill(reason,keep=false){
- if(!exerciseState)return
+function endDrill(code){
+ const s=exerciseState
+ if(!s)return
+ const elapsedMs=Math.floor(performance.now()-s.t)
+ if(elapsedMs>=20000&&['closed','cancelled','confirmed','final_failure'].includes(code))code='timeout'
+ if(s.mode===3&&elapsedMs>=2200&&elapsedMs<20000)code='parent_exit'
+ const keep=code==='confirmed',reason=drillReasons[code]
+ drillHistory.unshift({schema:'RouteDeck.Drill/1',source:demo?'demo':'desktop',simulated:true,
+  scenario:drillModes[s.mode],elapsedMs,reason:code,outcome:keep?'kept':'restored',checks:s.checks,
+  finalCheck:keep?true:code==='final_failure'?false:null})
+ drillHistory.length=Math.min(10,drillHistory.length)
  let result=keep?'模拟保留完成':'已模拟恢复原配置'
  drillRow(reason+'，'+result+'。',keep?'teal':'amber')
  $('drillState').textContent=result
  $('seconds').textContent='演练结束';$('bar').value=0
  $('scenario').disabled=control('startDrill').disabled=false
+ control('drillReport').disabled=false
  control('undoDrill').disabled=control('keepDrill').disabled=true
  note('断网演练 · '+reason+'，'+result,keep?'通过':'信息')
  stopDrill()
+ if(page===5)draw()
 }
 function tickDrill(){
  let s=exerciseState
  if(!s)return
  const ms=performance.now()-s.t
- if(ms>=20000)return endDrill('确认超时')
+ if(ms>=20000)return endDrill('timeout')
  $('seconds').textContent=Math.ceil((20000-ms)/1000)+' 秒';$('bar').value=20000-ms
- if(s.mode===3&&ms>=2200)return endDrill('模拟主进程退出')
+ if(s.mode===3&&ms>=2200)return endDrill('parent_exit')
  if(ms<500+s.round*1500)return
  s.round++
- if(s.mode===0||s.mode===1&&s.round===1){
+ const passed=s.mode!==0&&(s.mode!==1||s.round!==1)
+ s.checks.push({ms:Math.floor(ms),passed})
+ if(!passed){
   s.ok=0;s.fail++
   drillRow('入口未通过，第 '+s.fail+' 次失败。','amber')
-  if(s.fail===2)return endDrill('连续两次失联')
+  if(s.fail===2)return endDrill('loss')
   $('drillState').textContent='等待重试'
  }else{
   s.ok++;s.fail=0
   drillRow('模拟入口可达，连续通过 '+s.ok+' 次。','teal')
-  if(s.ok>=2){$('drillState').textContent='可模拟保留';control('keepDrill').disabled=false}
+  if(s.ok>=2&&s.mode!==3){$('drillState').textContent='可模拟保留';control('keepDrill').disabled=false}
  }
 }
 function keepDrill(){
  let s=exerciseState
- if(!s||s.ok<2)return
- if(performance.now()-s.t>=20000)return endDrill('确认超时')
- if(s.mode===2)return endDrill('最后一次复核失败')
- if(s.mode===3&&performance.now()-s.t>=2200)return endDrill('模拟主进程退出')
- endDrill('最后一次复核通过',true)
+ if(!s||s.ok<2||s.mode===3)return
+ endDrill(s.mode===2?'final_failure':'confirmed')
+}
+
+function drillWire(r){
+ return ['exercise',drillModes.indexOf(r.scenario),r.reason,r.elapsedMs,r.checks.map(c=>c.ms).join(',')].join('|')
+}
+function openDrillReport(){
+ if(exerciseState||!drillHistory.length)return
+ dialog('drillReport','自救演练报告',`<div class="recordMenu"><select id="runSelect" aria-label="选择本次会话的演练">${drillHistory.map((r,i)=>`<option value="${i}">${i===0?'最近一次':'前 '+i+' 次'} · ${situations[drillModes.indexOf(r.scenario)]} · ${drillReasons[r.reason]}</option>`).join('')}</select>
+ ${button('drillClear','清空记录','history','textBtn')}</div><div id="runBody"></div>
+ <p>仅为模拟结果。最近 10 份报告保留到程序退出。导出不含地址、设备名、进程名、凭据或真实时间戳。</p>`,
+ button('drill','再演练','play')+button('drillExport','导出 JSON','down','primary'))
+ $('runSelect').onchange=showDrillReport
+ showDrillReport()
+}
+function showDrillReport(){
+ drillIndex=Number($('runSelect').value)
+ const r=drillHistory[drillIndex],kept=r.outcome==='kept'
+ const elapsed=n=>(n/1000).toFixed(2)+' 秒'
+ const line=(ms,title,label,tone)=>`<div class="checkLine"><time>+${elapsed(ms)}</time><span>${title}</span>${tag(label,tone)}</div>`
+ $('runBody').innerHTML=`<div class="runSummary">${tag(kept?'模拟保留':'模拟恢复',kept?'teal':'amber')}<b>${drillReasons[r.reason]}</b><small>${elapsed(r.elapsedMs)} · ${r.checks.length} 次入口检查</small></div>
+ <div class="checksList" tabindex="0">${line(0,'配置回读完成，开始 20 秒确认期','开始','teal')}
+ ${r.checks.map((c,i)=>line(c.ms,'第 '+(i+1)+' 次模拟入口检查',c.passed?'通过':'未通过',c.passed?'teal':'amber')).join('')}
+ ${r.finalCheck===null?'':line(r.elapsedMs,'保留前复核',r.finalCheck?'通过':'未通过',r.finalCheck?'teal':'red')}
+ ${line(r.elapsedMs,drillReasons[r.reason],kept?'已模拟保留':'已模拟恢复',kept?'teal':'amber')}</div>
+ <details class="drillData"><summary>预览导出字段</summary><pre id="drillJSON" class="codeBox" tabindex="0">${esc(JSON.stringify(r,null,2))}</pre></details>`
+}
+function exportDrillReport(){
+ if(modalKind!=='drillReport'||!drillHistory[drillIndex])return
+ const r=drillHistory[drillIndex]
+ if(demo)downloadLocal('Drill',JSON.stringify(r,null,2),'json')
+ else send(drillWire(r))
 }
 </script>
 <script>'use strict'
@@ -1099,6 +1200,7 @@ function assetDetail(d){
  return `<section class="panel inspector"><div class="assetHero">${assetTitle(d)}${query}</div>
  <div class="assetMeta">${kv('地址',`<span class="number">${ip(d.host)}</span>`)}
  ${kv('分组',hide?'已隐藏':esc(d.group))}
+ ${assetPolicyRow(d)}
  ${kv('SSH 身份',button('asset:key:'+d.id,d.bound?'已绑定 · 管理':'绑定身份','lock','textBtn',hide||d.archived&&!d.bound))}
  ${d.archived?'':kv('上级设备',parent?related(parent):'无')+count(children,'下级设备')+count(d.links.map(assetFind),'额外连接')}
  ${hide?'':`<div class="assetTags">${d.tags.map(t=>tag(esc(t))).join('')||'<small>暂无标签</small>'}</div>
@@ -1257,7 +1359,7 @@ function assetAction(k){
 }
 function assetMessage(m){
  if(m.kind==='inventoryError'){
-  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=9)draw()}
+  if(m.initial){book.error=m.text;book.version=-1;book.devices=[];book.status.clear();if(page>=7&&page<=10)draw()}
   if(modalKind.startsWith('asset')||modalKind==='report')$('feedback').textContent=m.text
   else toast(m.text)
   return
@@ -1277,7 +1379,7 @@ function assetMessage(m){
   }
   note(m.message,'通过');toast(m.message)
  }
- if(page>=7&&page<=9){
+ if(page>=7&&page<=10){
   draw()
   assetReveal()
  }
@@ -1490,7 +1592,7 @@ function receiveRules(m){
   if(m.kind==='ruleNotice'){
    journal.rollback=null
    ruleUI.legacy=false
-   if(m.saved===profilesWire())for(const p of profiles.list){p.base=cloneRules(p.model);p.original=p.name}
+   if(m.saved===profilesWire())for(const p of profiles.list){p.base=cloneRules(p.model);p.original=p.name;p.originalMembers=p.members.join(',')}
   }
  }
  if(m.text){note(m.text,m.saved?'通过':'警告');toast(m.text)}
@@ -1601,28 +1703,28 @@ const profiles={list:[],index:0,view:0,compare:-1,all:false,batch:'',outputs:[''
 const cloneRules=d=>({rules:d.rules.map(r=>({...r})),fallback:d.fallback})
 const currentProfile=()=>profiles.list[profiles.index]
 const blankRules=()=>({rules:[],fallback:'DIRECT'})
-function newProfile(name,model){
- return {name,original:name,model:cloneRules(model),base:cloneRules(model),past:null}
+function newProfile(name,model,members=[]){
+ return {name,original:name,model:cloneRules(model),base:cloneRules(model),past:null,members:[...members],originalMembers:members.join(',')}
 }
 function installProfiles(index,pairs){
- profiles.list=pairs.map(([name,d])=>newProfile(name,validPolicy(d)))
+ profiles.list=pairs.map(([name,d,members])=>newProfile(name,validPolicy(d),members))
  profiles.index=index;profiles.compare=profiles.list.findIndex((_,i)=>i!==index)
 }
 installProfiles(0,[['默认方案',blankRules()]])
 function parseProfiles(text){
  const [selected,...items]=text.split('\n')
  return [Number(selected),items.map(line=>{
-  const [name,wire]=line.split('\t')
+  const [name,wire,refs]=line.split('\t')
   const [fallback,...rules]=wire.split('|')
   return [name,{fallback,rules:rules.map(item=>{
    const [enabled,name,target]=item.split(',')
    return {name,target,enabled:enabled==='1'}
-  })}]
+  })},refs?refs.split(','):[]]
  })]
 }
 function loadProfiles(text){installProfiles(...parseProfiles(text))}
 function profilesWire(){
- return [profiles.index,...profiles.list.map(p=>p.name+'\t'+ruleWire(p.model))].join('\n')
+ return [profiles.index,...profiles.list.map(p=>p.name+'\t'+ruleWire(p.model)+(p.members.length?'\t'+p.members.join(','):''))].join('\n')
 }
 function pickProfile(index,reference=profiles.index){
  profiles.index=index
@@ -1633,12 +1735,13 @@ function pickProfile(index,reference=profiles.index){
 function profileBar(){
  const p=currentProfile()
  const options=profiles.list.map((x,i)=>[String(i),hide?'方案 '+(i+1):x.name])
- const changed=p.name!==p.original||ruleWire(p.base)!==ruleWire()
+ const changed=p.name!==p.original||ruleWire(p.base)!==ruleWire()||p.originalMembers!==p.members.join(',')
  const title=ruleUI.legacy?'待迁移':changed?'已修改':''
  return `<div class="profileBar"><span class="profileLabel">方案</span>
   <select id="profilePick" aria-label="当前分流方案" ${hide?'disabled':''}>${assetOptions(options,String(profiles.index))}</select>
   ${button('profile:manage','管理','settings','',hide)}
   ${button('archive:list','历史','history','',hide||ruleUI.locked)}
+  ${button('link:list',hide?'设备':'设备 '+p.members.length,'dns','memberBtn',hide||ruleUI.locked)}
   ${title?tag(title,'amber'):''}
   <span class="flex"></span>${seg(['规则编辑','差异对比','批量试算','接入检查'],'profile:view:',profiles.view)}
  </div>${ruleUI.locked?'<div class="warning">本机方案无法读取。为保留原文件，本次禁止保存。</div>':''}`
@@ -1647,7 +1750,7 @@ function manageProfiles(){
  const p=currentProfile(),limit=profiles.list.length>=12
  dialog('ruleManage','管理分流方案',
   `<div class="profileManage">${kv('当前方案',esc(p.name))+kv('方案容量',profiles.list.length+' / 12')}
-  <p>每套方案单独保留规则、默认路径和一步撤销记录。切换方案仅切换编辑内容，不改变网络。</p>
+  <p>每套方案单独保留规则、默认路径和一步撤销记录。重命名保留关联，复制不会带入设备。</p>
   <div class="profileButtons">${button('profile:new','新建空白','plus','',limit)}${button('profile:copy','复制当前','files','',limit)}
   ${button('profile:rename','重命名','edit')}${button('profile:delete','删除当前','','dangerText',profiles.list.length===1)}</div>
   <p>${demo?'演练版本仅在当前页面保留更改。':'更改只在点击「保存全部」并确认后写入本机，包含删除操作。'}</p></div>`)
@@ -1676,7 +1779,7 @@ function profileAction(key){
   profiles.list.push(newProfile(name,what==='copy'?p.model:blankRules()))
   profiles.view=0;pickProfile(profiles.list.length-1);break
  }
- case 'delete':if(profiles.list.length>1)dialog('ruleDelete','删除当前方案',kv('即将删除',esc(p.name))+
+ case 'delete':if(profiles.list.length>1)dialog('ruleDelete','删除当前方案',kv('即将删除',esc(p.name))+kv('同时解除设备关联',p.members.length+' 条')+
   '<p>该方案和未保存的修改将从本次编辑中移除，其他方案不受影响。此操作无法在编辑器内撤销。</p>',button('profile:remove','确认删除','','dangerText'));break
  case 'remove':
   if(modalKind!=='ruleDelete'||profiles.list.length===1)return
@@ -1841,10 +1944,11 @@ function receiveArchive(m){
  const existing=profiles.list
  const inBoth=entries.filter(([name])=>existing.some(p=>p.name.toLowerCase()===name.toLowerCase())).length
  const removal=existing.length-inBoth
- const preview=entries.map(([name,model],i)=>{
+ const preview=entries.map(([name,model,members],i)=>{
   const found=existing.find(p=>p.name.toLowerCase()===name.toLowerCase())
-  const label=!found?tag('将新增','teal'):ruleWire(found.model)!==ruleWire(model)||name!==found.name?tag('将修改','amber'):tag('相同')
-  return `<div class="revProfile"><span>${esc(name)} ${i===selected?icon('check',15):''}</span><small>${model.rules.length} 条 · 默认${routesByName[model.fallback]}</small>${label}</div>`
+  const linksChanged=found&&found.members.join(',')!==members.join(',')
+  const label=!found?tag('将新增','teal'):ruleWire(found.model)!==ruleWire(model)||name!==found.name||linksChanged?tag('将修改','amber'):tag('相同')
+  return `<div class="revProfile"><span>${esc(name)} ${i===selected?icon('check',15):''}${linksChanged?'<small> · 关联变化</small>':''}</span><small>${model.rules.length} 条 · ${members.length} 台设备</small>${label}</div>`
  }).join('')
  const lost=existing.filter(p=>!entries.some(([name])=>name.toLowerCase()===p.name.toLowerCase())).map(p=>
   `<div class="revProfile"><span>${esc(p.name)}</span><small>仅在当前草稿中</small>${tag('将移除','red')}</div>`).join('')
@@ -1996,7 +2100,7 @@ function settings(){
  ${kv('运维日志','仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.10.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.11.0</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>比较文件名版本与 SHA-256 清单。不会联网或安装更新，校验结果不能证明发布者身份。</p></section>
@@ -2044,7 +2148,7 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.10.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML}<div><b>枢径 RouteDeck</b><small>0.11.0　/　${demo?'浏览器演练':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。这个版本不包含网络写入功能。项目尚未发布开源许可，随附的第三方许可只适用于对应组件。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -2058,8 +2162,200 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.10.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.11.0',order:0});break
  }
+}
+
+'use strict'
+// Membership belongs to the draft, independent from device credentials and topology.
+const deviceToken=d=>d.id+'@'+d.modified
+const memberId=token=>token.split('@')[0]
+const memberOwner=id=>profiles.list.findIndex(p=>p.members.some(token=>memberId(token)===id))
+function membership(token){
+ const device=assetFind(memberId(token))
+ const status=book.version<0?'设备库未就绪':!device?'设备已移除':device.archived?'设备已归档':
+  deviceToken(device)!==token?'资料已变化':''
+ return {device,status}
+}
+function assetPolicyRow(d){
+ if(hide)return kv('分流方案','已隐藏')
+ const i=memberOwner(d.id),p=profiles.list[i],valid=p&&p.members.includes(deviceToken(d))&&!d.archived
+ if(d.archived&&!p)return ''
+ const text=p?(valid?p.name:'待核对 · '+p.name):'关联方案'
+ return kv('分流方案',button('link:edit:'+d.id,esc(text),'branch','textBtn assetPolicy',ruleUI.locked))
+}
+let pendingLink=null
+function openMembers(){
+ const current=currentProfile()
+ const list=current.members.map((token,i)=>{
+  const {device:d,status}=membership(token)
+  return `<div class="memberLine"><span>${d?assetName(d):'不可用设备 '+(i+1)}<small>${d?esc(d.group)+'　'+ip(d.host):'原记录未找到'}</small></span>
+  ${status?tag(status,'amber'):tag('已关联','teal')}
+  ${d?button('link:visit:'+d.id,'查看','right','textBtn'):''}${button('link:edit:'+memberId(token),status?'核对':'调整','edit','textBtn')}</div>`
+ }).join('')
+ const candidates=book.devices.filter(d=>!d.archived&&memberOwner(d.id)!==profiles.index)
+ dialog('ruleMembers','关联设备',kv('当前分流方案',esc(current.name))+`<div class="memberList">${list||'<p>这套方案尚未关联设备。</p>'}</div>
+ <label class="memberSelect">选择设备<select id="memberPick" ${!candidates.length?'disabled':''}>${assetOptions(candidates.map(d=>[d.id,d.name+' · '+d.group+' · '+d.host]),'')||'<option>没有可添加的设备</option>'}</select></label>
+ <p>每台设备只关联一套方案。只在本机管理草稿，保存前可调整。不会下发规则、连接设备或改变网络。</p>`,
+ button('link:assets','设备资产','dns')+button('link:choose','确认关联…','plus','primary',!candidates.length))
+}
+function editMember(id,requested){
+ const d=assetFind(id),old=memberOwner(id)
+ if(!d&&old<0)return
+ const token=profiles.list[old]?.members.find(t=>memberId(t)===id)
+ const status=token?membership(token).status:''
+ const available=d&&!d.archived&&book.version>=0
+ const options=[['-1','不关联']].concat(available?profiles.list.map((p,i)=>[String(i),p.name]):[])
+ const choice=available?(requested??(old<0?profiles.index:old)):-1
+ pendingLink={id,version:book.version,old,wire:profilesWire()}
+ dialog('ruleLink','设备与分流方案',kv('设备',d?assetName(d):'原设备已移除')+
+  (d?kv('分组与地址',esc(d.group)+'　'+ip(d.host)):'')+
+  kv('原关联',old<0?'无':esc(profiles.list[old].name))+
+  (status?`<div class="warning">${status}。${available?'请核对后重新确认。':'可解除旧关联。'}</div>`:'')+
+  `<label class="memberSelect">目标方案<select id="memberChoice">${assetOptions(options,String(choice))}</select></label>
+  <p id="memberAdvice"></p><p>确认只修改编辑区。${demo?'点击「暂存版本」保留到本页刷新。':'需在「代理分流」点击「保存全部」才写入本机。'}不会连接或操作设备。</p>`,
+  (old<0?'':button('link:show','查看原方案','branch'))+button('link:confirm','更新草稿','check','primary'))
+ const update=()=>{
+  const next=Number($('memberChoice').value)
+  control('link:confirm').disabled=old===next&&(!status||next<0)
+  $('memberAdvice').textContent=next<0?(old<0?'此设备尚未关联。':'将解除与原方案的关联。'):
+   old>=0&&next!==old?'这会将设备从原方案移到新方案。':status?'重新确认当前设备资料后，关联才能参与风险评估。':'按设备记录关联，改名不会改变方案归属。'
+ }
+ $('memberChoice').onchange=update;update()
+}
+function visitProfile(index){
+ if(!profiles.list[index])return
+ close();profiles.view=0
+ if(profiles.index!==index)pickProfile(index)
+ go(10)
+}
+function linkAction(key){
+ if(hide||ruleUI.locked)return
+ const [action,id]=key.split(':')
+ const task=pendingLink
+ switch(action){
+ case 'list':openMembers();break
+ case 'assets':close();assetReset();book.bin=false;go(7);break
+ case 'visit':{
+  const d=assetFind(id)
+  if(!d)return
+  close();assetReset();book.pick=id;book.bin=d.archived;go(7);assetReveal();break
+ }
+ case 'choose':if(modalKind==='ruleMembers'&&$('memberPick').value)editMember($('memberPick').value,profiles.index);break
+ case 'edit':editMember(id);break
+ case 'show':if(modalKind==='ruleLink'&&task)visitProfile(task.old);break
+ case 'confirm':{
+  if(modalKind!=='ruleLink'||!task||control('link:confirm').disabled)return
+  if(task.version!==book.version||task.wire!==profilesWire())return $('feedback').textContent='数据已更新，请重新核对。'
+  const next=Number($('memberChoice').value),d=assetFind(task.id)
+  if(next!==-1&&(!profiles.list[next]||!d||d.archived))return
+  const count=profiles.list.reduce((n,p)=>n+p.members.length,0)
+  if(task.old<0&&next>=0&&count>=256)return $('feedback').textContent='请先清理失效的设备关联。'
+  if(task.old>=0){
+   const p=profiles.list[task.old]
+   p.members=p.members.filter(token=>memberId(token)!==task.id)
+  }
+  if(next>=0)profiles.list[next].members.push(deviceToken(d))
+  visitProfile(next>=0?next:task.old)
+  toast(next>=0?'关联已写入草稿，请核对后保存':'已从草稿解除关联，请核对后保存')
+  break
+ }
+ }
+}
+
+'use strict'
+let reference=['unset','unset','unset'],riskTab=0
+const pinText={match:'与保护基准一致',gateway:'偏离保护网关',dns:'DNS 顺序偏离基准',adapter:'默认网卡已变化',unknown:'无法核实当前路径',unreadable:'保护基准不可读',unset:'暂未记录保护路径'}
+const noDirect=()=>!demo&&reference[0]!=='unset'
+const currentRoute=()=>state?.active.length===1?{gateway:state.active[0].gateway,dns:state.dns}:null
+function riskRows(index){
+ const rows=[],p=index?plans[index-1]:currentRoute(),pin=reference[index]
+ const add=(id,title,status,detail)=>rows.push({id,title,status,detail})
+ const valid=!loading&&!!state&&!problem&&state.active.length===1
+ add('reference','保护路径',pin==='match'?'ok':pin==='unset'?'unknown':'blocked',
+  (pinText[pin]||pinText.unknown)+(pin==='gateway'?'。该路径可能绕开小主机，保留当前配置。':pin==='dns'?'。请核对小主机是否仍为首选解析器。':pin==='match'?'。仅核对网卡、IPv4 网关和 DNS 顺序。':'。'))
+ if(index&&reference[0]!=='unset'&&reference[0]!=='match')add('baseline','当前网络','blocked','当前路径无法匹配保护基准。请先在总览刷新核对。')
+ add('snapshot','恢复快照',snapshot==='pending'?'blocked':loading?'unknown':'ok',
+  snapshot==='pending'?'有待处理的恢复快照，请优先查看离线救援。':loading?'快照尚未就绪。':'没有待处理的恢复快照。')
+ add('adapter','网卡与路由',loading?'unknown':valid?'ok':'blocked',loading?'网卡正在刷新。':valid?'当前为单一活动 IPv4 默认路由。':problem||'没有可核对的单一 IPv4 默认路由。')
+ if(!p)add('target','路径资料','blocked',index?'还没有保存这条方案。':'当前路径未就绪。')
+ if(p){
+  const dns=p.dns,orig=state?.dns||[],moved=state?.active[0]?.gateway!==p.gateway
+  const order=dns.join()!==orig.join()
+  const diff=order?dns.slice().sort().join()===orig.slice().sort().join()?'仅顺序变化':'地址清单变化':'顺序不变'
+  if(index&&valid)add('gateway','网关变更',moved?'review':'ok',moved?'下一跳将变化，现有连接可能中断。':'IPv4 默认网关不变。')
+  const bad=!dns.length||new Set(dns).size!==dns.length
+  add('dns','DNS',bad?'blocked':order||dns.length===1?'review':'ok',bad?'解析地址缺失或重复。':
+   (index&&valid?diff+'。':'')+(dns.length===1?dns[0]===p.gateway?'网关也是唯一 DNS，主机失效可能同时影响路由和解析。':'仅有一个 DNS，缺少备用解析器。':dns.length+' 个有序解析地址。'))
+  const matches=book.devices.filter(d=>!d.archived&&d.host===p.gateway)
+  const device=matches.length===1?matches[0]:null
+  const owner=device?memberOwner(device.id):-1
+  const profile=profiles.list[owner],fresh=profile?.members.includes(deviceToken(device))
+  const missing=book.version<0?'设备库不可用。':matches.length>1?'多个分组使用同一地址，无法唯一识别。':!device?'未登记此网关的在用设备。':'此网关没有关联分流草稿。'
+  add('device','网关关联',fresh?'ok':profile||matches.length>1?'review':'unknown',
+   !profile?missing:!fresh?'设备资料有变化，请在设备资产中核对关联。':hide?'已匹配关联草稿。':device.name+' → '+profile.name+(profilesWire()!==ruleUI.saved?'（含未保存内容）':'（本机草稿）'))
+  if(fresh){
+   const result=routeLookup(profile.model,profiles.control.trim())
+   add('control','控制应用',!result?'unknown':result.target==='REJECT'?'blocked':'review',
+    (hide||!result?'':profiles.control.trim()+' · ')+(!result?'请在分流接入检查填写进程名。':result.target==='REJECT'?'规则拒绝此进程，可能导致控制连接中断。':
+    result.target==='PROXY'?'试算依赖代理，尚未验证出口。':'试算为直连。不能据此确认经过小主机的代理。'))
+  }
+ }
+ const v6=!!state?.v6Gateway?.length
+ add('v6','IPv6',!state?'unknown':v6?'review':'ok',!state?'尚未读取。':v6?'存在独立 IPv6 默认路由，可能绕过受保护的 IPv4 路径。':'此网卡未发现 IPv6 默认路由。')
+ const recent=health&&Date.now()-health.time<120000
+ add('service','模型连接',recent&&!health.ok?'review':'unknown',recent&&!health.ok?'当前入口上次检查未通过。':recent?'当前入口有响应，不能证明模型可回复或候选路径可用。':'未验证模型请求和实际代理出口，本次不发起外部请求。')
+ return rows.sort((a,b)=>['blocked','review','unknown','ok'].indexOf(a.status)-['blocked','review','unknown','ok'].indexOf(b.status))
+}
+function riskLabel(rows){
+ const count=status=>rows.filter(r=>r.status===status).length
+ return count('blocked')?tag(count('blocked')+' 项受阻','red'):count('review')?tag(count('review')+' 项需核对','amber'):tag('仍有未验证项','muted')
+}
+function riskDialog(index){
+ riskTab=index
+ const p=index?plans[index-1]:currentRoute(),rows=riskRows(index)
+ const test=!!(index&&p&&state&&!loading&&!problem&&!match(p))
+ const save=!demo&&reference[0]==='unset'&&!index
+ dialog('gatewayRisk','路径风险评估',`<div class="riskTabs">${seg(['当前路径',...names],'risk:tab:',index)}${riskLabel(rows)}</div>
+ <div class="riskLine"><span>IPv4 网关　${ip(p?.gateway)}</span><span>DNS　${p?list(p.dns):'—'}</span></div>
+ <div class="riskList" tabindex="0">${rows.map(r=>`<div class="riskRow" data-risk="${r.id}" data-status="${r.status}"><b>${r.title}</b><span>${esc(r.detail)}</span>${badge(r.status)}</div>`).join('')}</div>
+ <p>按最近读取的本机配置和分流草稿评估。只做静态比对，不连接设备、不改变网络。</p>`,
+ (snapshot==='pending'?button('rescue','查看救援','rescue'):'')+(save?button('risk:pin','记录当前路径','lock','primary',!state||loading||!!problem||snapshot==='pending'||probing):'')+
+ (test?button('preview'+(index-1),'仅做演练','play'):''))
+}
+function riskAction(action){
+ if(action==='observe'&&reference[0]==='match'&&!loading&&!observing&&state){
+  observing=true;observation=null;draw();send('observe');return
+ }
+ if(action==='open')riskDialog(0)
+ else if(/^tab:[012]$/.test(action))riskDialog(Number(action.slice(-1)))
+ else if(action==='pin'&&modalKind==='gatewayRisk'&&riskTab===0&&!demo&&reference[0]==='unset'&&snapshot!=='pending')send('pin|'+revision)
+}
+function protectionPanel(){
+ const status=reference[0]
+ return `<section class="panel content">${panelHead('工作路径保护',button('risk:open','风险评估','shield'))}
+ ${kv('IPv4 基准',tag(pinText[status],status==='match'?'teal':status==='unset'?'muted':'red'))}
+ ${kv('IPv6 默认路由',!state?'未读取':state.v6Gateway.length?tag('另有路径 · 需核对','amber'):'此接口未发现')}
+ <p>启动和刷新配置时核对网卡、网关和 DNS 顺序。只提供偏离提示，不能强制系统或应用选择代理。</p></section>`
+}
+
+let observation=null,observing=false
+function connectionPanel(){
+ const ready=reference[0]==='match'&&!!state&&!loading
+ const subtitle=demo?'示例数据':!ready?'先核对保护路径':'只读 · 按需检查'
+ let body=''
+ if(observation?.error)body='<div class="warning">无法完成核对，可能是网络已变化或本机查询超时。请刷新网卡后再试。</div>'
+ if(observation?.counts){
+  const {counts,more,peer,at}=observation
+  const total=counts.reduce((n,x)=>n+x,0)
+  const peerText={none:'没有默认路由',unknown:'缓存信息不足',same:'两种协议的下一跳硬件地址相同',different:'与 IPv4 下一跳的硬件地址不同'}
+  const attention=counts.slice(1).some(Boolean)||more>0
+  body=`<div class="obsSummary">${tag(!total?'未发现目标':attention?'有其他路径或未核实项':'样本下一跳一致',!total?'muted':attention?'amber':'teal')}<small>${date(at)}　·　${total} 个目标${more?'，另有 '+more+' 个未核对':''}</small></div>
+  <div class="obsCards">${['保护网关','其他 IPv4','IPv6','本地回环','未判断'].map((label,i)=>`<div><small>${label}</small><b>${counts[i]}</b></div>`).join('')}</div>
+  ${kv('IPv6 邻居缓存',tag(peerText[peer],peer==='different'?'amber':'muted'))}`
+ }
+ return `<section id="connectionSummary" class="panel content">${panelHead('GPT 连接路径',button('risk:observe',observing?'核对中…':demo?'查看示例':'检查现有连接','radar','',!ready||observing),subtitle)}
+ ${body}<p>仅比对 ChatGPT、Codex 和 codex-app-server 现有 TCP 连接的目标地址，去重后最多核对 32 个。只读本机路由和邻居缓存，不发起探测。下一跳一致也不能证明代理规则命中。</p></section>`
 }
 </script>
 <script>'use strict'
@@ -2114,10 +2410,10 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.10.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">RouteDeck　0.11.0</span>`
 }
 function heading(){
- const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T'):
+ const right=page===10?ruleHeading():page===9?opsHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
  page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?button('pause',paused?'继续采样':'暂停显示',paused?'play':'pause'):page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -2130,6 +2426,7 @@ function panelHead(title,right='',subtitle=''){
 function banner(){
  if(snapshot==='pending')return `<div class="warning">${icon('alert')}存在待核对的恢复快照。请先核对原配置。${button('rescue','查看救援','right','plain')}</div>`
  if(!loading&&!state)return `<div class="warning">${icon('alert')}未能读取默认接口。请核对网卡和默认路由后刷新。${button('refresh','重试','reload','plain')}</div>`
+ if(!loading&&noDirect()&&reference[0]!=='match')return `<div class="warning">${icon('alert')}${pinText[reference[0]]}。请先核对工作路径。${button('risk:open','查看风险','shield','plain')}</div>`
  if(state&&problem)return `<div class="warning soft">${icon('info')}${esc(problem)}</div>`
  return ''
 }
@@ -2140,14 +2437,15 @@ function chain(){
   ['router','已配置路径',s?path():'等待网卡',gw.length?'网关　'+list(gw,' / '):'未读取默认网关',tone,'adapter'],
   ['dns','IPv4 DNS',ip(s?.dns[0]),s?.dns.length>1?'备用　'+list(s.dns.slice(1),' / '):s?'无备用服务器':'等待配置','teal','adapter'],
   ['topo','IPv6 路由',s?.v6Gateway.length?'已有默认路由':s?'无默认路由':'待读取','未托管 · 保持不变','muted','adapter'],
-  ['globe','服务入口',probing?'检测中':health?health.text:'尚未检测',health?date(health.time)+' · '+(api?'API':'ChatGPT'):(api?'api.openai.com':'chatgpt.com'),health?(health.ok?'teal':'red'):'muted','page5']
+  noDirect()?['shield','工作路径',pinText[reference[0]],s?.v6Gateway.length?'IPv6 另有路径 · 需核对':'IPv4 网关和 DNS',reference[0]==='match'?'teal':'red','risk:open']:
+   ['globe','服务入口',probing?'检测中':health?health.text:'尚未检测',health?date(health.time)+' · '+(api?'API':'ChatGPT'):(api?'api.openai.com':'chatgpt.com'),health?(health.ok?'teal':'red'):'muted','page5']
  ]
  return `<section class="panel signals">${endpoints.map(([symbol,title,value,sub,col,action],i)=>`<button type="button" data-act="${action}" class="signal ${col}" ${!state&&i<3?'disabled':''}>
  <div><span class="signalIcon">${icon(symbol,18)}</span>${title}<em>0${i+1}</em></div>
  <strong class="${i===1?'number':''}">${value}</strong><small>${sub}</small></button>`).join('')}</section>`
 }
 function routes(){
- return `<section class="panel routes">${panelHead('本机路径',button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
+ return `<section class="panel routes">${panelHead('本机路径',button('risk:open','风险评估','shield','textBtn')+button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
  <div class="routeList">${plans.map((p,i)=>{
   const active=match(p),col=i?'amber':'teal',label=active?'当前配置':p?'预检演练':'配置方案'
   return `<article class="route ${col} ${active?'active':''}"><div class="routeTop"><span class="routeIcon">${icon(i?'linux':'router',21)}</span><h3>${names[i]}</h3>${active?tag(icon('check',13)+'当前',col):''}</div>
@@ -2279,11 +2577,12 @@ function linux(){
  <div class="hint">${icon('lock',16)}${demo?'使用内置样本，不发起 SSH 连接。':'在独立窗口核对地址，点击「查询一次」才会连接。无远程写入权限。'}</div>`
 }
 function safety(){
- return `<section class="panel content">${panelHead('服务入口检查',button('probe',probing?'检测中':'检测入口','radar','primary',probing||!state||loading))}
+ return protectionPanel()+connectionPanel()+`<section class="panel content">${panelHead('服务入口检查',button('probe',noDirect()?'直连检测已停用':probing?'检测中':'检测入口','radar','primary',noDirect()||probing||!state||loading))}
  ${kv('本次检测目标',seg(['ChatGPT','OpenAI API'],'api',api?1:0))}${kv('HTTPS 地址',api?'api.openai.com':'chatgpt.com')}
  ${kv('检测结果',probing?'检测中':health?esc(health.text)+'　'+date(health.time):'尚未检测')}
- <p>${demo?'当前仅模拟入口响应。':'手动检测前会请求确认。请求通过当前网卡的 IPv4 地址直连，不带账号、口令或令牌。'}入口可达不能证明模型可以回复。</p></section>
+ <p>${demo?'当前仅模拟入口响应。':noDirect()?'已记录保护路径，控制台不会直接请求服务入口。':'手动检测前会请求确认。请求通过当前网卡的 IPv4 地址直连，不带账号、口令或令牌。'}入口可达不能证明模型可以回复。</p></section>
  <section class="panel content">${panelHead('断网自救',button('drill','失联演练','play','')+button('rescue','离线救援','rescue',''),tag('开发保护已锁定','teal'))}
+ ${kv('本次演练',button('drillReport','演练报告 · '+drillHistory.length,'log','textBtn',!drillHistory.length))}
  ${kv('网络写入','已从开发版移除') }${kv('配置快照',snapshot==='pending'?'待核对':snapshot==='last'?'已有历史快照':'尚无快照')}
  ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
 }
@@ -2323,10 +2622,11 @@ function dialog(kind,title,body,actions=''){
  m.querySelector('input,select,.dialogEnd button')?.focus()
 }
 function close(){
+ if(modalKind==='ruleLink')pendingLink=null
  if(modalKind==='ruleArchive'){journal.wire=null;journal.selected=''}
  if(modalKind==='ruleBatch'||modalKind==='ruleCase')journal.exported=null
  if(modalKind==='drill'){
-  if(exerciseState)endDrill('主动退出演练')
+  if(exerciseState)endDrill('closed')
   stopDrill()
  }
  if($('modal').open)$('modal').close()
@@ -2361,6 +2661,7 @@ function rehearsal(i){
  dialog('trial','预检演练 · '+names[i],
  `<p class="notice">${icon('shield',16)}使用配置副本演练，不修改网关、DNS 或 IPv6。</p>
  ${delta('网关',list(state.active.map(x=>x.gateway)),ip(p.gateway))}${delta('DNS',list(state.dns),list(p.dns))}
+ <div class="trialRisk">${riskLabel(riskRows(i+1))}<span>${pinText[reference[i+1]]}</span>${button('risk:tab:'+(i+1),'查看风险','right','textBtn')}</div>
  <div class="fault"><label>模拟中断点 <select id="fault"><option value="0">完整切换后撤销</option></select></label><label><input type="checkbox" id="separate"> 路由表分步生效</label></div><div id="steps">正在演练…</div>`)
  $('fault').onchange=runTrial;$('separate').onchange=()=>{$('fault').value='0';runTrial()}
  runTrial()
@@ -2386,6 +2687,8 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k.startsWith('link:'))return linkAction(k.slice(5))
+ if(k.startsWith('risk:'))return riskAction(k.slice(5))
  if(k.startsWith('pref:'))return prefAction(k.slice(5))
  if(k.startsWith('archive:'))return archiveAction(k.slice(8))
  if(k.startsWith('profile:'))return profileAction(k.slice(8))
@@ -2404,9 +2707,13 @@ function act(k){
  case 'drill':drill();break
  case 'startDrill':beginDrill();break
  case 'keepDrill':keepDrill();break
- case 'undoDrill':endDrill('主动撤销');break
+ case 'undoDrill':endDrill('cancelled');break
+ case 'drillReport':openDrillReport();break
+ case 'drillExport':exportDrillReport();break
+ case 'drillClear':if(!exerciseState&&drillHistory.length)dialog('drillClear','清空演练报告','<p>清空本次会话中保留的演练报告。已导出的文件和运维日志不受影响。</p>',button('drillPurge','确认清空','','dangerText'));break
+ case 'drillPurge':if(modalKind==='drillClear'){drillHistory.length=0;close();draw()};break
  case 'min':case 'max':case 'close':send(k);break
- case 'refresh':if(!loading&&!probing){loading=true;health=null;draw();send('refresh')}break
+ case 'refresh':if(!loading&&!probing&&!observing){loading=true;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
  case 'hide':hide=!hide;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
@@ -2418,6 +2725,7 @@ function act(k){
  case 'import':if(hide){toast('请先关闭地址遮罩再导入');break}send('import');break
  case 'ssh':send('linux');break
  case 'probe':
+  if(noDirect())return toast('已记录保护路径，不执行直连检测。')
   if(!state||loading||probing)return
   probing=true;draw();send(api?'probeApi':'probeChat');break
  case 'pause':paused=!paused;hover=-1;draw();break
@@ -2429,12 +2737,20 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'pathSaved':reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break
+ case 'connections':
+  observing=false
+  observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
+  if(page===5)draw()
+  break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':receiveRules(m);break
- case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
+ case 'fileSaved':if(['assetFiles','report','ruleBatch','ruleCase','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
+  observation=null
+  reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}
   if(m.saved)service=null
