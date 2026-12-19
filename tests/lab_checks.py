@@ -11,6 +11,7 @@ from unittest.mock import patch
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "lab"))
 import kernel_lab as lab
+import matrix
 
 sample = root / "lab" / "corecase-demo.json"
 data = sample.read_bytes()
@@ -121,4 +122,34 @@ for token in [None, b"bad", b"-f", b"b"*64+b"more", b"a"*64+b"\n"]:
 
 for code in (1, 125, 126, 127, 137):
     reject(lambda: run(runner=lambda cmd, **kw: subprocess.CompletedProcess(cmd, code)), str(code))
+
+trial = (root / "lab" / "policy-trial-demo.json").read_bytes()
+case_names = ["direct-0", "direct-32", "proxy-0", "proxy-32", "before", "after"]
+static = matrix.run(trial, {}, check=lambda *_: (_ for _ in ()).throw(AssertionError("unexpected kernel")))
+assert [(row["case"], row["engine"], row["status"]) for row in static] == [
+    (case, engine, "static") for case in case_names for engine in lab.ENGINES
+]
+checked = []
+images = {"sing-box": image, "mihomo": "sha256:" + "e" * 64}
+
+
+def check_case(payload, engine, digest):
+    assert payload and digest == images[engine]
+    checked.append(engine)
+    if len(checked) == 2:
+        raise lab.Refused("模拟失败")
+
+
+results = matrix.run(trial, images, check=check_case)
+assert checked == list(lab.ENGINES) * len(case_names)
+assert results[1]["status"] == "failed" and results[1]["detail"] == "模拟失败"
+assert sum(row["status"] == "passed" for row in results) == 11
+with contextlib.redirect_stderr(io.StringIO()):
+    try:
+        matrix.main(["--sing-box-image", image])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("matrix accepted a single image")
+print("PASS two-engine matrix, all six cases, isolated failures and image pairing")
 print("PASS offline CoreCase validation, two config generators, mocked local-only runner, limits, timeouts and cleanup; no Docker or kernel invoked")
