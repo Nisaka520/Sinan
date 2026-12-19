@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -157,8 +158,21 @@ class Guard:
         record = self.host.load()
         if record is None:
             return None
-        require(record['unit'] in TARGETS and re.fullmatch('[a-f0-9]{24}', record['id']), 'bad record')
+        fields = {'unit', 'id', 'phase', 'original', 'next', 'original_hash', 'next_hash',
+                  'attrs', 'attempts', 'boot', 'until'}
+        require(type(record) is dict and set(record) == fields, 'bad record fields')
+        require(isinstance(record['unit'], str) and record['unit'] in TARGETS
+                and isinstance(record['id'], str) and re.fullmatch('[a-f0-9]{24}', record['id']), 'bad record')
         require(record['phase'] in ('armed','applying','verify','undo','blocked'), 'bad phase')
+        attrs = record['attrs']
+        require(type(attrs) is list and len(attrs) == 2
+                and all(type(value) is int for value in attrs)
+                and 0 <= attrs[0] <= 0o777 and not attrs[0] & 0o133 and 0 <= attrs[1] < 2**32 - 1,
+                'bad config metadata')
+        attempts, until, boot = record['attempts'], record['until'], record['boot']
+        require(type(attempts) is int and attempts >= 0
+                and type(until) in (int, float) and 0 <= until <= 1e12 and math.isfinite(until)
+                and isinstance(boot, str) and 0 < len(boot) <= 64, 'bad record state')
         for key in ('original','next'):
             data = decode(record[key])
             require(0 < len(data) <= MAX_BYTES and checksum(data) == record[key+'_hash'], 'snapshot damaged')

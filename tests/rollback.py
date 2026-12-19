@@ -144,6 +144,19 @@ class GuardCases(unittest.TestCase):
         r['original_hash']='0'*64
         self.host.save(r)
         with self.assertRaises(mod.Refuse):self.g.tick()
+    def test_unusable_journal_metadata_cannot_trigger_writes_or_expiry(self):
+        self.prepare()
+        good = self.host.load()
+        actions = list(self.host.actions)
+        for bad in (dict(attrs=[0o777, 0]), dict(attrs=[0o600, -1]),
+                    dict(until=float('nan')), dict(until=float('inf')),
+                    dict(attempts=True), dict(boot=''), dict(unexpected=True)):
+            with self.subTest(bad=bad):
+                self.host.save({**good, **bad})
+                with self.assertRaises(mod.Refuse):
+                    self.g.tick()
+                self.assertEqual(self.host.actions, actions)
+                self.assertEqual(self.host.data, b'candidate')
     def test_timer_stale_after_arm(self):
         key=self.g.arm('mihomo')
         self.host.timer=False
