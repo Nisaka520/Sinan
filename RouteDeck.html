@@ -374,6 +374,52 @@ button.picked .icon,.nodeHead .icon{color:var(--accent-split)}
 }
 </style>
 </head><body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><symbol id="sinanMark" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="snMark_bg" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#252C36"/>
+      <stop offset="0.55" stop-color="#171C23"/>
+      <stop offset="1" stop-color="#0F1319"/>
+    </linearGradient>
+    <linearGradient id="snMark_rim" x1="32" y1="1" x2="32" y2="63" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#525E70" stop-opacity="0.82"/>
+      <stop offset="0.5" stop-color="#2E3643" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#1B2029" stop-opacity="0.85"/>
+    </linearGradient>
+    <radialGradient id="snMark_glow" cx="46.5" cy="17.5" r="8.2" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2ED3A8" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#2ED3A8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="snMark_ring" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#92A0B4"/>
+      <stop offset="0.5" stop-color="#606C7F"/>
+      <stop offset="1" stop-color="#818EA2"/>
+    </linearGradient>
+    <linearGradient id="snMark_goldL" x1="32" y1="12" x2="24" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFEEAE"/>
+      <stop offset="0.38" stop-color="#F7B733"/>
+      <stop offset="1" stop-color="#DC8512"/>
+    </linearGradient>
+    <linearGradient id="snMark_goldR" x1="32" y1="12" x2="40" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E69B24"/>
+      <stop offset="0.5" stop-color="#BD6B0C"/>
+      <stop offset="1" stop-color="#874505"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15" fill="url(#snMark_bg)" stroke="url(#snMark_rim)" stroke-width="1.25"/>
+  <circle cx="46.5" cy="17.5" r="8.2" fill="url(#snMark_glow)"/>
+  <path d="M51.1 24.4A20.5 20.5 0 1 1 39.6 12.9" stroke="url(#snMark_ring)" stroke-width="2.15" stroke-linecap="round"/>
+  <path d="M32 11.5V15.2M32 48.8V52.5M11.5 32H15.2M48.8 32H52.5" stroke="#909DB0" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/>
+  <circle cx="46.5" cy="17.5" r="4" fill="#2ED3A8"/>
+  <circle cx="46.5" cy="17.5" r="1.4" fill="#D2FFF2" opacity="0.82"/>
+  <g transform="rotate(45 32 32)">
+    <path d="M32 13.5C32 13.5 30.1 24.8 28.1 29.5C26.2 33.9 25.2 35.1 25.2 37.9C25.2 41.7 28.25 44.7 32 44.7V13.5Z" fill="url(#snMark_goldL)"/>
+    <path d="M32 13.5C32 13.5 33.9 24.8 35.9 29.5C37.8 33.9 38.8 35.1 38.8 37.9C38.8 41.7 35.75 44.7 32 44.7V13.5Z" fill="url(#snMark_goldR)"/>
+    <path d="M32 13.9V44.1" stroke="#FFF2C2" stroke-opacity="0.5" stroke-width="0.65"/>
+    <circle cx="32" cy="37.8" r="2.9" fill="#171C23" stroke="#5E3506" stroke-width="0.6"/>
+    <circle cx="32" cy="37.8" r="1.15" fill="#F9C958"/>
+  </g>
+</symbol></svg>
 <header id="titlebar"></header>
 <aside aria-label="工作区"></aside>
 <main>
@@ -1495,15 +1541,7 @@ const paths={
  pc:'M3 4h18v13H3zM8 21h8m-4-4v4',more:'M5 12h1m5 0h1m5 0h1'
 }
 const icon=(k,size=16)=>`<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
-const brand=(n=26)=>`<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 64 64" fill="none">
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="#191D23" stroke="#49505B" stroke-width="2"/>
-  <path d="M11 39a22 22 0 1 1 14 14" stroke="#70808B" stroke-width="3" stroke-linecap="round"/>
-  <path d="M32 10v4M54 32h-4M32 54v-4M10 32h4" stroke="#ACBAC2" stroke-width="3" stroke-linecap="round"/>
-  <path fill="#FFB343" d="M19 39c5-2 8-6 8-11 0-8 7-13 14-11 7 2 10 11 6 17-3 5-8 6-13 5-5-1-8 3-11 6-3 3-8-3-4-6Z"/>
-  <path fill="#744119" d="M32 30c-1-5 3-9 8-8 4 1 6 5 4 9-2 4-10 5-12-1Z"/>
-  <path d="M34 31q5 2 9-4" stroke="#FFCE70" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="13" cy="51" r="5" fill="#41D9BD"/>
-</svg>`
+const brand=(n=26)=>`<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 64 64"><use href="#sinanMark"/></svg>`
 const button=(id,html,cl='',disabled=false,props='')=>`<button data-do="${id}" class="${cl}" ${disabled?'disabled':''} ${props}>${html}</button>`
 const tool=(k,label)=>button(k,icon(k,15),'window',false,`title="${label}" aria-label="${label}"`)
 const dot=cls=>`<i class="dot ${cls}"></i>`

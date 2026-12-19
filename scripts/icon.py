@@ -1,7 +1,15 @@
-"""Rasterize the local SVG at Windows icon sizes using the Edge renderer."""
+"""Refresh the offline page's icon symbol and render Windows icon sizes."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from struct import pack
+
+mark = Path("assets/mark.svg").read_text(encoding="utf-8-sig")
+offline = Path("src/index.html")
+html = offline.read_bytes().decode("utf-8")
+start = html.index(">", html.index('<symbol id="sinanMark"')) + 1
+end = html.index("</symbol>", start)
+body = mark.split(">", 1)[1].rsplit("</svg>", 1)[0]
+offline.write_bytes((html[:start] + body + html[end:]).encode("utf-8"))
 
 sizes = (16,20,24,32,48,64,128,256)
 table = pack("<HHH",0,1,len(sizes))
@@ -9,7 +17,7 @@ payload = b""
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge",headless=True)
     page = browser.new_page()
-    page.set_content("<style>body{margin:0}svg{display:block}</style>"+Path("assets/mark.svg").read_text())
+    page.set_content("<style>body{margin:0}svg{display:block}</style>"+mark)
     for n in sizes:
         page.set_viewport_size({"width":n,"height":n})
         image = page.screenshot(omit_background=True)

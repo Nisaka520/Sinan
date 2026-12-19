@@ -33,15 +33,7 @@ const paths={
  pc:'M3 4h18v13H3zM8 21h8m-4-4v4',more:'M5 12h1m5 0h1m5 0h1'
 }
 const icon=(k,size=16)=>`<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
-const brand=(n=26)=>`<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 64 64" fill="none">
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="#191D23" stroke="#49505B" stroke-width="2"/>
-  <path d="M11 39a22 22 0 1 1 14 14" stroke="#70808B" stroke-width="3" stroke-linecap="round"/>
-  <path d="M32 10v4M54 32h-4M32 54v-4M10 32h4" stroke="#ACBAC2" stroke-width="3" stroke-linecap="round"/>
-  <path fill="#FFB343" d="M19 39c5-2 8-6 8-11 0-8 7-13 14-11 7 2 10 11 6 17-3 5-8 6-13 5-5-1-8 3-11 6-3 3-8-3-4-6Z"/>
-  <path fill="#744119" d="M32 30c-1-5 3-9 8-8 4 1 6 5 4 9-2 4-10 5-12-1Z"/>
-  <path d="M34 31q5 2 9-4" stroke="#FFCE70" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="13" cy="51" r="5" fill="#41D9BD"/>
-</svg>`
+const brand=(n=26)=>`<svg width="${n}" height="${n}" aria-hidden="true" viewBox="0 0 64 64"><use href="#sinanMark"/></svg>`
 const button=(id,html,cl='',disabled=false,props='')=>`<button data-do="${id}" class="${cl}" ${disabled?'disabled':''} ${props}>${html}</button>`
 const tool=(k,label)=>button(k,icon(k,15),'window',false,`title="${label}" aria-label="${label}"`)
 const dot=cls=>`<i class="dot ${cls}"></i>`
