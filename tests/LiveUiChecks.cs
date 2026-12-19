@@ -30,23 +30,30 @@ internal class UiChecks {
     static void RunTrial(string decision){
         var job=Sample();
         var adapter=new Fake{value=Sample().before};
-        if(!BootChecks.Confirm(job,decision!="cancel-dialog")){
+        bool emergency=decision.StartsWith("emergency-");
+        job.direct=emergency||decision=="direct-blocked";
+        job.allowOfflineDirect=true; // An incoming flag must never preselect consent.
+        if(!BootChecks.Confirm(job,decision!="cancel-dialog",emergency)){
             if(adapter.writes!=0)throw new Exception("cancelled dialog wrote");
             Console.WriteLine("PASS native confirmation cancel without write");
             return;
         }
+        if(decision=="split-forced")job.allowOfflineDirect=true;
+        bool blocked=decision=="direct-blocked"||decision=="split-forced";
+        int prechecks=0;
+        Func<Signal> offline=delegate{Interlocked.Increment(ref prechecks);return Signal.NoConnection;};
         var tx=new SwitchTransaction(job,adapter);
         var watch=Stopwatch.StartNew();
         int probes=0;
         Func<Signal> probe=delegate{
             int n=Interlocked.Increment(ref probes);
-            if(decision=="blocked"||decision=="lost"&&n>1||decision=="recovered"&&n==2||
+            if(decision=="emergency-lost"||decision=="blocked"||decision=="lost"&&n>1||decision=="recovered"&&n==2||
                 decision=="final-loss"&&n>=4)return Signal.NoConnection;
             if(decision=="stuck"&&n>1)Thread.Sleep(8500);
             return Signal.Reachable;
         };
         using(var ghost=new Process())
-        using(var f=new GuardScreen(probe,decision=="final-loss"?450:70))
+        using(var f=new GuardScreen(probe,decision=="final-loss"?450:70,emergency||blocked?offline:null))
         using(var timer=new System.Windows.Forms.Timer()){
             if(decision=="disconnect"){
                 ghost.StartInfo=new ProcessStartInfo(Application.ExecutablePath,"--standin"){
@@ -70,21 +77,28 @@ internal class UiChecks {
                     });
                 };
             }
-            if(decision=="keep"||decision=="undo"||decision=="final-loss"||decision=="recovered"){
+            if(decision=="emergency-keep"||decision=="keep"||decision=="undo"||decision=="final-loss"||decision=="recovered"){
                 timer.Interval=200;
                 timer.Tick+=delegate{
                     var action=f.Controls.OfType<Button>().First(b=>b.Text==(decision!="undo"?"保留新配置":"立即撤销并恢复"));
-                    if(action.Enabled){timer.Stop();action.PerformClick();}
+                    if(action.Enabled){
+                        if(emergency&&probes<2)throw new Exception("premature keep");
+                        timer.Stop();action.PerformClick();
+                    }
                 };
                 timer.Start();
             }
             f.Execute(job,tx);
-            if(decision=="blocked"){
+            if(prechecks!=(blocked?1:0))throw new Exception("preflight scope");
+            if(decision=="blocked"||blocked){
                 if(tx.Started||adapter.writes!=0||f.Result!=ElevatedWorker.Offline)throw new Exception("offline baseline wrote");
-                Console.WriteLine("PASS offline baseline blocked before writes");return;
+                Console.WriteLine("PASS offline baseline blocked before writes "+decision);return;
             }
             if(!tx.Started)throw new Exception("No fake writes");
-            if(decision=="keep"||decision=="recovered"){
+            if(decision=="emergency-lost"&&probes<2)throw new Exception("missing loss checks");
+            if(decision=="emergency-keep"){
+                if(probes<3||f.Result!=ElevatedWorker.Kept||!adapter.value.Current().Same(job.target))throw new Exception(decision);
+            }else if(decision=="keep"||decision=="recovered"){
                 if(probes<(decision=="recovered"?5:4))throw new Exception("missing postchecks");
                 if(f.Result!=ElevatedWorker.Kept||!adapter.value.Current().Same(job.target))throw new Exception(decision);
             }else if(f.Result!=ElevatedWorker.Restored||!job.before.Same(adapter.value))throw new Exception(decision);
@@ -108,6 +122,10 @@ internal class UiChecks {
         var req=Sample();
         BootChecks.Run(req);
         RunTrial("cancel-dialog");
+        var repair=Sample();
+        repair.direct=true;
+        using(var dialog=new Confirmation(repair,repair.before))
+            if(dialog.Controls.OfType<CheckBox>().Count()!=1)throw new Exception("repair bypass");
         using(var safety=new SafetyInfo(req.before,false,true))Capture(safety,"live-safety");
         using(var rescue=new RescueWindow(true)){
             var adapter=new Fake{value=Sample().before};
@@ -157,7 +175,7 @@ internal class UiChecks {
                 throw new Exception("stale Linux data after address change");
             Console.WriteLine("PASS isolated Linux snapshot and address reset");
         }
-        foreach(var name in new[]{"keep","undo","fail","disconnect","close-early","cancel-early","blocked","lost","final-loss","recovered"})RunTrial(name);
+        foreach(var name in new[]{"direct-blocked","emergency-keep","emergency-lost","split-forced","keep","undo","fail","disconnect","close-early","cancel-early","blocked","lost","final-loss","recovered"})RunTrial(name);
         if(args.Contains("--real-time")){RunTrial("stuck");RunTrial("timeout");}
         return 0;
     }

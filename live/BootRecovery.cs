@@ -16,6 +16,7 @@ internal sealed class BootRecord {
     public long created {get;set;}
     public Change change {get;set;}
     public bool acceptance {get;set;}
+    public bool bootOnly {get;set;}
 }
 internal enum BootResult { Original, Restored, Conflict, Expired, Unavailable, Invalid }
 internal static class BootPolicy {
@@ -26,6 +27,13 @@ internal static class BootPolicy {
         return String.Join(",",typeof(State).GetFields()
             .Where(f=>json.Serialize(f.GetValue(expected))!=json.Serialize(f.GetValue(observed)))
             .Select(f=>f.Name));
+    }
+    internal static bool StandbyReady(bool bootOnly,int state){
+        // TASK_STATE_READY only after the handshake exits; normal protection must be RUNNING.
+        return state==(bootOnly?3:4);
+    }
+    internal static bool HandshakeOnly(BootRecord record,bool acquired){
+        return !acquired&&record.acceptance&&record.bootOnly;
     }
     internal static bool Preflight(Change job,IAdapter link,Action wait,out string reason){
         reason="read";
@@ -57,8 +65,8 @@ internal static class BootPolicy {
             return r;
         }finally{Array.Clear(payload,0,payload.Length);}
     }
-    internal static BootResult Restore(BootRecord record,IAdapter link,Func<bool> pending,Func<long> now,Action wait,int attempts,Action<string> diagnostic=null){
-        var job=record.change;
+    internal static BootResult Restore(BootRecord record,IAdapter link,Func<bool> pending,Func<long> now,Action wait,int attempts,Func<string,int> resolve,Action<string> diagnostic=null){
+        Change job=null;
         int conflicts=0;
         for(int n=0;n<attempts;n++){
             if(n>0)wait();
@@ -67,7 +75,10 @@ internal static class BootPolicy {
             if(record.created<=0||record.created>time||time-record.created>TimeSpan.FromHours(24).Ticks)
                 return BootResult.Expired;
             State current;
-            try{current=link.Read(job.before.index);}catch{continue;}
+            try{
+                if(job==null)job=record.change.ForRecovery(resolve);
+                current=link.Read(job.before.index);
+            }catch{continue;}
             if(job.before.Same(current))return BootResult.Original;
             if(!current.connected||current.addressCount==0)continue;
             if(!SwitchTransaction.CanRepair(job,current)){
@@ -146,7 +157,8 @@ internal static class BootStore {
 #endif
 #if ALLOW_CHANGE
 internal sealed class BootGuard {
-    readonly string id=Guid.NewGuid().ToString("N");
+    readonly string id;
+    BootGuard(Guid key){id=key.ToString("N");}
     byte[] blob;
     bool registered;
     static string Agent(){
@@ -163,16 +175,19 @@ internal sealed class BootGuard {
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0||!bytes.SequenceEqual(File.ReadAllBytes(path)))throw new InvalidDataException();
         return path;
     }
-    internal static BootGuard Arm(Change job,bool acceptance=false){
-        var guard=new BootGuard();
-        try{guard.Register(job,acceptance);return guard;}
+    internal string TaskId {get{return id;}}
+    internal static BootGuard Arm(Change job,bool acceptance=false,bool bootOnly=false,Action<string> log=null,Guid? taskId=null){
+        if(bootOnly&&!acceptance)throw new ArgumentException();
+        if(taskId.HasValue&&!bootOnly)throw new ArgumentException();
+        var guard=new BootGuard(taskId??Guid.NewGuid());
+        try{guard.Register(job,acceptance,bootOnly,log);return guard;}
         catch{
             if(BootStore.Same(guard.blob))BootStore.Retire(guard.id,guard.blob);
             if(guard.registered)BootStore.RemoveTask(guard.id);
             throw;
         }
     }
-    void Register(Change job,bool acceptance){
+    void Register(Change job,bool acceptance,bool bootOnly,Action<string> log){
         BootStore.SecureRoot(true);
         if(File.Exists(BootStore.Pending))throw new IOException("上次开机保护仍待处理。");
         string agent=Agent();
@@ -194,18 +209,21 @@ internal sealed class BootGuard {
         dynamic root=service.GetFolder("\\");
         dynamic saved=root.RegisterTaskDefinition(BootStore.Name(id),task,2,"SYSTEM",null,5,"D:P(A;;FA;;;SY)(A;;FA;;;BA)");
         registered=true;
-        blob=BootPolicy.Seal(new BootRecord{id=id,created=DateTime.UtcNow.Ticks,change=job,acceptance=acceptance});
+        if(log!=null)log("TaskRegistered task="+id);
+        blob=BootPolicy.Seal(new BootRecord{id=id,created=DateTime.UtcNow.Ticks,change=job,acceptance=acceptance,bootOnly=bootOnly});
         BootStore.WriteNew(BootStore.Pending,blob);
         saved.Run(null);
         for(int n=0;n<350;n++){
-            if(File.Exists(BootStore.Ready(id))&&BootStore.Same(blob)&&(int)saved.State==4){
+            if(File.Exists(BootStore.Ready(id))&&BootStore.Same(blob)&&BootPolicy.StandbyReady(bootOnly,(int)saved.State)){
                 string status;
                 try{status=File.ReadAllText(BootStore.Ready(id));}catch(IOException){Thread.Sleep(100);continue;}
+                if(log!=null)log(status=="OK"?"StandbyReady SYSTEM=OK":"StandbyReady SYSTEM=Failed");
                 if(status=="OK")return;
-                throw new InvalidDataException("系统任务只读预检失败 · "+status);
+                throw new InvalidDataException("系统任务只读预检失败");
             }
             Thread.Sleep(100);
         }
+        if(log!=null)log("StandbyReady SYSTEM=Timeout");
         throw new IOException("系统恢复进程未就绪。");
     }
     internal BootResult HandOff(Mutex gate,Action<string> log){
@@ -222,9 +240,10 @@ internal sealed class BootGuard {
         if(File.Exists(BootStore.Pending)||!File.Exists(path))return BootResult.Unavailable;
         string report=File.ReadAllText(path);
         File.Delete(path);
-        log("系统任务返回 · "+report);
         BootResult result;
-        return Enum.TryParse(report.Split(' ')[0],out result)?result:BootResult.Invalid;
+        if(!Enum.TryParse(report.Split(' ')[0],out result))result=BootResult.Invalid;
+        log("系统任务返回 · "+result);
+        return result;
     }
     internal bool IsArmed {get{return BootStore.Same(blob);}}
     internal void Close(){
@@ -263,6 +282,8 @@ internal static class BootAgent {
                             BootStore.WriteNew(BootStore.Ready(id),Encoding.ASCII.GetBytes(ok?"OK":reason));
                         }
                     }
+                    // The reboot trial must not resume on a mutex abandoned during logoff.
+                    if(BootPolicy.HandshakeOnly(job,acquired))return 0;
                     try{if(!gate.WaitOne(TimeSpan.FromMinutes(6)))return 3;}catch(AbandonedMutexException){}
                 }
                 try{
@@ -270,7 +291,7 @@ internal static class BootAgent {
                     BootResult result;
                     string detail="";
                     using(var link=new WindowsLink()){
-                        result=BootPolicy.Restore(job,link,()=>BootStore.Same(data),()=>DateTime.UtcNow.Ticks,()=>Thread.Sleep(3000),25,
+                        result=BootPolicy.Restore(job,link,()=>BootStore.Same(data),()=>DateTime.UtcNow.Ticks,()=>Thread.Sleep(3000),25,ReadOnlyProbe.RecoveryIndex,
                             message=>detail=" "+message);
                     }
                     if(BootStore.Same(data))BootStore.Retire(id,data);

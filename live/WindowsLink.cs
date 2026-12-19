@@ -10,6 +10,16 @@ using System.Security.Principal;
 
 namespace RouteDeckLive {
 internal sealed class ReadOnlyProbe:IDisposable {
+    internal static int RecoveryIndex(string adapterGuid){
+        Guid expected=Guid.Parse(adapterGuid);
+        var matches=System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n=>{Guid id;return Guid.TryParse(n.Id,out id)&&id==expected;}).ToArray();
+        if(expected==Guid.Empty||matches.Length!=1)
+            throw new InvalidOperationException("无法唯一定位快照中的原网卡。");
+        var ipv4=matches[0].GetIPProperties().GetIPv4Properties();
+        if(ipv4==null||ipv4.Index<1)throw new InvalidOperationException("原网卡 IPv4 尚未就绪。");
+        return ipv4.Index;
+    }
     readonly Process child;
     int sequence;
     internal readonly int adapter;

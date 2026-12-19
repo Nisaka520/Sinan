@@ -42,7 +42,9 @@ static class ElevatedWorker {
                     using(var preview=new Confirmation(job,repair?actual:null)){
                         if(preview.ShowDialog()!=DialogResult.OK)return Cancelled;
                     }
-                    if(!IsParentAlive(job)||!Vault.Matches(job,Vault.Load<Change>("pending")))return Rejected;
+                    var stored=Vault.Load<Change>("pending");
+                    if(!IsParentAlive(job)||stored==null||
+                        !Vault.Matches(job,repair?stored.ForRecovery(ReadOnlyProbe.RecoveryIndex):stored))return Rejected;
                     if(repair){
                         try{tx.Revert();return Kept;}
                         catch{return Rescue;}
@@ -74,7 +76,9 @@ static class ElevatedWorker {
 #endif
 }
 internal sealed class Confirmation : ScreenBase {
-    internal Confirmation(Change job,State repair=null):base("司南  /  确认实机变更",704,484){
+    internal Confirmation(Change job,State repair=null):base("司南  /  确认实机变更",704,repair==null&&job.direct?524:484){
+        job.allowOfflineDirect=false; // Consent belongs only to this elevated dialog.
+        int offset=repair==null&&job.direct?40:0;
         var from=repair==null?job.before.Current():new Plan{gateway=String.Join("、",Array.ConvertAll(repair.active,r=>r.gateway)),dns=repair.dns};
         var dest=repair==null?job.target:job.before.Current();
         LabelAt("管理员确认    /    实机网络",26,18,640,30,13,Amber,true);
@@ -87,16 +91,25 @@ internal sealed class Confirmation : ScreenBase {
             var val=LabelAt(values[i],140,137+42*i,532,39,10,i%2==0?White:Amber);
             val.BackColor=PanelColor;
         }
-        LabelAt(repair==null?"切换前后检查 www.baidu.com，"+(job.direct?"直连可能中断代理。":"分流另查 "+Health.Host(job.api)+"。")+"回读后 20 秒未确认或检测失败将尝试恢复。":"离线救援只还原快照中的原网关与 DNS，不会回到异常的中间状态。",26,315,650,48,10,Amber);
+        LabelAt(repair==null?"默认切换前后检查 www.baidu.com，"+(job.direct?"直连可能中断代理。":"分流另查 "+Health.Host(job.api)+"。")+"回读后 20 秒未确认或检测失败将尝试恢复。":"离线救援只还原快照中的原网关与 DNS，不会回到异常的中间状态。",26,315,650,48,10,Amber);
+        CheckBox emergency=null;
+        if(offset!=0){
+            emergency=new CheckBox{Name="offlineDirect",Text="原线路已断网，跳过切换前外网检查并应急切回直连",ForeColor=Amber,BackColor=Canvas};
+            Place(emergency,26,367,650,34);
+        }
         var notice=new CheckBox{Text="我已核对地址，确认修改这台电脑的网络",ForeColor=White,BackColor=Canvas,AutoSize=false};
-        Place(notice,26,367,620,34);
-        var cancel=ActionAt("取消",356,421,130,40,PanelColor);
-        var submit=ActionAt("确认应用",501,421,175,40,Amber);
+        Place(notice,26,367+offset,620,34);
+        var cancel=ActionAt("取消",356,421+offset,130,40,PanelColor);
+        var submit=ActionAt("确认应用",501,421+offset,175,40,Amber);
         submit.Enabled=false;
         notice.CheckedChanged+=delegate{submit.Enabled=notice.Checked;};
         cancel.DialogResult=DialogResult.Cancel;
         CancelButton=cancel;
-        submit.Click+=delegate{if(notice.Checked)DialogResult=DialogResult.OK;};
+        submit.Click+=delegate{
+            if(!notice.Checked)return;
+            job.allowOfflineDirect=emergency!=null&&emergency.Checked;
+            DialogResult=DialogResult.OK;
+        };
         Shown+=delegate{cancel.Focus();};
     }
 }
@@ -169,13 +182,15 @@ internal sealed class GuardScreen : ScreenBase {
             try{
                 if(!ElevatedWorker.IsParentAlive(job))return ElevatedWorker.Rejected;
                 tx.OwnerPresent=()=>!owner.HasExited&&!decision.IsSet;
-                BeginInvoke((Action)delegate{
-                    title.Text="正在检查 www.baidu.com 的 HTTPS 连接…";
-                    detail.Text="检测失败将停止本次操作，保留原配置。";
-                });
-                var baseline=Health.Bounded(preflight,()=>!tx.OwnerPresent(),Health.Limit);
-                if(!tx.OwnerPresent())return ElevatedWorker.Cancelled;
-                if(baseline!=Signal.Reachable)return ElevatedWorker.Offline;
+                if(job.NeedsPreflight){
+                    BeginInvoke((Action)delegate{
+                        title.Text="正在检查 www.baidu.com 的 HTTPS 连接…";
+                        detail.Text="检测失败将停止本次操作，保留原配置。";
+                    });
+                    var baseline=Health.Bounded(preflight,()=>!tx.OwnerPresent(),Health.Limit);
+                    if(!tx.OwnerPresent())return ElevatedWorker.Cancelled;
+                    if(baseline!=Signal.Reachable)return ElevatedWorker.Offline;
+                }
                 BeginInvoke((Action)delegate{
                     title.Text="正在应用配置并回读网关与 DNS…";
                     detail.Text="可以提前撤销，当前步骤完成后尝试回退。";

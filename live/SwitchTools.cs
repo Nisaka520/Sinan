@@ -90,7 +90,7 @@ internal static class SwitchTools {
         request.UseDefaultCredentials=false;
         request.Timeout=request.ReadWriteTimeout=limit;
         request.ConnectionGroupName=Guid.NewGuid().ToString("N");
-        request.UserAgent="Sinan/0.36.0";
+        request.UserAgent="Sinan/0.36.1";
         var point=request.ServicePoint;
         var prior=point.BindIPEndPointDelegate;
         point.BindIPEndPointDelegate=delegate(ServicePoint _,IPEndPoint remote,int retry){

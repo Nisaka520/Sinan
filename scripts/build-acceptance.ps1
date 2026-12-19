@@ -2,7 +2,7 @@
 param([switch]$ReuseSwitchBuild)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
-$out='dist/Acceptance-0.36.0'
+$out='dist/Acceptance-0.36.1'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if($ReuseSwitchBuild){
@@ -20,3 +20,4 @@ $sources=@('BootRecovery','Engine','Vault','WindowsLink','Monitor','HostProbe','
 if($LASTEXITCODE -ne 0){throw 'Acceptance runner build failed'}
 Copy-Item -LiteralPath 'dist/Rescue/RouteDeck.Rescue.exe','断网自救.md','LICENSE','NOTICE.md','scripts/实机验收说明.md','scripts/accept-local.ps1' -Destination $out
 Copy-Item -LiteralPath 'scripts/acceptance.exe.config' -Destination "$out/Sinan.Acceptance.exe.config"
+Copy-Item -LiteralPath 'scripts/boot-evidence.ps1' -Destination $out

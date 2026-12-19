@@ -58,8 +58,9 @@ internal static class Recovery {
         using(var mutex=new Mutex(false,ElevatedWorker.MutexName)){
             try{if(!mutex.WaitOne(0))return ElevatedWorker.Busy;}catch(AbandonedMutexException){}
             try{
-                var job=Local();
-                if(Stamp(job)!=stamp)return ElevatedWorker.Rejected;
+                var stored=Local();
+                if(Stamp(stored)!=stamp)return ElevatedWorker.Rejected;
+                var job=stored.ForRecovery(ReadOnlyProbe.RecoveryIndex);
                 using(var link=new WindowsLink()){
                     var actual=link.Read(job.before.index);
                     bool pending=Vault.Exists("pending");
@@ -69,7 +70,7 @@ internal static class Recovery {
                     }
                     if(Stamp(Local())!=stamp||pending!=Vault.Exists("pending")||
                         !Allowed(job,link.Read(job.before.index),pending))return ElevatedWorker.Rejected;
-                    if(!pending)Vault.Save("pending",job,true);
+                    if(!pending)Vault.Save("pending",stored,true);
                     if(Stamp(Local())!=stamp)return ElevatedWorker.Rejected;
                     return Repair(job,link)?ElevatedWorker.Restored:ElevatedWorker.Rescue;
                 }
@@ -116,11 +117,14 @@ internal sealed class RescueWindow:ScreenBase {
         displayedPending=pending;
         var s=job.before;
         source.Text=pending?"待处理快照    /    恢复到变更前":"上次保留的变更    /    恢复到变更前";
-        nic.Text=s.name+"   ·   "+s.ip+"/"+s.prefix+"   ·   接口 "+s.index+"\n"+s.guid;
+        var indexLabel=current!=null&&current.guid==s.guid&&current.index!=s.index?
+            s.index+" → "+current.index:s.index.ToString();
+        nic.Text=s.name+"   ·   "+s.ip+"/"+s.prefix+"   ·   接口 "+indexLabel+"\n"+s.guid;
         original.Text="   网关   "+s.active[0].gateway+"    跃点数   "+s.active[0].metric+"\n   DNS   "+String.Join(" → ",s.dns);
         observed.Text=current==null?"   未取得当前配置":"   网关   "+String.Join("、",current.active.Select(x=>x.gateway))+
           "\n   DNS   "+String.Join(" → ",current.dns);
-        var status=Recovery.Assess(saved,current,pending);
+        var status=current==null?RecoveryState.Unread:
+            Recovery.Assess(saved.ForRecovery(guid=>current.index),current,pending);
         bool matched=status==RecoveryState.Restored;
         bool safe=status==RecoveryState.Ready;
         apply.Enabled=safe&&!sample&&BuildPolicy.CanRescue;
@@ -140,7 +144,7 @@ internal sealed class RescueWindow:ScreenBase {
             var entry=Recovery.Local();
             string stamp=Recovery.Stamp(entry);
             Display(entry,null,pending);
-            var current=await Task.Run(()=>ReadOnlyProbe.Read(entry.before.index));
+            var current=await Task.Run(()=>ReadOnlyProbe.Read(ReadOnlyProbe.RecoveryIndex(entry.before.guid)));
             if(!SnapshotMatches(stamp,pending)){
                 job=null;observed.Text=original.Text="—";source.Text="快照已变化";
                 nic.Text="请重新读取快照";

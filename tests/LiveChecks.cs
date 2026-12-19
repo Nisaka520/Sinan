@@ -31,25 +31,30 @@ class Fake : IAdapter,IDnsCache {
         var js=new JavaScriptSerializer();
         return js.Deserialize<State>(js.Serialize(value));
     }
+    void RequireIndex(int index){
+        if(index!=value.index)throw new InvalidOperationException("Write targeted a different interface");
+    }
     void Change(string action){
         log.Add(action);
         if(afterWrite!=null)afterWrite(action);
         if(++writes==inject)throw new InvalidOperationException("Simulated partial write");
     }
     public void Add(int i,string gw,int metric,bool activeOnly){
+        RequireIndex(i);
         var next=new Route{gateway=gw,metric=metric};
         if(!activeOnly)value.saved=value.saved.Concat(new[]{next}).ToArray();
         if((activeOnly||!separate)&&!value.active.Any(r=>r.gateway==gw))value.active=value.active.Concat(new[]{next}).ToArray();
         Change(activeOnly?"activate":"add");
     }
     public void Remove(int i,string gw){
+        RequireIndex(i);
         value.active=value.active.Where(r=>r.gateway!=gw).ToArray();
         value.saved=value.saved.Where(r=>r.gateway!=gw).ToArray();
         if(!value.active.Any())throw new Exception("removed last route");
         Change("remove");
     }
-    public void SetDns(int i,string dns,string reg){value.dns=new[]{dns};Change("dns");}
-    public void AppendDns(int i,string dns,int pos){value.dns=value.dns.Concat(new[]{dns}).ToArray();Change("append");}
+    public void SetDns(int i,string dns,string reg){RequireIndex(i);value.dns=new[]{dns};Change("dns");}
+    public void AppendDns(int i,string dns,int pos){RequireIndex(i);value.dns=value.dns.Concat(new[]{dns}).ToArray();Change("append");}
 }
 class Checks{
     internal const string StatusFixture="kernel=6.1.0-28-amd64\nuptime=1128800\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\n";
@@ -129,6 +134,12 @@ class Checks{
         var copy=Data.Decode<Change>(Data.Encode(job));
         copy.direct=true;
         Check(!Vault.Matches(job,copy),"reject altered switch guard mode");
+        Check(copy.NeedsPreflight,"direct defaults to preflight");
+        copy.allowOfflineDirect=true;
+        Check(!copy.NeedsPreflight,"explicit direct emergency");
+        Check(Data.Decode<Change>(Data.Encode(copy)).NeedsPreflight,"do not persist emergency consent");
+        copy.direct=false;
+        Check(copy.NeedsPreflight,"split cannot bypass preflight");
     }
     static void TestSafety(){
         Check(!BuildPolicy.CanChange&&!BuildPolicy.CanRescue,"developer build denies writes");
@@ -284,6 +295,7 @@ class Checks{
             try{
                 var watch=Stopwatch.StartNew();
                 State a=ReadOnlyProbe.Read(0);
+                  Check(ReadOnlyProbe.RecoveryIndex(a.guid)==a.index,"GUID resolves to current IPv4 interface");
                 Console.WriteLine("Default adapter query {0} ms",watch.ElapsedMilliseconds);
                 State b;
                 using(var session=new ReadOnlyProbe(a.index)){

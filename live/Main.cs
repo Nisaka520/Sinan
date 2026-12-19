@@ -20,7 +20,7 @@ using System.Reflection;
 [assembly: AssemblyProduct("Sinan Live")]
 #endif
 #if DECK || ALLOW_CHANGE
-[assembly: AssemblyVersion("0.36.0.0")]
+[assembly: AssemblyVersion("0.36.1.0")]
 #else
 [assembly: AssemblyVersion("0.6.0.0")]
 #endif
@@ -93,7 +93,7 @@ internal sealed class Dashboard : ScreenBase {
     string loaded;
     public Dashboard(bool demo=false,int reviewSlot=-1):base(BuildPolicy.CanChange?"司南 Sinan    /    网络切换器 · 本地测试":"司南 Sinan Live    /    Windows 实机版",886,625){
         fixture=demo;
-        LabelAt(BuildPolicy.CanChange?"司南   网络切换器   0.36.0":"司南   Sinan Live",26,16,340,38,17,White,true);
+        LabelAt(BuildPolicy.CanChange?"司南   网络切换器   0.36.1":"司南   Sinan Live",26,16,340,38,17,White,true);
         LabelAt(demo?"离线样本  /  禁止提交":BuildPolicy.CanChange?"本地测试  /  实机变更需确认":"开发保护已锁定  /  禁止改网",373,20,246,32,10,Amber,true);
         var safety=ActionAt("断网保护",625,19,111,34,PanelColor);
         safety.Click+=delegate{
@@ -263,7 +263,9 @@ internal sealed class Dashboard : ScreenBase {
         rescue.Enabled=!busy&&!fixture&&(pending||Vault.Exists("last"));
         restore.Enabled=BuildPolicy.CanChange&&eligible&&rescue.Enabled;
         if(BuildPolicy.CanChange&&known&&pending)Try(delegate{
-            restore.Enabled=!ElevatedWorker.Running()&&SwitchTransaction.CanRepair(Vault.Load<Change>("pending"),state);
+            restore.Enabled=false;
+            restore.Enabled=!ElevatedWorker.Running()&&SwitchTransaction.CanRepair(
+                Vault.Load<Change>("pending").ForRecovery(ReadOnlyProbe.RecoveryIndex),state);
         });
     }
     void Message(string text,bool warn=false){note.Text=text;note.ForeColor=warn?Red:Dim;}
@@ -327,17 +329,17 @@ internal sealed class Dashboard : ScreenBase {
         busy=true; EnableUi();
         status.Text="   正在重新读取接口与路由…";
         try{
-            int idx=0;
+            string pendingGuid=null;
             bool pendingUnreadable=false;
             if(Vault.Exists("pending")){
                 try{
                     var interrupted=Vault.Load<Change>("pending");
                     if(interrupted==null)throw new InvalidDataException();
                     interrupted.Validate();
-                    idx=interrupted.before.index;
+                    pendingGuid=interrupted.before.guid;
                 }catch{pendingUnreadable=true;}
             }
-            var a=await Task.Run(()=>ReadOnlyProbe.Read(idx));
+            var a=await Task.Run(()=>ReadOnlyProbe.Read(pendingGuid==null?0:ReadOnlyProbe.RecoveryIndex(pendingGuid)));
             Display(a);
             if(pendingUnreadable)Message("待处理快照无法读取，已保留并锁定新切换。当前显示本机只读网卡信息。",true);
             else Reconcile(a);
@@ -364,7 +366,7 @@ internal sealed class Dashboard : ScreenBase {
             Message("独立保护窗口仍在工作，请等它完成后刷新。",true);
             return;
         }
-        var review=Recovery.Assess(job,a,true);
+        var review=Recovery.Assess(job.ForRecovery(guid=>a.index),a,true);
         if(review==RecoveryState.Restored){
             if(BuildPolicy.CanChange)Vault.Clear("pending");
             Message("已核对原配置，与上次待处理的快照一致。");return;
@@ -401,12 +403,13 @@ internal sealed class Dashboard : ScreenBase {
             Plan dest;
             Change unresolved=null;
             if(repair){
-                unresolved=Vault.Load<Change>("pending");
+                unresolved=Vault.Load<Change>("pending").ForRecovery(ReadOnlyProbe.RecoveryIndex);
                 if(!SwitchTransaction.CanRepair(unresolved,state))
                     throw new InvalidOperationException("存在无关配置变更，不能覆盖。请核对离线快照。");
                 dest=unresolved.before.Current();
             }else if(restoring){
                 Change saved=Vault.Load<Change>(pending?"pending":"last");
+                if(saved!=null)saved=saved.ForRecovery(ReadOnlyProbe.RecoveryIndex);
                 if(saved==null||!saved.before.Bound(state)||!saved.before.V6Same(state)||
                    !saved.target.Same(state.Current())||state.active[0].metric!=saved.before.active[0].metric)
                     throw new InvalidOperationException("当前配置与已记录的变更不一致，已停止回退。请打开离线救援核对。");

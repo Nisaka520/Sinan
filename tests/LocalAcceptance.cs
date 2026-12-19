@@ -15,7 +15,10 @@ namespace RouteDeckLive {
 internal static class LocalAcceptance {
     static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RouteDeck","Acceptance");
     static readonly string Folder=AppDomain.CurrentDomain.BaseDirectory;
-    static string report;
+    static string report,runId,baselinePath;
+    static Guid? rebootTask;
+    static readonly object logLock=new object();
+    static volatile bool logFailed;
     static volatile bool stop;
     static bool interactive;
     static bool Admin(){
@@ -24,15 +27,50 @@ internal static class LocalAcceptance {
     static void Note(string message){
         var line=DateTime.Now.ToString("HH:mm:ss")+"  "+message;
         try{Console.WriteLine(line);}catch{}
-        try{if(report!=null)File.AppendAllText(report,line+Environment.NewLine,Encoding.UTF8);}catch{}
+        if(report==null)return;
+        lock(logLock){
+            try{
+                var bytes=Encoding.UTF8.GetBytes(line+Environment.NewLine);
+                using(var file=new FileStream(report,FileMode.Append,FileAccess.Write,FileShare.Read)){
+                    file.Write(bytes,0,bytes.Length);
+                    file.Flush(true);
+                }
+            }catch{logFailed=true;}
+        }
+    }
+    static void Stage(string message){
+        Note(message);
+        Require(!logFailed,"阶段日志无法保存，停止验收。");
+    }
+    // Only messages authored here are safe to forward to the parent log.
+    sealed class AcceptanceFailure : InvalidOperationException {
+        internal AcceptanceFailure(string reason):base(reason){}
+    }
+    static string Failure(Exception ex){
+        return ex is AcceptanceFailure?ex.Message:ex.GetType().Name;
     }
     static void Require(bool condition,string reason){
-        if(!condition)throw new InvalidOperationException(reason);
+        if(!condition)throw new AcceptanceFailure(reason);
     }
     static void StartLog(string mode){
+        if(mode=="reboot"){
+            rebootTask=Guid.NewGuid();
+            runId="boot-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N");
+            var relative=Path.Combine("runs",runId,"baseline.json");
+            baselinePath=Path.Combine(Folder,relative);
+            var directory=Directory.CreateDirectory(Path.GetDirectoryName(baselinePath));
+            var log=Path.Combine(directory.FullName,"stages.log");
+            using(File.Open(log,FileMode.CreateNew,FileAccess.Write)){}
+            report=log;
+            Stage("runId="+runId);
+            Stage("重启后若用户快照仍在，先打开司南切换器核对原配置，不切换、不手删快照。");
+            Stage("在本验收程序所在目录用管理员 PowerShell 只读复核：");
+            Stage(@"powershell.exe -NoProfile -NonInteractive -File .\boot-evidence.ps1 -Phase After -Record .\"+relative);
+            return;
+        }
         Directory.CreateDirectory(Root);
         report=Path.Combine(Root,DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+mode+".txt");
-        File.WriteAllText(report,"Sinan 0.36.0  /  "+mode+Environment.NewLine,Encoding.UTF8);
+        File.WriteAllText(report,"Sinan 0.36.1  /  "+mode+Environment.NewLine,Encoding.UTF8);
         Note("本轮报告仅记录状态，不写入地址和凭据。");
     }
     static Change Prepare(State s,Profiles p){
@@ -128,15 +166,16 @@ internal static class LocalAcceptance {
             Require(tx.OwnerPresent(),"控制进程不可用。");
             tx.Apply();
             var window=Stopwatch.StartNew();
-            Note("目标网关及有序 DNS 已回读，开始短时验收。");
             Func<bool> cancelled=()=>!tx.OwnerPresent()||window.ElapsedMilliseconds>=20000;
             Require(!cancelled()&&TargetMatches(job,link.Read(job.before.index)),"目标状态不匹配。");
+            Note("TargetApplied readback=OK");
+            Note("目标网关及有序 DNS 已回读，开始短时验收。");
             bool exits=validate(cancelled);
             Require(!cancelled()&&TargetMatches(job,link.Read(job.before.index))&&!cancelled(),"目标状态已变化或验收超时。");
             Note("目标路径通过两轮检测，默认路由、DNS 和未托管 IPv6 均已核对。");
             result=exits?0:4;
         }catch(Exception ex){
-            Note("目标验收未通过或已取消。"+(ex is InvalidOperationException?ex.Message:ex.GetType().Name));
+            Note("目标验收未通过或已取消。"+Failure(ex));
         }
         finally{
             if(tx.Started&&handOff&&(result==0||result==4)&&alive()){
@@ -243,7 +282,37 @@ internal static class LocalAcceptance {
         Vault.Clear("pending");
         return true;
     }
-    static int Run(Change job,Mutex gate){
+    static void Evidence(string phase,string taskId=null){
+        var script=Path.Combine(Folder,"boot-evidence.ps1");
+        string args=phase=="Simulate"?"":" -Record \""+baselinePath+"\"";
+        if(taskId!=null)args+=" -TaskId "+taskId;
+        var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe"),
+            "-NoProfile -NonInteractive -File \""+script+"\" -Phase "+phase+args){
+            UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory
+        };
+        using(var check=Process.Start(psi)){
+            if(!check.WaitForExit(20000)){check.Kill();throw new TimeoutException();}
+            Require(check.ExitCode==0,"重启验收证据核对失败。");
+        }
+    }
+    static void AwaitRestart(Change job,BootGuard guard){
+        Func<bool> verified=()=>!stop&&guard.IsArmed&&Match(job)&&TargetMatches(job,ReadOnlyProbe.Read(0));
+        Require(!logFailed&&verified(),"未确认受保护的目标配置或阶段日志。");
+        Evidence("Armed",guard.TaskId);
+        Stage("ArmedRecorded task="+guard.TaskId);
+        Require(verified(),"受保护的目标配置已变化。");
+        Stage("WaitingForReboot");
+        var timer=Stopwatch.StartNew();
+        Note("请现在重启 · 用 Windows 开始菜单选择「重启」。不要关闭此窗口。按 Esc 取消并恢复。");
+        while(!stop&&guard.IsArmed&&timer.Elapsed.TotalSeconds<120){
+            Console.Write("\r剩余 "+(120-(int)timer.Elapsed.TotalSeconds).ToString("000")+" 秒，超时将自动恢复。");
+            if(Console.KeyAvailable&&Console.ReadKey(true).Key==ConsoleKey.Escape)break;
+            Thread.Sleep(250);
+        }
+        Console.WriteLine();
+        Stage("CancelledOrTimedOut 请勿重启，正在恢复原配置。");
+    }
+    static int Run(Change job,Mutex gate,bool reboot=false){
         Require(Admin(),"实机验收需要管理员权限。");
         Require(File.Exists(Path.Combine(Folder,"RouteDeck.Rescue.exe")),"缺少随附的离线救援程序。");
         Func<bool> cancelled=()=>stop;
@@ -251,32 +320,39 @@ internal static class LocalAcceptance {
         Require(Baseline(job),"原路径检测失败，未写入。");
         bool originalExits=Exits(job,cancelled);
         Require(!stop&&job.before.Same(ReadOnlyProbe.Read(0)),"网卡已变化或验收取消。");
+        if(reboot){Evidence("Before",rebootTask.Value.ToString("N"));Stage("BeforeSaved");}
         Note("正在保存仅当前用户可读的加密恢复快照。");
         int status=2;
         bool restored=false;
         BootGuard guard=null;
         Vault.Save("pending",job,true);
         try{
+            Note("PendingSaved");
             ticket=SnapshotToken();
+            Require(!logFailed,"阶段日志无法保存，停止验收。");
             Require(Match(job)&&!stop,"快照核验失败。");
-            guard=BootGuard.Arm(job,true);
-            Note("临时系统任务已核对原网卡配置，开机触发器和独立保护进程已启用。");
+            guard=BootGuard.Arm(job,acceptance:true,bootOnly:reboot,log:Stage,taskId:rebootTask);
+            Note(reboot?"仅开机恢复，取消或超时由本窗口回退。":"临时系统任务已核对原网卡配置，独立保护进程已启用。");
             Require(!stop&&guard.IsArmed&&Match(job),"保护状态变化，未执行切换。");
             status=Launch(job);
             Note("执行进程退出码 "+status);
             if(status==0||status==4){
-                var result=guard.HandOff(gate,Note);
-                var actual=ReadOnlyProbe.Read(0);
-                if(result!=BootResult.Restored||!job.before.Same(actual)){
-                    Note("与原配置不同的字段 · "+BootPolicy.Differences(job.before,actual));
-                    status=2;
-                    Note("恢复任务未通过复核，控制进程尝试兜底。");
-                }else Note("PASS · 系统任务接管恢复，控制进程确认原始配置。");
+                if(reboot){
+                    AwaitRestart(job,guard);
+                    status=2; // No boot transition. Recover under the original lock in finally.
+                }else{
+                    var result=guard.HandOff(gate,Note);
+                    var actual=ReadOnlyProbe.Read(0);
+                    if(result!=BootResult.Restored||!job.before.Same(actual)){
+                        Note("与原配置不同的字段 · "+BootPolicy.Differences(job.before,actual));
+                        status=2;
+                        Note("恢复任务未通过复核，控制进程尝试兜底。");
+                    }else Note("PASS · 系统任务接管恢复，控制进程确认原始配置。");
+                }
             }
         }catch(Exception ex){
             status=2;
-            if(ex is InvalidDataException&&ex.Message.StartsWith("系统任务只读预检失败"))Note(ex.Message);
-            Note("保护流程中止，控制进程开始离线复核 · "+ex.GetType().Name+" "+ex.HResult.ToString("X8"));
+            Note("保护流程中止，控制进程开始离线复核 · "+Failure(ex)+" "+ex.HResult.ToString("X8"));
         }
         finally{
             try{
@@ -284,7 +360,7 @@ internal static class LocalAcceptance {
                 if(restored&&guard!=null&&guard.IsArmed)guard.Close();
             }catch{restored=false;}
         }
-        if(!restored)return 3;
+        if(!restored){Note("RecoveryUnconfirmed");return 3;}
         Note("控制进程独立复核通过 · 默认网卡、IPv4、活动与持久路由、DNS 顺序、IPv6 均与原始快照一致。");
         try{
             bool online=Probe(job,!job.direct,()=>false);
@@ -332,9 +408,20 @@ internal static class LocalAcceptance {
         var handoff=Sample(true);
         var adapter=new Fake{value=Sample(true).before};
         Require(Trial(handoff,adapter,()=>true,expired=>true,true)==0&&TargetMatches(handoff,adapter.value),"模拟交接失败。");
-        Require(Recovery.Repair(handoff,adapter)&&handoff.before.Same(adapter.value),"模拟兜底失败。");
+        Require(Recovery.Repair(handoff,adapter)&&handoff.before.Same(adapter.value),"模拟取消后控制进程恢复失败。");
+        var record=new BootRecord{acceptance=true,bootOnly=true,change=handoff,created=DateTime.UtcNow.Ticks};
+        string reason;
+        int writes=adapter.writes;
+        Require(BootPolicy.Preflight(handoff,adapter,()=>{},out reason)&&adapter.writes==writes,"模拟只读预检失败。");
+        Require(BootPolicy.HandshakeOnly(record,false)&&!BootPolicy.HandshakeOnly(record,true),"模拟握手分支失败。");
+        new SwitchTransaction(handoff,adapter).Apply();
+        Require(TargetMatches(handoff,adapter.value),"模拟目标未保留到开机。");
+        Func<BootResult> cold=()=>BootPolicy.Restore(record,adapter,()=>true,()=>DateTime.UtcNow.Ticks,()=>{},3,g=>handoff.before.index);
+        Require(cold()==BootResult.Restored&&handoff.before.Same(adapter.value),"模拟开机恢复失败。");
+        Require(cold()==BootResult.Original,"模拟原配置识别失败。");
+        Evidence("Simulate");
         Require(Launch(Sample(true),true)==0,"独立进程握手或模拟回退失败。");
-        Note("PASS · 双向 18 个场景、两次独立恢复与子进程握手。全程使用模拟网卡。");
+        Note("PASS · 双向 18 个场景、两次独立恢复、取消交接回退、仅握手退出、模拟开机恢复、Original 识别与子进程握手。");
         return 0;
     }
     static int SimChild(){
@@ -346,7 +433,8 @@ internal static class LocalAcceptance {
     }
     static int Control(string mode){
         if(mode=="--simulate")return Simulate();
-        bool real=mode=="--run"||mode=="--interactive";
+          bool reboot=mode=="--reboot";
+          bool real=mode=="--run"||mode=="--interactive"||reboot;
         Require(real||mode=="--check"||mode=="--online","参数错误。");
         if(real&&!Admin()){
             using(var admin=Process.Start(new ProcessStartInfo(Application.ExecutablePath,mode){
@@ -374,9 +462,15 @@ internal static class LocalAcceptance {
                 var prompt="将临时切换本机网关及 DNS，可能中断 ChatGPT 和其他连接。完成或检测失败后自动尝试恢复。"+
                     "\n\n网卡   "+job.before.name+"\n当前   "+job.before.Current().Describe()+"\n目标   "+job.target.Describe()+
                     "\n\n会访问百度、ChatGPT 或 OpenAI 入口、"+SwitchTools.Sources+"。请保持开机，不要同时操作其他切换器。\n\n将临时注册系统恢复任务并验证其接手回退。开始本轮验收？";
-                if(interactive&&MessageBox.Show(prompt,"司南 · 一次性实机验收",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
+                  if(reboot){
+                      Require(!Console.IsInputRedirected&&!Console.IsOutputRedirected,"需要本机交互窗口。");
+                      prompt="请先保存工作。将临时切换网关和 DNS，可能中断代理。系统将建立临时恢复任务，并检测网络和出口。\n\n"+
+                          "仅在窗口提示「请现在重启」后手动重启。等待上限 120 秒，超时自动尝试恢复。\n\n现在开始准备？";
+                      if(MessageBox.Show(prompt,"司南 · 正常重启验收",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return 5;
+                  }
+                  if(interactive&&MessageBox.Show(prompt,"司南 · 一次性实机验收",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
                     return 5;
-                return Run(job,gate);
+                  return Run(job,gate,reboot);
             }finally{gate.ReleaseMutex();}
         }
     }
@@ -394,14 +488,14 @@ internal static class LocalAcceptance {
         string mode=args.Length==0?"--interactive":args[0];
         if(mode=="--trial"||mode=="--fake"||mode=="--review"){
             try{return mode=="--fake"?SimChild():Worker(mode=="--review");}
-            catch(Exception ex){Note("执行进程未能启动 · "+(ex is InvalidOperationException?ex.Message:ex.GetType().Name));return 2;}
+            catch(Exception ex){Note("执行进程未能启动 · "+Failure(ex));return 2;}
         }
         interactive=mode=="--interactive";
         Console.CancelKeyPress+=delegate(object sender,ConsoleCancelEventArgs e){e.Cancel=true;stop=true;};
         int result;
         try{result=Control(mode);}
         catch(Exception ex){
-            Note(ex is InvalidOperationException||ex is InvalidDataException?ex.Message:"操作未完成 · "+ex.GetType().Name);
+            Note("操作未完成 · "+Failure(ex));
             result=2;
         }
         string summary=result==3?"恢复未确认。不要重复运行，请立即打开 RouteDeck.Rescue.exe 核对快照。":
@@ -409,6 +503,9 @@ internal static class LocalAcceptance {
             result==5?"已取消，未改网。":result!=0?"验收未通过，详见上方记录。":
             mode=="--run"||interactive?"PASS · 本轮切换与恢复均已通过。":"检查完成。";
         Note(summary);
+        if(mode=="--reboot"&&result!=5&&report!=null)
+            MessageBox.Show("请勿重启。本轮未跨重启完成。\n"+summary+"\n"+runId,"司南 · 验收已停止",
+                MessageBoxButtons.OK,result==3?MessageBoxIcon.Error:MessageBoxIcon.Information);
         if(interactive&&report!=null)MessageBox.Show(summary+"\n\n报告\n"+report,"司南 · 验收结果",MessageBoxButtons.OK,
             result==0?MessageBoxIcon.Information:MessageBoxIcon.Warning);
         return result;

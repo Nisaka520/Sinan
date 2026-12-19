@@ -51,6 +51,12 @@ public sealed class State {
         if(dest.dns==null||dest.dns.Length<1||dest.dns.Length>4||dest.dns.Distinct().Count()!=dest.dns.Length||
             dest.dns.Any(x=>!Addr.Server(ip,prefix,x)))throw new InvalidOperationException("请填写 1 至 4 个不同的有效 IPv4 DNS 地址");
     }
+    internal State AtRecoveryIndex(int currentIndex){
+        if(currentIndex<1)throw new InvalidDataException("原网卡尚未就绪。");
+        var copy=(State)MemberwiseClone();
+        copy.index=currentIndex;
+        return copy;
+    }
     public bool Bound(State s){
         return s.guid==guid&&s.index==index&&s.ip==ip&&s.prefix==prefix&&s.addressCount==1&&s.name==name&&
             s.connected&&s.hardware&&s.manual&&registration==s.registration;
@@ -86,10 +92,20 @@ static class Addr{
 }
 public sealed class Change {
     public bool api,direct;
+    [ScriptIgnore] public bool allowOfflineDirect;
+    internal bool NeedsPreflight {get{return !direct||!allowOfflineDirect;}}
     public State before;
     public Plan target;
     public int owner;
     public long ownerStarted;
+    // Resolve only before opening a recovery transaction. Keep the stored
+    // snapshot intact and pin all subsequent reads and writes to one index.
+    internal Change ForRecovery(Func<string,int> resolve){
+        Validate();
+        var copy=(Change)MemberwiseClone();
+        copy.before=before.AtRecoveryIndex(resolve(before.guid));
+        return copy;
+    }
     public void Validate(){
         var err=before.Problem();
         if(err!=null)throw new InvalidOperationException(err);

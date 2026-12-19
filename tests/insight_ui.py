@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         t.evaluate("""()=>{snapshot='pending';reference[0]='dns';insightChanged()}""")
         assert t.locator('.insightItem').first.get_attribute('data-id')=='recovery'
         act('link:rescue')
-        assert '不能执行真实恢复' in t.inner_text('dialog')
+        assert '此窗口仅查看快照，恢复请使用独立救援工具' in t.inner_text('dialog')
         t.keyboard.press('Escape')
         t.evaluate("""()=>{snapshot='last';reference[0]='match';const input=window.insightExample('clear',{now:Date.now(),localChecks:[]})
             observation={...input.local,at:Date.now()-299500};gatewaySample=input.gateway;insightChanged()}""")

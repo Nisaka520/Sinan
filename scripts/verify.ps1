@@ -14,6 +14,7 @@ function Invoke-CheckedCommand {
 & .\scripts\console.ps1
 Invoke-CheckedCommand 'node.exe' @('--test','tests/model.test.js','tests/workspace.test.js','tests/line_review.js','tests/coverage.test.js','tests/insight.test.js','tests/policy_trial.test.js')
 Invoke-CheckedCommand '.\work\LiveChecks.exe'
+Invoke-CheckedCommand 'powershell.exe' @('-NoProfile','-NonInteractive','-File','tests/boot-evidence.ps1')
 Invoke-CheckedCommand 'python.exe' @('tests/host.py')
 Invoke-CheckedCommand 'python.exe' @('tests/rollback.py')
 Invoke-CheckedCommand 'python.exe' @('tests/console_host.py')
