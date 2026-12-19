@@ -34,7 +34,7 @@ internal static class Vault {
     internal static bool Matches(Change expected,Change stored){
         try{
             expected.Validate();stored.Validate();
-            return expected.before.Same(stored.before)&&expected.target.Same(stored.target)&&expected.api==stored.api;
+            return expected.before.Same(stored.before)&&expected.target.Same(stored.target)&&expected.api==stored.api&&expected.direct==stored.direct;
         }catch{return false;}
     }
     static string Constant(string source,string name){

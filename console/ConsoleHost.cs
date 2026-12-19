@@ -14,7 +14,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace RouteDeckLive {
 // Only selected fields from the read-only probe and profile store may enter the document.
-// This target does not compile the administrative adapter, switch worker or rescue launcher.
+// No administrative adapter or elevated worker runs inside WebView. SWITCH can open a verified sibling UI.
 internal sealed partial class ConsoleHost:Form {
     readonly WebView2 view=new WebView2();
     readonly NotifyIcon tray=new NotifyIcon();
@@ -31,7 +31,11 @@ internal sealed partial class ConsoleHost:Form {
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr p,int m,IntPtr w,IntPtr l);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     ConsoleHost(){
+#if SWITCH
+        Text="司南 Sinan · 网络切换版";
+#else
         Text="司南 Sinan · 开发保护";
+#endif
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(20,21,23);
         StartPosition=FormStartPosition.CenterScreen;
@@ -50,6 +54,11 @@ internal sealed partial class ConsoleHost:Form {
         tray.Icon=Icon;tray.Text=Text;tray.ContextMenuStrip=menu;
         tray.DoubleClick+=delegate{RestoreWindow();};
         menu.Items.Add("打开控制台",null,delegate{RestoreWindow();});
+#if SWITCH
+        menu.Items.Add("网络切换器…",null,async delegate{await OpenSwitcher(-1);});
+        menu.Items.Add("主路由直连…",null,async delegate{await OpenSwitcher(0);});
+        menu.Items.Add("小主机分流…",null,async delegate{await OpenSwitcher(1);});
+#endif
         SetUpWatchTray(menu);
         menu.Items.Add("完全退出",null,delegate{if(!inDialog){exiting=true;Close();}});
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
@@ -153,7 +162,11 @@ internal sealed partial class ConsoleHost:Form {
         var snapshot=Vault.Exists("pending")?"pending":Vault.Exists("last")?"last":"";
 #endif
         var reference=PathReference.Inspect(ReferenceFile,s,plans);
-        Emit(new{kind="config",revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot,reference});
+        Emit(new{kind="config",
+#if SWITCH
+            canSwitch=true,
+#endif
+            revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot,reference});
     }
     async Task RefreshData(){
         if(loading||probing){Error("当前操作还未完成。");return;}
@@ -176,6 +189,18 @@ internal sealed partial class ConsoleHost:Form {
                     state.Verify(profile.direct);state.Verify(profile.split);
                     plans=new[]{profile.direct,profile.split};
                 }
+#if SWITCH
+                else if(profile==null&&state.Problem()==null&&!Vault.Exists("pending")){
+                    var old=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"_netapp","app.cs");
+                    if(File.Exists(old)){
+                        try{
+                            var legacy=SwitchTools.Legacy(state,old);
+                            plans=new[]{legacy.direct,legacy.split};
+                            info="已识别旧版两条路径，仅供本次核对，尚未保存。";
+                        }catch{info="旧版配置未通过核对，请在切换器中检查两条方案。";}
+                    }
+                }
+#endif
             }catch{info="已保存的方案不适用于当前网卡，请重新核对。";}
 #endif
         }catch{info="系统读取失败，未保留上一网卡的状态。";}
@@ -245,6 +270,9 @@ internal sealed partial class ConsoleHost:Form {
             return;
         }
         if(!ready)return;
+#if SWITCH
+        if(command=="openSwitcher"){await OpenSwitcher(-1);return;}
+#endif
         if(command.StartsWith("watch|",StringComparison.Ordinal)){await WatchDispatch(command);return;}
         if(command=="observe"){await Observe();return;}
         if(command=="gateway"){

@@ -85,7 +85,7 @@ static class Addr{
     }
 }
 public sealed class Change {
-    public bool api;
+    public bool api,direct;
     public State before;
     public Plan target;
     public int owner;
@@ -97,6 +97,7 @@ public sealed class Change {
         if(before.Current().Same(target))throw new InvalidOperationException("目标配置已生效，无需重复提交");
     }
 }
+internal interface IDnsCache {void Flush();}
 public interface IAdapter {
     State Read(int index);
     void Add(int index,string gw,int metric,bool activeOnly);
@@ -201,6 +202,8 @@ public sealed class SwitchTransaction {
                 WriteDns(to,count,recovery,Inspect());
         }
         Verify(to);
+        var cache=io as IDnsCache;
+        if(cache!=null&&Started)cache.Flush();
     }
     public void Verify(Plan desired){
         var actual=Inspect();

@@ -1,3 +1,4 @@
+param([switch] $WithSwitcher)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 & .\scripts\console-page.ps1
@@ -22,6 +23,18 @@ $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe
     '.\live\HostProbe.cs','.\live\LinuxStatus.cs','.\live\Health.cs','.\console\ConsoleHost.cs','.\console\Catalog.cs','.\console\AssetBridge.cs','.\console\Transfer.cs','.\console\RuleDraft.cs','.\console\RuleJournal.cs','.\console\PolicyFiles.cs'
 & $compiler /define:DECK /out:dist\Console\RouteDeck.Console.exe @common
 if ($LASTEXITCODE -ne 0){throw 'Console build failed'}
+if($WithSwitcher){
+    & .\scripts\live.ps1 -EnableWrites
+    $folder='dist/Switch'
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    Copy-Item -LiteralPath 'scripts/acceptance.exe.config' -Destination "$folder/Sinan.Switch.exe.config"
+    Copy-Item -LiteralPath 'dist/Guarded/RouteDeck.Guarded.exe' -Destination "$folder/Sinan.Switch.exe"
+    $hash=(Get-FileHash -LiteralPath "$folder/Sinan.Switch.exe" -Algorithm SHA256).Hash
+    [IO.File]::WriteAllText((Join-Path $PWD 'work/switch.sha256'),$hash,[Text.Encoding]::ASCII)
+    & $compiler /define:DECK,SWITCH /resource:work\switch.sha256,switch.sha256 /out:dist\Switch\RouteDeck.Console.exe @common .\console\SwitchLauncher.cs .\live\SwitchTools.cs
+    if ($LASTEXITCODE -ne 0){throw 'Switch console build failed'}
+    Copy-Item "$sdk/*.dll","$sdk/*.txt" -Destination $folder
+}
 & $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common .\tests\ConsoleChecks.cs .\tests\CatalogChecks.cs .\tests\CloudChecks.cs .\tests\GatewayWatchChecks.cs .\tests\HealthWatchChecks.cs .\tests\AppRouteChecks.cs .\tests\ProxySnapshotChecks.cs .\tests\ProxyChecks.cs .\tests\TrafficChecks.cs .\tests\CoverageLocalChecks.cs .\tests\CoverageChecks.cs .\tests\InsightReportChecks.cs .\tests\InsightChecks.cs .\tests\PolicyTrialChecks.cs .\tests\TrialPanelChecks.cs
 if ($LASTEXITCODE -ne 0){throw 'Console checks failed to compile'}
 & $compiler /define:DECK,DECKTEST,DECKREAD /out:work\Console-Test\ReadChecks.exe @common .\tests\ConsoleChecks.cs

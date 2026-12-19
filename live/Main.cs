@@ -19,8 +19,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("司南 Sinan Live")]
 [assembly: AssemblyProduct("Sinan Live")]
 #endif
-#if DECK
-[assembly: AssemblyVersion("0.34.4.0")]
+#if DECK || ALLOW_CHANGE
+[assembly: AssemblyVersion("0.36.0.0")]
 #else
 [assembly: AssemblyVersion("0.6.0.0")]
 #endif
@@ -83,6 +83,7 @@ internal sealed class Dashboard : ScreenBase {
     readonly Label card,addr,net,server,v6,status,note;
     readonly TextBox[] gw=new TextBox[2],dns=new TextBox[2];
     readonly Button[] choose=new Button[2];
+    readonly Button exits;
     readonly Button reload,save,loadOld,restore,rescue,traffic,review,linux;
     readonly Label path;
     readonly NotifyIcon tray=new NotifyIcon();
@@ -90,10 +91,10 @@ internal sealed class Dashboard : ScreenBase {
     readonly bool fixture;
     bool busy;
     string loaded;
-    public Dashboard(bool demo=false):base("司南 Sinan Live    /    Windows 实机版",886,625){
+    public Dashboard(bool demo=false,int reviewSlot=-1):base(BuildPolicy.CanChange?"司南 Sinan    /    网络切换器 · 本地测试":"司南 Sinan Live    /    Windows 实机版",886,625){
         fixture=demo;
-        LabelAt("司南   Sinan Live",26,16,395,38,17,White,true);
-        LabelAt(demo?"离线样本  /  禁止提交":BuildPolicy.CanChange?"实机环境  /  需管理员确认":"开发保护已锁定  /  禁止改网",373,20,246,32,10,Amber,true);
+        LabelAt(BuildPolicy.CanChange?"司南   网络切换器   0.36.0":"司南   Sinan Live",26,16,340,38,17,White,true);
+        LabelAt(demo?"离线样本  /  禁止提交":BuildPolicy.CanChange?"本地测试  /  实机变更需确认":"开发保护已锁定  /  禁止改网",373,20,246,32,10,Amber,true);
         var safety=ActionAt("断网保护",625,19,111,34,PanelColor);
         safety.Click+=delegate{
             if(busy)return;
@@ -137,7 +138,11 @@ internal sealed class Dashboard : ScreenBase {
         };
         restore=ActionAt("恢复上次配置…",496,520,172,39,PanelColor);
         rescue=ActionAt("离线救援与快照",685,520,174,39,PanelColor);
-        LabelAt("当前 Windows 用户加密     ·     无云同步     ·     不配置 IPv6",26,581,435,26,9,Dim);
+        exits=ActionAt("测出口 IP",26,576,135,35,PanelColor);
+        exits.Visible=BuildPolicy.CanChange;
+        exits.Click+=async delegate{await CheckExits();};
+        if(BuildPolicy.CanChange)LabelAt("仅切换 IPv4   ·   IPv6 保持不变",179,581,277,26,9,Dim);
+        else LabelAt("当前 Windows 用户加密     ·     无云同步     ·     不配置 IPv6",26,581,435,26,9,Dim);
         linux=ActionAt("小主机状态…",469,576,161,35,PanelColor);
         linux.Click+=delegate{Try(delegate{
             if(state!=null&&!busy)using(var detail=new LinuxStatus(state,gw[1].Text.Trim(),fixture))detail.ShowDialog(this);
@@ -153,6 +158,11 @@ internal sealed class Dashboard : ScreenBase {
         var menu=new ContextMenuStrip();
         menu.Items.Add("打开实机版",null,delegate{OpenFromTray();});
         menu.Items.Add("刷新网卡信息",null,async delegate{OpenFromTray();await RefreshLink();});
+        if(BuildPolicy.CanChange){
+            menu.Items.Add("主路由直连…",null,delegate{OpenFromTray();ReviewSlot(0);});
+            menu.Items.Add("小主机分流…",null,delegate{OpenFromTray();ReviewSlot(1);});
+        }
+        if(BuildPolicy.CanChange)menu.Items.Add("测出口 IP…",null,async delegate{OpenFromTray();await CheckExits();});
         menu.Items.Add("退出",null,delegate{if(!busy){background.Checked=false;Close();}else OpenFromTray();});
         tray.ContextMenuStrip=menu;
         background.CheckedChanged+=delegate{tray.Visible=background.Checked;};
@@ -162,7 +172,11 @@ internal sealed class Dashboard : ScreenBase {
         restore.Click+=async delegate{await Start(-1);};
         rescue.Click+=delegate{Try(Evidence);};
         reload.Click+=async delegate{await RefreshLink();};
-        Shown+=async delegate{if(!fixture)await RefreshLink();};
+        Shown+=async delegate{
+            if(fixture)return;
+            await RefreshLink();
+            if(!IsDisposed&&reviewSlot>=0)ReviewSlot(reviewSlot);
+        };
         KeyPreview=true;
         KeyDown+=delegate(object o,KeyEventArgs e){
             if(e.Control&&e.KeyCode==Keys.R&&reload.Enabled)reload.PerformClick();
@@ -181,6 +195,30 @@ internal sealed class Dashboard : ScreenBase {
     }
     void OpenFromTray(){
         Show();WindowState=FormWindowState.Normal;Activate();
+    }
+    void ReviewSlot(int slot){
+        if(busy||fixture||!BuildPolicy.CanChange)return;
+        if(choose[slot].Enabled)choose[slot].PerformClick();
+        else Message("所选方案已生效或暂不可切换，请核对网卡、方案及恢复快照。",true);
+    }
+    async Task CheckExits(){
+        if(busy||fixture||state==null||!exits.Enabled)return;
+        if(MessageBox.Show(this,"经当前 IPv4 查询 "+SwitchTools.Sources+"？访问的服务会看到各自的出口 IP。结果仅显示在此窗口，不保存。","司南  /  测出口 IP",
+            MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
+        busy=true;EnableUi();
+        try{await ReadExits(state);}
+        catch{Message("出口检测未完成，请刷新后重试。",true);}
+        finally{busy=false;EnableUi();}
+    }
+    async Task ReadExits(State expected){
+        Message("正在通过 HTTPS 查询两个站点看到的 IPv4 出口…");
+        var ip=expected.ip;
+        var results=await Task.WhenAll(SwitchTools.Exit(ip,false),SwitchTools.Exit(ip,true));
+        var actual=await Task.Run(()=>ReadOnlyProbe.Read(0));
+        if(!expected.Same(actual)){Message("网卡状态已变化，已丢弃本次出口结果。请刷新。",true);return;}
+        Message("国内站  "+results[0].Display+"      /      国际站  "+results[1].Display+
+                "\n"+(results.Any(r=>r.Previous!=null)?"已尝试备用站。":"")+"仅代表查询站点看到的出口，不代表所有应用。",
+                results.Any(r=>!r.Ok));
     }
     void Review(){
         if(state==null||busy)return;
@@ -218,6 +256,7 @@ internal sealed class Dashboard : ScreenBase {
         traffic.Enabled=review.Enabled=linux.Enabled=known;
         background.Enabled=!busy&&!fixture;
         loadOld.Enabled=save.Enabled=eligible;
+        exits.Enabled=BuildPolicy.CanChange&&eligible&&!Vault.Exists("pending");
         var pending=!fixture&&Vault.Exists("pending");
         MatchProfiles();
         foreach(var field in gw.Concat(dns))field.ReadOnly=!eligible;
@@ -274,7 +313,11 @@ internal sealed class Dashboard : ScreenBase {
             Try(delegate{
                 var item=Vault.Load<Profiles>("profiles");
                 if(item!=null&&item.adapter==a.guid)Fill(item);
-                else Message("首次使用可从旧版 app.cs 导入，或填写下方两条方案。导入与保存都不会修改网卡。");
+                else if(BuildPolicy.CanChange&&item==null&&a.Problem()==null&&!Vault.Exists("pending")){
+                    var file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"_netapp","app.cs");
+                    Fill(SwitchTools.Legacy(a,file));
+                    Message("已识别旧切换器，两条方案仅在内存中。请核对地址后选择「加密保存两条方案」。");
+                }else Message("首次使用可从旧版 app.cs 导入，或填写下方两条方案。导入与保存都不会修改网卡。");
             });
         }
         EnableUi();
@@ -370,11 +413,13 @@ internal sealed class Dashboard : ScreenBase {
                 dest=saved.before.Current();
             }else dest=GetPlan(slot);
             using(var parent=Process.GetCurrentProcess()){
-                var job=unresolved??new Change{before=state,target=dest,api=api};
+                var job=unresolved??new Change{before=state,target=dest,api=api,direct=slot==0||restoring&&SwitchTools.DirectTarget(dest,Plan.Parse(gw[0].Text,dns[0].Text))};
                 job.owner=parent.Id;
                 job.ownerStarted=parent.StartTime.ToUniversalTime().Ticks;
                 job.Validate();
-                if(MessageBox.Show(this,"即将请求管理员权限。仅在核对下一窗口中的旧值和目标值并确认后才会写入。\n\n"+
+                var warning=job.direct?"直连可能中断 ChatGPT、Codex 和代理连接。只检查国内连通性。":"分流将检查国内站点与 "+Health.Host(job.api)+"。";
+                if(MessageBox.Show(this,"即将请求管理员权限并修改网关及 DNS。新切换必须先启动临时系统恢复任务。\n"+
+                    (repair?"只恢复原配置，不检查外网。":warning+"\n保留后自动查询 "+SwitchTools.Sources+" 的出口 IP。")+"\n\n"+
                     state.name+"   /   IPv4\n当前网关与 DNS   "+String.Join("、",state.active.Select(x=>x.gateway))+"   /   "+String.Join(" → ",state.dns)+"\n目标网关与 DNS   "+dest.Describe(),
                     restoring?"核对实机恢复":"核对实机切换",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
                 busy=true;EnableUi();
@@ -396,7 +441,13 @@ internal sealed class Dashboard : ScreenBase {
                     if(restoring)Vault.Clear(pending?"pending":"last");
                     else Vault.Save("last",job);
                     Message(restoring?"已回读并恢复原配置。":"配置已保留，可用右下方按钮回退。");
-                }else if(code==ElevatedWorker.Offline)Message("切换前未通过 HTTPS 入口检测，未写入。",true);
+                    if(!repair){
+                        Vault.Clear("pending");
+                        tracked=false;
+                        try{await ReadExits(actual);}catch{Message("配置已保留，未完成出口复查。",true);}
+                    }
+                }else if(code==ElevatedWorker.Unprotected)Message("开机保护未就绪，已停止切换。请检查任务计划程序及系统目录权限。",true);
+                else if(code==ElevatedWorker.Offline)Message("切换前未通过 HTTPS 入口检测，未写入。",true);
                 else if(code==ElevatedWorker.Restored)Message("未保留此次变更，已回读原网关与 DNS。");
                 else if(code==ElevatedWorker.Cancelled)Message("已取消，未写入。");
                 else if(code==ElevatedWorker.Rejected)Message("预检未通过，未提交配置。请刷新后重新核对。",true);
@@ -419,11 +470,12 @@ internal static class Program {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if(BuildPolicy.CanChange&&args.Length==2&&(args[0]=="--commit"||args[0]=="--repair"))return ElevatedWorker.Execute(args[1],args[0]=="--repair");
-        if(args.Length>0)return 1;
+        int slot=SwitchTools.Shortcut(args);
+        if(slot==-2||(slot>=0&&!BuildPolicy.CanChange))return 1;
         bool first;
         using(var gate=new Mutex(true,@"Local\RouteDeck.Live.Dashboard.v1",out first)){
             if(!first){MessageBox.Show("实机版已运行，请切换到已有窗口。","司南");return 1;}
-            Application.Run(new Dashboard());
+            Application.Run(new Dashboard(false,slot));
         }
         return 0;
     }

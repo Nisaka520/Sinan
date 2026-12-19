@@ -9,7 +9,7 @@ using System.Reflection;
 
 namespace RouteDeckLive {
 static class ElevatedWorker {
-    internal const int Kept=0, Cancelled=10, Restored=11, Rejected=12, Rescue=13, Busy=14, Offline=15;
+    internal const int Unprotected=16, Kept=0, Cancelled=10, Restored=11, Rejected=12, Rescue=13, Busy=14, Offline=15;
     static bool SameParent(Change c, Process owner){
         try{
             return !owner.HasExited && owner.StartTime.ToUniversalTime().Ticks==c.ownerStarted &&
@@ -47,12 +47,25 @@ static class ElevatedWorker {
                         try{tx.Revert();return Kept;}
                         catch{return Rescue;}
                     }
+#if ALLOW_CHANGE
+                    BootGuard guard;
+                    try{guard=BootGuard.Arm(job);}catch{return Unprotected;}
+#endif
                     try{
-                        using(var progress=new GuardScreen(()=>Health.Probe(job.before.ip,job.api))){
+                        Func<Signal> domestic=()=>Health.Probe(job.before.ip,false,true);
+                        using(var progress=new GuardScreen(()=>SwitchTools.Guard(false,job.direct,domestic,()=>Health.Probe(job.before.ip,job.api)),1500,domestic)){
                             progress.Execute(job,tx);
+#if ALLOW_CHANGE
+                            if(progress.Result!=Rescue)guard.Close();
+#endif
                             return progress.Result;
                         }
-                    }catch{return tx.Started?Rescue:Rejected;}
+                    }catch{
+#if ALLOW_CHANGE
+                        if(!tx.Started)try{guard.Close();}catch{return Rescue;}
+#endif
+                        return tx.Started?Rescue:Rejected;
+                    }
                 }
             }catch{return Rejected;}
             finally{mutex.ReleaseMutex();}
@@ -65,7 +78,7 @@ internal sealed class Confirmation : ScreenBase {
         var from=repair==null?job.before.Current():new Plan{gateway=String.Join("、",Array.ConvertAll(repair.active,r=>r.gateway)),dns=repair.dns};
         var dest=repair==null?job.target:job.before.Current();
         LabelAt("管理员确认    /    实机网络",26,18,640,30,13,Amber,true);
-        LabelAt("仅此网卡的 IPv4 默认网关和 DNS，其他接口及 IPv6 保持不变。",26,58,655,28,10,White);
+        LabelAt(repair==null?"仅改 IPv4 网关和 DNS。将创建临时系统任务，未确认中断时自动尝试恢复。":"只恢复原网卡的 IPv4 默认网关和 DNS，IPv6 保持不变。",26,58,655,28,10,White);
         LabelAt(job.before.name+"    ·    "+job.before.ip+"/"+job.before.prefix,26,93,650,30,11,Dim);
         string[] caps={"当前网关","目标网关","当前 DNS","目标 DNS"};
         string[] values={from.gateway,dest.gateway,String.Join("   →   ",from.dns),String.Join("   →   ",dest.dns)};
@@ -74,7 +87,7 @@ internal sealed class Confirmation : ScreenBase {
             var val=LabelAt(values[i],140,137+42*i,532,39,10,i%2==0?White:Amber);
             val.BackColor=PanelColor;
         }
-        LabelAt(repair==null?"变更前后将直连 "+Health.Host(job.api)+" 检测 HTTPS。不会验证模型回复。写入后 20 秒内未确认或检测失败将尝试恢复。":"离线救援只还原快照中的原网关与 DNS，不会回到异常的中间状态。",26,315,650,48,10,Amber);
+        LabelAt(repair==null?"切换前后检查 www.baidu.com，"+(job.direct?"直连可能中断代理。":"分流另查 "+Health.Host(job.api)+"。")+"回读后 20 秒未确认或检测失败将尝试恢复。":"离线救援只还原快照中的原网关与 DNS，不会回到异常的中间状态。",26,315,650,48,10,Amber);
         var notice=new CheckBox{Text="我已核对地址，确认修改这台电脑的网络",ForeColor=White,BackColor=Canvas,AutoSize=false};
         Place(notice,26,367,620,34);
         var cancel=ActionAt("取消",356,421,130,40,PanelColor);
@@ -95,12 +108,12 @@ internal sealed class GuardScreen : ScreenBase {
     readonly Stopwatch timeout=new Stopwatch();
     readonly ManualResetEventSlim decision=new ManualResetEventSlim(false);
     volatile bool retain,waiting,done,eligible;
-    readonly Func<Signal> test;
+    readonly Func<Signal> test,preflight;
     readonly int pause;
     internal int Result=ElevatedWorker.Rescue;
-    internal GuardScreen(Func<Signal> probe,int interval=1500):base("司南  /  实机保护",630,340){
+    internal GuardScreen(Func<Signal> probe,int interval=1500,Func<Signal> before=null):base("司南  /  实机保护",630,340){
         if(probe==null)throw new ArgumentNullException("probe");
-        test=probe;pause=interval;
+        test=probe;preflight=before??probe;pause=interval;
         TopMost=true;
         title=LabelAt("正在核对接口与快照…",24,18,580,40,15,White,true);
         detail=LabelAt("请勿关闭计算机。写入和恢复均会回读路由及 DNS。",24,70,575,50,10,Dim);
@@ -157,10 +170,10 @@ internal sealed class GuardScreen : ScreenBase {
                 if(!ElevatedWorker.IsParentAlive(job))return ElevatedWorker.Rejected;
                 tx.OwnerPresent=()=>!owner.HasExited&&!decision.IsSet;
                 BeginInvoke((Action)delegate{
-                    title.Text="正在检查 "+Health.Host(job.api)+" 的 HTTPS 连接…";
+                    title.Text="正在检查 www.baidu.com 的 HTTPS 连接…";
                     detail.Text="检测失败将停止本次操作，保留原配置。";
                 });
-                var baseline=Health.Bounded(test,()=>!tx.OwnerPresent(),Health.Limit);
+                var baseline=Health.Bounded(preflight,()=>!tx.OwnerPresent(),Health.Limit);
                 if(!tx.OwnerPresent())return ElevatedWorker.Cancelled;
                 if(baseline!=Signal.Reachable)return ElevatedWorker.Offline;
                 BeginInvoke((Action)delegate{
@@ -174,7 +187,7 @@ internal sealed class GuardScreen : ScreenBase {
                     if(decision.IsSet||!waiting)return;
                     title.Text="配置已回读，连接能正常使用吗？";
                     detail.Text="网关 "+job.target.gateway+"     DNS  "+String.Join(" → ",job.target.dns);
-                    foot.Text="正在检查服务入口，无法替代实际模型请求。";
+                    foot.Text=job.direct?"仅核对国内入口。请自行确认是否仍需要代理。":"正在检查国内和分流入口，无法替代实际模型请求。";
                     keep.Enabled=false;undo.Enabled=true;
                     clock.Text="20 秒后自动回退";
                     timer.Start();
@@ -195,7 +208,10 @@ internal sealed class GuardScreen : ScreenBase {
                 if(retain&&decision.IsSet&&eligible&&!expired()){
                     Note("正在复核保留的配置…");
                     tx.Verify(job.target);
-                    if(!expired()&&Health.Bounded(test,expired,Health.Limit)==Signal.Reachable&&!expired())return ElevatedWorker.Kept;
+                    if(!expired()&&Health.Bounded(test,expired,Health.Limit)==Signal.Reachable&&!expired()){
+                        tx.Verify(job.target);
+                        if(!expired())return ElevatedWorker.Kept;
+                    }
                 }
             }catch{
                 if(!tx.Started)return decision.IsSet?ElevatedWorker.Cancelled:ElevatedWorker.Rejected;

@@ -6,8 +6,16 @@ using System.Text;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
+using System.Threading;
+using System.Threading.Tasks;
 namespace RouteDeckLive {
-class Fake : IAdapter {
+class Fake : IAdapter,IDnsCache {
+    public int flushes;
+    public bool flushError;
+    public void Flush(){
+        flushes++;
+        if(flushError)throw new InvalidOperationException("simulated cache fault");
+    }
     public State value=Fixture();
     public int writes,inject=0;
     public bool separate;
@@ -47,6 +55,80 @@ class Checks{
     internal const string StatusFixture="kernel=6.1.0-28-amd64\nuptime=1128800\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\n";
     static LinuxSnapshot SimulatedQuery(string mode,int ms){
         return HostProbe.Exchange(new ProcessStartInfo(Application.ExecutablePath,"--linux-fixture "+mode),ms);
+    }
+    static void TestExitLookup(){
+        const string domestic=SwitchTools.Domestic, other=SwitchTools.International;
+        Check(SwitchTools.ParseExit(domestic,"当前 IP：8.8.8.8  来自于：测试 网络\n")=="8.8.8.8","IPv4 provider text ignores location");
+        Check(SwitchTools.ParseExit(domestic,"当前 IP: 1.1.1.1 来自于: region")=="1.1.1.1","IPIP ASCII punctuation");
+        Check(SwitchTools.ParseExit(SwitchTools.InternationalBackup,"1.1.1.1\n")=="1.1.1.1","AWS plain response");
+        foreach(var body in new[]{"",null,"<html>8.8.8.8</html>","当前 IP：8.8.8.8  来自于：测试 1.2.3.4","当前 IP：10.1.2.3  来自于：示例",
+                                  "当前 IP：8.8.8.8  来自于：测试\n1.2.3.4","当前 IP：8.8.8.8 来自于："+new String('x',512)}){
+            Check(SwitchTools.ParseExit(domestic,body)==null,"reject malformed IPIP body");
+            Check(SwitchTools.ParseExit(other,body)==null,"reject malformed plain IPv4");
+        }
+        foreach(bool abroad in new[]{false,true}){
+            var first=abroad?other:domestic;
+            var backup=abroad?SwitchTools.InternationalBackup:SwitchTools.DomesticBackup;
+            var visited=new List<string>();
+            Func<string,Task<SwitchTools.ExitResult>> success=host=>{
+                visited.Add(host);return Task.FromResult(new SwitchTools.ExitResult(host,"1.1.1.1",null));
+            };
+            Func<string,Task<SwitchTools.ExitResult>> fail=host=>{
+                visited.Add(host);return Task.FromResult(new SwitchTools.ExitResult(host,null,"超时"));
+            };
+            var answer=SwitchTools.Lookup(abroad,success,CancellationToken.None).GetAwaiter().GetResult();
+            Check(answer.Ok&&answer.Host==first&&visited.Count==1,"primary success does not disclose to backup");
+            visited.Clear();
+            answer=SwitchTools.Lookup(abroad,h=>h==first?fail(h):success(h),CancellationToken.None).GetAwaiter().GetResult();
+            Check(answer.Ok&&answer.Host==backup&&visited.SequenceEqual(new[]{first,backup})&&answer.Status.Contains("超时")&&
+                !answer.Status.Contains("1.1.1.1")&&answer.Display.Contains("1.1.1.1"),"fallback success, log redaction, UI attribution");
+            visited.Clear();
+            answer=SwitchTools.Lookup(abroad,fail,CancellationToken.None).GetAwaiter().GetResult();
+            Check(!answer.Ok&&answer.Status.Contains(first)&&answer.Status.Contains(backup)&&visited.Count==2,"both failures stay failures");
+            visited.Clear();
+            using(var stop=new CancellationTokenSource()){
+                answer=SwitchTools.Lookup(abroad,h=>{stop.Cancel();return fail(h);},stop.Token).GetAwaiter().GetResult();
+                Check(!answer.Ok&&visited.Count==1,"cancel prevents second outbound request");
+            }
+        }
+        Check(!SwitchTools.Exit("invalid",true).GetAwaiter().GetResult().Ok,"reject invalid local binding");
+    }
+    static void TestSwitching(){
+        TestExitLookup();
+        var s=Fake.Fixture();
+        s.dns=new[]{"192.0.2.1"};
+        const string legacy="const string STATIC_IP = \"192.0.2.57\";\nconst string GW_PROXY = \"192.0.2.50\";\nconst string GW_DIRECT = \"192.0.2.1\";";
+        var p=SwitchTools.LegacyText(s,legacy);
+        Check(SwitchTools.DirectTarget(s.Current(),p.direct)&&!SwitchTools.DirectTarget(p.split,p.direct),"legacy direct and split order");
+        var other=legacy.Replace("192.0.2.1","192.0.2.2");
+        foreach(var invalid in new[]{other,legacy+"\n"+legacy,legacy.Replace("192.0.2.50","192.0.2.1"),legacy.Replace("192.0.2.57","192.0.2.21"),""}){
+            bool denied=false;
+            try{SwitchTools.LegacyText(s,invalid);}catch{denied=true;}
+            Check(denied,"reject unrelated or incomplete legacy configuration");
+        }
+        Check(SwitchTools.Shortcut(new[]{"--review-direct"})==0&&SwitchTools.Shortcut(new[]{"--review-split"})==1&&
+              SwitchTools.Shortcut(new[]{"--review-direct","extra"})==-2&&SwitchTools.Shortcut(new[]{"--commit"})==-2,"fixed tray commands only");
+        foreach(string invalid in new[]{"not an ip","<html>","192.0.2.1","127.0.0.1","10.0.0.1","100.64.0.1","::1","1.2.3.4\n2.3.4.5"})
+            Check(SwitchTools.PublicAddress(invalid)==null,"reject nonpublic or malformed exit");
+        Check(SwitchTools.PublicAddress(" 8.8.8.8\r\n")=="8.8.8.8","parse one public IPv4 result");
+        int calls=0;
+        Func<Signal> blocked=delegate{calls++;return Signal.Blocked;};
+        Check(SwitchTools.Guard(true,false,()=>Signal.Reachable,blocked)==Signal.Reachable&&calls==0,"split preflight while direct");
+        Check(SwitchTools.Guard(false,true,()=>Signal.Reachable,blocked)==Signal.Reachable&&calls==0,"direct not blocked by international service");
+        Check(SwitchTools.Guard(false,false,()=>Signal.NoConnection,blocked)==Signal.NoConnection&&calls==0,"domestic failure stops check");
+        Check(SwitchTools.Guard(false,false,()=>Signal.Reachable,blocked)==Signal.Blocked&&calls==1,"split must check service");
+        var sim=new Fake{value=s,flushError=true};
+        var job=new Change{before=sim.Read(s.index),target=p.split};
+        var tx=new SwitchTransaction(job,sim);
+        bool failed=false;
+        try{tx.Apply();}catch(InvalidOperationException){failed=true;}
+        Check(failed&&tx.Started&&sim.flushes==1,"cache failure after readback");
+        sim.flushError=false;
+        tx.Revert();
+        Check(sim.flushes==2&&job.before.Same(sim.value),"reverted DNS cache and path");
+        var copy=Data.Decode<Change>(Data.Encode(job));
+        copy.direct=true;
+        Check(!Vault.Matches(job,copy),"reject altered switch guard mode");
     }
     static void TestSafety(){
         Check(!BuildPolicy.CanChange&&!BuildPolicy.CanRescue,"developer build denies writes");
@@ -218,6 +300,8 @@ class Checks{
                 var location=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"_netapp","app.cs");
                 if(args.Contains("--verify-import")&&System.IO.File.Exists(location)){
                     var old=Vault.Import(a,System.IO.File.ReadAllText(location));
+                    var matched=SwitchTools.Legacy(a,location);
+                    Check(matched.direct.Same(old.direct)&&matched.split.Same(old.split),"switcher automatic detection compatible (not saved)");
                     Check(old.adapter==a.guid&&!old.direct.Same(old.split),"legacy import compatible (not saved)");
                     Check(a.Current().Same(old.split)||a.Current().Same(old.direct),"existing adapter matches a legacy profile");
                 }
@@ -226,6 +310,7 @@ class Checks{
         }
         TestHost();
         TestSafety();
+        TestSwitching();
         const string target="192.0.2.50";
         Check(NetworkArgument.Add(8,target,7,false)=="add route prefix=0.0.0.0/0 interface=8 nexthop=192.0.2.50 metric=7 store=persistent","scope persistent route and metric");
         Check(NetworkArgument.Add(8,target,7,true).EndsWith(" metric=7 store=active"),"scope active route");

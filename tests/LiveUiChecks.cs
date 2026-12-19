@@ -30,6 +30,11 @@ internal class UiChecks {
     static void RunTrial(string decision){
         var job=Sample();
         var adapter=new Fake{value=Sample().before};
+        if(!BootChecks.Confirm(job,decision!="cancel-dialog")){
+            if(adapter.writes!=0)throw new Exception("cancelled dialog wrote");
+            Console.WriteLine("PASS native confirmation cancel without write");
+            return;
+        }
         var tx=new SwitchTransaction(job,adapter);
         var watch=Stopwatch.StartNew();
         int probes=0;
@@ -96,10 +101,13 @@ internal class UiChecks {
         }
     }
     [STAThread] public static int Main(string[] args){
+        if(args.Length==2&&args[0]=="--replay")return BootChecks.Replay(args[1]);
         if(args.Contains("--standin")){Thread.Sleep(1500);return 0;}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var req=Sample();
+        BootChecks.Run(req);
+        RunTrial("cancel-dialog");
         using(var safety=new SafetyInfo(req.before,false,true))Capture(safety,"live-safety");
         using(var rescue=new RescueWindow(true)){
             var adapter=new Fake{value=Sample().before};

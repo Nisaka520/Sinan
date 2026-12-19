@@ -85,7 +85,7 @@ internal static class NetworkArgument {
     }
 }
 // Never instantiated during tests or by the non-elevated configuration UI.
-internal sealed class WindowsLink : IAdapter,IDisposable {
+internal sealed class WindowsLink : IAdapter,IDnsCache,IDisposable {
     ReadOnlyProbe session;
     public WindowsLink(){
         if(!BuildPolicy.CanChange&&!BuildPolicy.CanRescue)throw new InvalidOperationException("开发保护禁止网络写入");
@@ -115,6 +115,19 @@ internal sealed class WindowsLink : IAdapter,IDisposable {
                 throw new TimeoutException("系统配置写入超时");
             }
             if(p.ExitCode!=0)throw new InvalidOperationException("系统拒绝 "+operation.Split(' ')[0]+" "+operation.Split(' ')[1]+"（代码 "+p.ExitCode+"）");
+        }
+#else
+        throw new InvalidOperationException("开发构建不包含网络写入实现");
+#endif
+    }
+    public void Flush(){
+#if ALLOW_CHANGE || (RESCUE && ALLOW_RESCUE)
+        var start=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"ipconfig.exe"),"/flushdns"){
+            UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Environment.SystemDirectory
+        };
+        using(var child=Process.Start(start)){
+            if(!child.WaitForExit(5000)){try{child.Kill();}catch{}throw new TimeoutException("刷新 DNS 缓存超时");}
+            if(child.ExitCode!=0)throw new InvalidOperationException("未能刷新 DNS 缓存");
         }
 #else
         throw new InvalidOperationException("开发构建不包含网络写入实现");

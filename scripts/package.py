@@ -5,20 +5,25 @@ from zipfile import ZipFile, ZIP_DEFLATED
 import re
 import ipaddress
 import os
+import sys
 
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.34.4'
+out=dist/'release'/'0.36.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='Sinan-0.3.0-Offline-x64.zip'
 live='Sinan-Developer-0.6.0-x64.zip'
 rescue='Sinan-Rescue-0.6.0-x64.zip'
 linux='Sinan-Linux-Guard-0.5.0.zip'
-source='Sinan-0.34.4-Source.zip'
-console='Sinan-Console-0.34.4-x64.zip'
-preview='Sinan-0.34.4.html'
+source='Sinan-0.36.0-Source.zip'
+console='Sinan-Console-0.36.0-x64.zip'
+preview='Sinan-0.36.0.html'
 page='Sinan-0.3.0.html'
+switch='Sinan-Switch-0.36.0-x64.zip'
+with_switcher='--with-switcher' in sys.argv
+if not with_switcher and (out/switch).exists():
+    raise RuntimeError('Existing switch bundle in this directory, rebuild with --with-switcher or move that bundle first')
 
 def archive(name, files):
     with ZipFile(out/name,'w',compression=ZIP_DEFLATED,compresslevel=9) as z:
@@ -68,7 +73,7 @@ runtime=[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]
 template=Path('scripts/Setup.ps1').read_text(encoding='utf-8-sig')
 hashes=','.join("'"+sha256(p.read_bytes()).hexdigest()+"'" for p,_ in runtime)
 setup=Path('work/Setup.ps1')
-assert "$release='0.34.4'" in template and template.count('@() # PACKAGE_HASHES')==1
+assert "$release='0.36.0'" in template and template.count('@() # PACKAGE_HASHES')==1
 setup.write_text(template.replace('@() # PACKAGE_HASHES','@('+hashes+')'),encoding='utf-8-sig')
 archive(console,runtime+[(setup,'Setup.ps1')]+
         [(f,f) for f in lab]+
@@ -85,7 +90,24 @@ linux_files=['linux/routedeck_guard.py','linux/routedeck-rollback.service','linu
 if any(b'\r' in Path(p).read_bytes() for p in linux_files if not p.endswith('.md')):
     raise RuntimeError('Linux guard files require LF line endings')
 archive(linux,[(p,Path(p).name) for p in linux_files])
-include=['README.md','docs/console.png','项目进度.md','验收记录.md','package.json','.gitignore','.gitattributes',
+if with_switcher:
+    folder=dist/'Switch'
+    launcher=folder/'RouteDeck.Console.exe'
+    helper=folder/'Sinan.Switch.exe'
+    digest=sha256(helper.read_bytes()).hexdigest().upper().encode()
+    if digest not in launcher.read_bytes() or embedded not in launcher.read_bytes():
+        raise RuntimeError('Switch companion or page does not match the host')
+    if not literal(launcher,'Sinan.Switch.exe') or any(literal(launcher,k) for k in ['runas','netsh.exe','--commit']):
+        raise RuntimeError('Unexpected switch host privileges')
+    if not all(literal(helper,k) for k in ('netsh.exe','--commit','--repair','/flushdns','--review-direct','--review-split')):
+        raise RuntimeError('Wrong switch companion')
+    if (Path('work')/'Sinan.Recovery.exe').read_bytes() not in helper.read_bytes():raise RuntimeError('Recovery resource mismatch')
+    if (folder/'Sinan.Switch.exe.config').read_bytes()!=Path('scripts/acceptance.exe.config').read_bytes():
+        raise RuntimeError('Switch runtime config mismatch')
+    archive(switch,[(launcher,launcher.name),(helper,helper.name),(folder/'Sinan.Switch.exe.config','Sinan.Switch.exe.config'),(emergency,emergency.name)]+
+            [(folder/f,f) for f in demos[1:]]+
+            [('live/切换版.md','先读我-网络切换器.md'),('断网自救.md','断网自救.md')])
+include=['live/BootRecovery.cs','tests/BootChecks.cs','tests/LocalAcceptance.cs','scripts/acceptance.exe.config','scripts/accept-local.ps1','scripts/build-acceptance.ps1','scripts/实机验收说明.md','live/SwitchTools.cs','live/切换版.md','console/SwitchLauncher.cs','tests/switch.ps1','tests/switch_ui.py','README.md','docs/console.png','项目进度.md','验收记录.md','package.json','.gitignore','.gitattributes',
  'assets/mark.svg','assets/preview.ico','desktop/RouteDeck.cs','desktop/Guard.cs','desktop/演练说明.md',
  'live/Engine.cs','live/Inspect.ps1','live/Main.cs','live/Monitor.cs','live/Vault.cs','live/WindowsLink.cs',
  'live/Worker.cs','live/Preview.cs','live/Status.sh','live/HostProbe.cs','live/LinuxStatus.cs','live/使用说明.md','scripts/bundle.ps1','scripts/desktop.ps1','scripts/icon.py',
@@ -130,6 +152,6 @@ for entry in include:
         raise RuntimeError('Personal data pattern in '+entry)
 archive(source,[(f,f) for f in include]+[(dist/'RouteDeck.html','RouteDeck.html'),(dist/'RouteDeck-Console.html','RouteDeck-Console.html')])
 with (out/'SHA256SUMS.txt').open('w',encoding='ascii',newline='\n') as sums:
-    for f in [console,preview,live,rescue,linux,demo,source,page]:
+    for f in [console,preview,live,rescue,linux,demo,source,page]+([switch] if with_switcher else []):
         sums.write(sha256((out/f).read_bytes()).hexdigest()+'  '+f+'\n')
 print('Release set verified.')

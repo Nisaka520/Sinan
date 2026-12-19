@@ -62,9 +62,9 @@ internal static class Health {
     }
     // A fixed HTTPS request with no cookies, credentials, redirect, or proxy discovery.
     // The guard imposes a separate deadline even when OS name resolution blocks.
-    internal static Signal Probe(string local,bool api){
+    internal static Signal Probe(string local,bool api,bool domestic=false){
         if(!Addr.Valid(local))return Signal.NoAddress;
-        var host=Host(api);
+        var host=domestic?"www.baidu.com":Host(api);
         var clock=Stopwatch.StartNew();
         IPAddress ip;
         try{ip=Dns.GetHostAddresses(host).FirstOrDefault(a=>a.AddressFamily==AddressFamily.InterNetwork&&!IPAddress.IsLoopback(a));}
@@ -81,13 +81,13 @@ internal static class Health {
                 using(var stream=new SslStream(client.GetStream(),false)){
                     stream.AuthenticateAsClient(host,null,SslProtocols.None,true);
                     stage=Signal.NoReply;
-                    var bytes=Encoding.ASCII.GetBytes(Request(api));
+                    var bytes=Encoding.ASCII.GetBytes(domestic?"HEAD / HTTP/1.1\r\nHost: www.baidu.com\r\nConnection: close\r\n\r\n":Request(api));
                     stream.Write(bytes,0,bytes.Length);
                     var line=new StringBuilder();
                     while(line.Length<256){
                         int c=stream.ReadByte();
                         if(c<0)return Signal.NoReply;
-                        if(c==10)return Response(line.ToString().TrimEnd('\r'),api);
+                        if(c==10)return Response(line.ToString().TrimEnd('\r'),!domestic&&api);
                         if(c!=13&&(c<32||c>126))return Signal.NoReply;
                         line.Append((char)c);
                     }
@@ -124,12 +124,12 @@ internal sealed class SafetyInfo:ScreenBase {
         LabelAt("断网保护",25,17,336,36,16,White,true);
         LabelAt(BuildPolicy.CanChange?"受保护的实机切换":"开发保护已锁定  /  禁止网络写入",362,19,321,32,10,Amber,true);
         LabelAt("01    切换前",25,76,150,31,11,White,true);
-        LabelAt("确认快照已保存，指定服务入口可达。任一项失败即停止。",170,76,514,31,10,Dim);
+        LabelAt("确认快照已保存，www.baidu.com 可达。失败即停止。",170,76,514,31,10,Dim);
         LabelAt("02    切换后",25,119,150,31,11,White,true);
         LabelAt("回读配置后计时 20 秒。连续两次通过才可保留，两次失败即回退。",170,119,515,31,10,Dim);
         LabelAt("03    失去连接",25,162,150,31,11,White,true);
-        LabelAt("主程序退出、超时或撤销时，独立进程尝试恢复并回读原配置。",170,162,515,31,10,Dim);
-        LabelAt("本次运行的检测目标",25,222,355,27,10,White,true);
+        LabelAt("超时或退出时回退。意外重启会由临时系统任务核对未确认的变更。",170,162,515,31,10,Dim);
+        LabelAt("分流后额外检查的入口",25,222,355,27,10,White,true);
         target=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="入口选择",FlatStyle=FlatStyle.Flat,BackColor=PanelColor,ForeColor=White};
         target.Items.AddRange(new[]{"ChatGPT   ·   chatgpt.com","OpenAI API   ·   api.openai.com"});
         Place(target,25,261,406,34);
