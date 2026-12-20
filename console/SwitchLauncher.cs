@@ -46,7 +46,7 @@ internal sealed partial class ConsoleHost {
         }).ToArray();
         bool? startup=null;
         try{startup=Startup.Enabled(startupStore,startupPath);}catch{}
-        Emit(new{kind="switchStatus",quietPath=QuietPath(),autoKeep=prefs.AutoKeepSaved,autoExit=prefs.AutoCheckExit,startup,rows,damaged=history.Damaged});
+        Emit(new{kind="switchStatus",compact,compactDefault=prefs.CompactWindow,quietPath=QuietPath(),autoKeep=prefs.AutoKeepSaved,autoExit=prefs.AutoCheckExit,startup,rows,damaged=history.Damaged});
         UpdateWatchTray();
     }
     bool ApproveSwitchSetting(string text){
@@ -82,6 +82,8 @@ internal sealed partial class ConsoleHost {
                     if(ApproveSwitchSetting(enable?"为当前用户设置或替换司南登录启动项？登录后仅在托盘启动网络管理中心，不切换线路。":"移除当前用户的司南网络管理中心启动项？"))
                         Startup.Set(startupStore,startupPath,enable);
                     break;
+                case "switch|compact1":case "switch|compact0":
+                    prefs.CompactWindow=command=="switch|compact1";prefs.Save(switchFolder);break;
                 case "switch|quiet1":case "switch|quiet0":
                     SaveQuietPath(command=="switch|quiet1");break;
                 case "switch|keep1":case "switch|keep0":

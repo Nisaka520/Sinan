@@ -384,3 +384,36 @@ button{appearance:none}
  .onlinePanel{grid-template-columns:1fr}
  .onlinePanel>.serviceBox{border-left:none;border-top:1px solid var(--border-strong)}
 }
+
+/* The compact host has no resize gutters. WebView coordinates are CSS pixels. */
+body.compact{--quick-dot:#78818e;display:grid;grid-template:44px minmax(0,1fr)/minmax(0,1fr);background:#16181c;border:1px solid #383c43}
+body.compact[data-route=direct]{--quick-dot:#55d8b5}
+body.compact[data-route=split],body.compact[data-route=warn]{--quick-dot:#f7b865}
+body.compact[data-route=bad]{--quick-dot:#ff8383}
+.compact #rail,.compact #foot,.compact #environment,.compact .brand b,.compact #toast{display:none}
+.compact #titlebar{border:0;padding:0 4px 0 14px}
+.compact .brand{margin:0;gap:7px;font-size:15px;letter-spacing:.05em;color:#f2f4f7}
+.compact #mark,.compact #mark svg{width:25px;height:25px}
+.compact .brand:after{content:"";width:7px;height:7px;border-radius:50%;background:var(--quick-dot);margin-left:2px}
+.compact #win{padding:0;gap:2px}
+.compact #win .winBtn{width:34px;height:30px;border-radius:6px;color:#b6bec8}
+.compact #win .winBtn:hover{color:white}
+.compact main{background:transparent;padding:3px 14px 0;display:grid;grid-template-rows:minmax(0,1fr) 39px;overflow:hidden}
+.quickRoutes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+button.quickRoute{--ink:#65dec0;--edge:#389d84;--wash:#19332f;position:relative;flex-direction:column;gap:9px;padding:4px 0 0;border:1px solid #3b414a;border-radius:12px;background:#22262c;color:#e7ebf0}
+.quickRoute.split{--ink:#ffc277;--edge:#c68c43;--wash:#372c20}
+.quickRoute .icon{color:var(--ink);stroke-width:1.55}
+.quickRoute strong{line-height:26px;font-size:17px;font-weight:600;letter-spacing:.04em}
+button.quickRoute[aria-pressed=true]{background:var(--wash);border-color:var(--edge);color:var(--ink);box-shadow:inset 0 0 0 .5px var(--edge)}
+.quickRoute small{position:absolute;top:8px;right:9px;font-size:11px;font-weight:600;line-height:18px;padding:0 6px;border-radius:5px;background:color-mix(in srgb,var(--ink) 13%,transparent);color:var(--ink)}
+button.quickRoute:not(:disabled):hover{border-color:var(--ink);background:var(--wash)}
+button.quickRoute:not(:disabled):active{transform:translateY(1px)}
+button.quickRoute[aria-pressed=false]:disabled{opacity:.58}
+.quickStatus{display:flex;align-items:center;justify-content:center;white-space:nowrap;color:#aab2be;font-size:12px;letter-spacing:.02em}
+.quickStatus .quickAlert{font-size:12px;border:0;background:transparent;min-height:26px;color:var(--quick-dot);padding:0 7px}
+.quickStatus .quickAlert:hover:not(:disabled){background:#282c32;text-decoration:underline}
+@media(max-width:940px){
+ body:not(.compact) #win button[data-act="compact"]{padding:0 4px}
+ body:not(.compact) #win:has([data-act="compact"]){gap:1px}
+ body:not(.compact):has(#win [data-act="compact"]) #environment{left:40%}
+}

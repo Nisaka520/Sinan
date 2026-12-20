@@ -28,6 +28,7 @@ if($native.GetType('RouteDeckLive.Dashboard') -or !$native.GetType('RouteDeckLiv
 $fixture=(Resolve-Path 'work/Console-Test/IntegratedChecks.exe').Path
 $testAssembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($fixture))
 if($testAssembly.GetType('RouteDeckLive.RunKeyStore') -or !$testAssembly.GetType('RouteDeckLive.ConsoleHost+TestStartup')){throw 'Startup tests are not isolated'}
+if(!$testAssembly.GetType('RouteDeckLive.ConsoleHost+TestTray') -or $library.GetType('RouteDeckLive.ConsoleHost+TestTray')){throw 'Tray test boundary'}
 $si=New-Object Diagnostics.ProcessStartInfo
 $si.FileName=$fixture
 $si.Arguments='--tray'
@@ -41,6 +42,8 @@ try{
         throw 'Silent mock host timed out'
     }
     if($proc.ExitCode -ne 0){throw "Silent mock host failed $($proc.ExitCode)"}
-    Get-Content -LiteralPath 'work/integrated.log'
+    $checks=Get-Content -LiteralPath 'work/integrated.log'
+    if(!($checks -match '^PASS tray defaults before ready')){throw 'Missing tray lifecycle checks'}
+    $checks
     'PASS silent host disposed and message loop stopped'
 }finally{$proc.Dispose()}

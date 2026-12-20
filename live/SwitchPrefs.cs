@@ -31,19 +31,19 @@ internal static class SwitchFiles {
     }
 }
 internal sealed class SwitchPrefs {
-    internal bool CloseToTray,AutoKeepSaved=true,AutoCheckExit;
+    internal bool CloseToTray,AutoKeepSaved=true,AutoCheckExit,CompactWindow;
     static string FileName(string folder){return Path.Combine(folder??SwitchFiles.Root,"prefs.v1");}
     internal static SwitchPrefs Load(string folder=null){
         try{
-            var s=Encoding.ASCII.GetString(SwitchFiles.Read(FileName(folder),7));
-            if(!System.Text.RegularExpressions.Regex.IsMatch(s,@"\A1\|[01]\|[01]\|[01]\z"))throw new InvalidDataException();
-            return new SwitchPrefs{CloseToTray=s[2]=='1',AutoKeepSaved=s[4]=='1',AutoCheckExit=s[6]=='1'};
+            var s=Encoding.ASCII.GetString(SwitchFiles.Read(FileName(folder),9));
+            if(!System.Text.RegularExpressions.Regex.IsMatch(s,@"\A(?:1\|[01]\|[01]\|[01]|2\|[01]\|[01]\|[01]\|[01])\z"))throw new InvalidDataException();
+            return new SwitchPrefs{CloseToTray=s[2]=='1',AutoKeepSaved=s[4]=='1',AutoCheckExit=s[6]=='1',CompactWindow=s.Length==9&&s[8]=='1'};
         }catch(FileNotFoundException){return new SwitchPrefs();}
         catch(DirectoryNotFoundException){return new SwitchPrefs();}
         catch{return new SwitchPrefs{AutoKeepSaved=false};}
     }
     internal void Save(string folder=null){
-        var line="1|"+(CloseToTray?"1":"0")+"|"+(AutoKeepSaved?"1":"0")+"|"+(AutoCheckExit?"1":"0");
+        var line=(CompactWindow?"2|":"1|")+(CloseToTray?"1":"0")+"|"+(AutoKeepSaved?"1":"0")+"|"+(AutoCheckExit?"1":"0")+(CompactWindow?"|1":"");
         SwitchFiles.Write(FileName(folder),Encoding.ASCII.GetBytes(line));
     }
 }

@@ -392,6 +392,39 @@ button{appearance:none}
  .onlinePanel>.serviceBox{border-left:none;border-top:1px solid var(--border-strong)}
 }
 
+/* The compact host has no resize gutters. WebView coordinates are CSS pixels. */
+body.compact{--quick-dot:#78818e;display:grid;grid-template:44px minmax(0,1fr)/minmax(0,1fr);background:#16181c;border:1px solid #383c43}
+body.compact[data-route=direct]{--quick-dot:#55d8b5}
+body.compact[data-route=split],body.compact[data-route=warn]{--quick-dot:#f7b865}
+body.compact[data-route=bad]{--quick-dot:#ff8383}
+.compact #rail,.compact #foot,.compact #environment,.compact .brand b,.compact #toast{display:none}
+.compact #titlebar{border:0;padding:0 4px 0 14px}
+.compact .brand{margin:0;gap:7px;font-size:15px;letter-spacing:.05em;color:#f2f4f7}
+.compact #mark,.compact #mark svg{width:25px;height:25px}
+.compact .brand:after{content:"";width:7px;height:7px;border-radius:50%;background:var(--quick-dot);margin-left:2px}
+.compact #win{padding:0;gap:2px}
+.compact #win .winBtn{width:34px;height:30px;border-radius:6px;color:#b6bec8}
+.compact #win .winBtn:hover{color:white}
+.compact main{background:transparent;padding:3px 14px 0;display:grid;grid-template-rows:minmax(0,1fr) 39px;overflow:hidden}
+.quickRoutes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+button.quickRoute{--ink:#65dec0;--edge:#389d84;--wash:#19332f;position:relative;flex-direction:column;gap:9px;padding:4px 0 0;border:1px solid #3b414a;border-radius:12px;background:#22262c;color:#e7ebf0}
+.quickRoute.split{--ink:#ffc277;--edge:#c68c43;--wash:#372c20}
+.quickRoute .icon{color:var(--ink);stroke-width:1.55}
+.quickRoute strong{line-height:26px;font-size:17px;font-weight:600;letter-spacing:.04em}
+button.quickRoute[aria-pressed=true]{background:var(--wash);border-color:var(--edge);color:var(--ink);box-shadow:inset 0 0 0 .5px var(--edge)}
+.quickRoute small{position:absolute;top:8px;right:9px;font-size:11px;font-weight:600;line-height:18px;padding:0 6px;border-radius:5px;background:color-mix(in srgb,var(--ink) 13%,transparent);color:var(--ink)}
+button.quickRoute:not(:disabled):hover{border-color:var(--ink);background:var(--wash)}
+button.quickRoute:not(:disabled):active{transform:translateY(1px)}
+button.quickRoute[aria-pressed=false]:disabled{opacity:.58}
+.quickStatus{display:flex;align-items:center;justify-content:center;white-space:nowrap;color:#aab2be;font-size:12px;letter-spacing:.02em}
+.quickStatus .quickAlert{font-size:12px;border:0;background:transparent;min-height:26px;color:var(--quick-dot);padding:0 7px}
+.quickStatus .quickAlert:hover:not(:disabled){background:#282c32;text-decoration:underline}
+@media(max-width:940px){
+ body:not(.compact) #win button[data-act="compact"]{padding:0 4px}
+ body:not(.compact) #win:has([data-act="compact"]){gap:1px}
+ body:not(.compact):has(#win [data-act="compact"]) #environment{left:40%}
+}
+
 .assetTools,.assetCell,.assetHero,.assetEnd,.assetTags,.assetLinks,.graphHead,.graphFoot,.keyIntro,.lookup{display:flex;align-items:center;gap:9px;min-width:0}
 .assetTools{gap:10px}
 .assetTools select,.assetTools .lookup,.graphFoot select{height:35px;min-width:0;font-size:12px}
@@ -1643,6 +1676,7 @@ window.sampleDeck=(()=>{
 </script>
 <script>'use strict'
 const glyphs={
+  compact:'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM11 11h7v6h-7z',
   paths:'M3 6a3 3 0 1 0 6 0 3 3 0 0 0-6 0M9 6h9a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h9m0 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
   pulse:'M3 10a5.5 5.5 0 0 1 9-5 5.5 5.5 0 0 1 9 5m-17 5 8 7 8-7M2 12h6l2-4 4 8 2-4h6',
   bell:'M6 9a6 6 0 0 1 12 0c0 4 1 6 2 8H4c1-2 2-4 2-8m4 11q2 2 4 0M12 2v1',
@@ -2920,15 +2954,19 @@ function archiveAction(key){
 'use strict'
 const pref={saved:'0|0|60',locked:false,release:null}
 function prefsWire(){return [Number(hide),Number(tray),period].join('|')}
+function restoreWire(){
+ return liveFull()?(pref.locked?'1|1|60':'0|1|60'):pref.saved
+}
 function preferenceActions(){
  const same=pref.saved===prefsWire()
- return button('pref:undo','还原偏好','back','',same)+
+ return button('pref:undo','还原偏好','back','',restoreWire()===prefsWire())+
   button('pref:save',demo?'暂存偏好':'记住当前设置','save','primary',pref.locked||same)
 }
 function switchPreferences(){
  if(!canSwitch)return ''
  const option=(key,label,on)=>kv(label,`<button type="button" class="switch" role="switch" data-act="sw:${key}" aria-label="${label}" aria-checked="${on===true}" ${switchBusy||typeof on!=='boolean'?'disabled':''}></button>`)
  return `<section class="panel content switchPrefs">${panelHead(icon('shield',18)+'切换与启动',tag('自动保存','teal'))}
+ ${option('compact','默认以小窗口启动',switchData.compactDefault)}
  ${option('keep','常用方案检测通过后自动保留',switchData.autoKeep)}
  ${option('exit','保留后后台测出口 IP 与定位',switchData.autoExit)}
  ${option('startup','登录时静默启动到托盘',switchData.startup)}
@@ -2940,7 +2978,7 @@ function settings(){
  const title=(name,symbol,extra='')=>panelHead(icon(symbol,18)+name,extra)
  const changed=pref.saved!==prefsWire()
  const [masked,background,seconds]=pref.saved.split('|')
- const explain=demo?'示例只在当前页面暂存。刷新后重置，不会创建托盘图标。':'更改立即生效。选择「记住当前设置」可在下次打开时沿用。'
+ const explain=demo?'示例只在当前页面暂存。刷新后重置，不会创建托盘图标。':liveFull()?'关闭到托盘后，左键单击图标打开，右键可完全退出。「还原偏好」恢复默认值，点「记住当前设置」保存。':'更改立即生效。选择「记住当前设置」可在下次打开时沿用。'
  return `${pref.locked?'<div class="warning">启动偏好读取失败，本次默认开启地址遮罩。原文件已保留，无法保存新偏好。</div>':''}
  <div class="prefGrid">${switchPreferences()}
  <section class="panel content">${title('显示与窗口','overview',tag(changed?'本次已更改':demo?'页面暂存':'启动偏好',changed?'amber':'teal'))}
@@ -2954,7 +2992,7 @@ function settings(){
  ${kv('运维日志',canSwitch?'切换历史加密 · 其他仅本次会话':'仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.38.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">0.38.1</span> · '+(demo?'界面演练':'Windows x64'))}
  ${kv(canSwitch?'一体化压缩包':'控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
  <p>离线核对 SHA-256，无法确认发布者身份。${canSwitch?'请将一体化包完整解压到新目录，保留原目录以便回退。':'安装、升级或回退请用可信包内的 Setup.ps1，详见控制台说明。'}</p></section>
@@ -2997,13 +3035,15 @@ function prefAction(action){
  case 'save':
   if(!pref.locked&&prefsWire()!==pref.saved)send('prefs|'+prefsWire())
   break
- case 'undo':
-  hide=pref.saved[0]==='1';period=Number(pref.saved.slice(4))
+ case 'undo':{
+  const value=restoreWire()
+  hide=value[0]==='1';period=Number(value.slice(4))
   assetReset();header()
-  if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
+  if(tray!==(value[2]==='1'))send('tray'+value[2])
   draw();break
+ }
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replace(/(id="|url\(#)/g,'$1aboutMark_')}<div><b>司南 Sinan</b><small>0.38.0　/　${demo?'浏览器演练':canSwitch?'Windows x64 切换版':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replace(/(id="|url\(#)/g,'$1aboutMark_')}<div><b>司南 Sinan</b><small>0.38.1　/　${demo?'浏览器演练':canSwitch?'Windows x64 切换版':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。${canSwitch?'管理员确认后，由受校验的执行组件修改网关和 DNS。':'这个版本不包含网络写入功能。'}司南采用 GPL-3.0-only，第三方组件保留原许可。源码与版本归档见 GitHub · Nisaka520/Sinan。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>司南 · GPL-3.0-only</summary><pre tabindex="0" id="gpl"></pre></details><details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -3017,7 +3057,7 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.38.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.38.1',order:0});break
  }
 }
 
@@ -5295,6 +5335,7 @@ const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
 let canSwitch=false,switchBusy=false,hasProfiles=false
+let compact=!!bridge&&document.body.classList.contains('compact'),compactTarget='',modeWarning=''
 function liveFull(){return !demo&&canSwitch}
 let switchData={rows:[],startup:null},switchMessage='',exitPair=null,exitBusy=false
 let snapshot='',service=null,health=null,stamp=0,samples=[],paused=false,period=60,log=[],filter='全部',tree=false,tipTimer
@@ -5319,16 +5360,63 @@ function send(cmd){
  else if(bridge)bridge.postMessage(cmd)
 }
 function toast(text){
+ if(compact)return
  $('toast').hidden=false;$('toast').textContent=text
  clearTimeout(tipTimer);tipTimer=setTimeout(()=>$('toast').hidden=true,3500)
 }
 function note(text,level='信息',tm=Date.now()){
  log.unshift({level,text,tm});log=log.slice(0,150)
 }
+function windowMode(m){
+ if(demo||!bridge||(!canSwitch&&m.canSwitch!==true)||typeof m.compact!=='boolean')return
+ const target=compactTarget
+ compactTarget=''
+ if(m.compact&&modalKind)close()
+ compact=m.compact
+ document.body.classList.toggle('compact',compact)
+ $('toast').hidden=true
+ modeWarning=m.saved===false?'窗口偏好未保存 · 请检查目录权限':''
+ switchData.compactDefault=m.compactDefault
+ header()
+ if(compact||!target)draw()
+ else{
+  go(target==='pending'?5:0)
+  if(target==='plans'&&state&&!pathIssue())edit()
+  if(target==='adapter'&&state)adapter()
+ }
+ if(!compact&&modeWarning)toast(modeWarning)
+}
+function compactIssue(){
+ if(loading||switchBusy)return ''
+ if(snapshot==='pending')return 'pending'
+ if(pathIssue())return 'adapter'
+ if(!hasProfiles||plans.length!==2||!plans.every(Boolean))return 'plans'
+ return ''
+}
+function drawCompact(){
+ const issue=compactIssue(),busy=switchBusy||loading||probing||observing||gatewayBusy
+ const active=loading||!state||pathIssue()||!hasProfiles?-1:which()
+ const tone=issue==='plans'?'warn':issue?'bad':active===0?'direct':active===1?'split':''
+ document.body.dataset.route=tone
+ const alerts={pending:'快照待核对 · 打开断网保护',adapter:'网卡不可用 · 打开面板核对',plans:'尚未保存方案 · 前往管理方案'}
+ const message=switchBusy?'切换中…':loading?'正在读取网卡…':alerts[issue]||modeWarning||
+  (busy?'正在核对网络…':switchMessage.length>24?'请展开完整面板查看切换结果':switchMessage)||
+  (active<0?'当前配置与常用方案不同':switchData.autoKeep==null?'已就绪':'已就绪 · '+(switchData.autoKeep?'自动保留已开启':'手动保留'))
+ const routes=names.map((title,i)=>{
+  const current=i===active
+  return `<button type="button" class="quickRoute ${i?'split':'direct'}" data-act="sw:${i?'split':'direct'}" aria-label="${title}" aria-pressed="${current}" ${busy||issue||current?'disabled':''}>
+   ${current?'<small>当前</small>':''}${icon(i?'linux':'router',34)}<strong>${title}</strong></button>`
+ }).join('')
+ $('main').innerHTML=`<div class="quickRoutes">${routes}</div><div class="quickStatus" role="status">${issue?button('compactIssue',esc(message),'','quickAlert'):esc(message)}</div>`
+}
 function header(){
+ if(compact){
+  $('win').innerHTML=button('full','','expand','winBtn',false,'展开完整面板')+button('min','','min','winBtn',false,'最小化')+button('close','','close','winBtn',false,'关闭')
+  return
+ }
  $('environment').innerHTML=demo?dot('amber')+'示例演练 · RFC 5737':canSwitch?icon('shield',14)+'受保护的实机切换':icon('lock',14)+'网络只读 · 开发保护'
  $('environment').className='environment '+(demo?'sample':'')
- $('win').innerHTML=button('hide','',hide?'hidden':'eye','iconOnly',false,hide?'显示网络地址':'隐藏网络地址')+
+ $('win').innerHTML=(liveFull()?button('compact','小窗口','compact','plain',false,'切换为极简小窗口'):'')+button('hide','',hide?'hidden':'eye','iconOnly',false,hide?'显示网络地址':'隐藏网络地址')+
  button('rescue','离线救援','rescue','plain')+(demo?'':`<span class="divider"></span>`+['min','max','close'].map((k,i)=>button(k,'',k,'winBtn',false,['最小化','最大化或还原','关闭'][i])).join(''))
 }
 function nav(){
@@ -5339,7 +5427,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.38.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.38.1</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(canSwitch?switchActions():noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -5392,11 +5480,12 @@ function switchHistoryPane(){
 }
 function switchAction(k){
  if(!canSwitch||demo||switchBusy||modalKind)return
+ if(compact&&(!['direct','split'].includes(k)||compactIssue()))return
  if(k==='locate'){if(!exitBusy&&!loading&&!pathIssue()&&snapshot!=='pending')send('switch|locate');return}
  if(k==='history'){go(3);send('switch|read');return}
  if(k==='clear'){send('switch|clear');return}
- if(['keep','exit','startup','quiet'].includes(k)){
-  const old={keep:switchData.autoKeep,exit:switchData.autoExit,startup:switchData.startup,quiet:switchData.quietPath}[k]
+ if(['keep','exit','startup','quiet','compact'].includes(k)){
+  const old={compact:switchData.compactDefault,keep:switchData.autoKeep,exit:switchData.autoExit,startup:switchData.startup,quiet:switchData.quietPath}[k]
   if(typeof old==='boolean')send('switch|'+k+(old?'0':'1'))
   return
  }
@@ -5562,6 +5651,7 @@ function safety(){
  ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
 }
 function draw(reset=false){
+ if(compact)return drawCompact()
  const saved=$('main').scrollTop
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+exitPanel()+events(),topology,
@@ -5670,6 +5760,13 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k==='full'||k==='compactIssue'||k==='compact'){
+  if(demo||modalKind||switchBusy||(!compact&&!liveFull()))return
+  compactTarget=k==='compactIssue'?compactIssue():''
+  send(k==='compact'?'compact|1':'compact|0')
+  return
+ }
+ if(compact&&!['min','close','sw:direct','sw:split'].includes(k))return
  if(liveFull()&&(/^(drill|startDrill|keepDrill|undoDrill|preview)/.test(k)))return
  if(k.startsWith('sw:'))return switchAction(k.slice(3))
  if(switchBusy&&!k.startsWith('page')&&!['min','max','close','drag','dismiss'].includes(k))return
@@ -5735,8 +5832,9 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'windowMode':windowMode(m);break
  case 'switchBusy':if(canSwitch){switchBusy=true;exitPair=null;exitBusy=false;draw();toast('等待管理员确认及保护复核…')}break
- case 'switchStatus':if(canSwitch){switchData=m;if([0,3,6].includes(page))draw()}break
+ case 'switchStatus':if(canSwitch){switchData=m;if(compact||[0,3,6].includes(page))draw()}break
  case 'switchNotice':if(canSwitch)toast(m.text);break
  case 'switchResult':if(canSwitch){switchBusy=false;switchMessage=m.text;note(m.text,m.ok?'通过':'警告');draw();toast(m.text)}break
  case 'exitBusy':if(liveFull()){exitBusy=m.busy;if(exitBusy)exitPair=null;if(page===0)draw()}break
@@ -5755,7 +5853,7 @@ function receive(m){
    coverageRecord(1,gatewaySample,gatewaySample.at)
   }
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
-  if(page===0&&liveFull()||page===4||page===12||page===2&&coverage.tab)draw()
+  if(compact||page===0&&liveFull()||page===4||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
  case 'connections':
@@ -5763,7 +5861,7 @@ function receive(m){
   observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
   if(observation)coverageRecord(0,observation,observation.at||Date.now())
   invalidateLineReview('path')
-  if(page===5||page===12||page===2&&coverage.tab)draw()
+  if(compact||page===5||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
@@ -5813,7 +5911,7 @@ function receive(m){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b&&!b.disabled)act(b.dataset.act)})
 document.addEventListener('keydown',e=>{
- if($('modal').open)return
+ if(compact||$('modal').open)return
  if(e.ctrlKey&&e.key.toLowerCase()==='r'){e.preventDefault();act('refresh')}
  if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();act('probe')}
  if(!liveFull()&&e.altKey&&['1','2'].includes(e.key)){

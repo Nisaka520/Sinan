@@ -60,6 +60,9 @@ internal sealed partial class ConsoleHost {
     }
     void OpenHealthPage(){
         if(inDialog||watchDisposed)return;
+#if SWITCH
+        if(compact)SetCompact(false,false);
+#endif
         RestoreWindow();
         Emit(new{kind="watchOpen"});
     }
@@ -119,9 +122,8 @@ internal sealed partial class ConsoleHost {
             tray.Text="司南 · "+(hasPending?"待核对快照":slot==0?"主路由直连":slot==1?"小主机分流":"网络管理中心");
             tray.Icon=WatchIcon(hasPending?"bad":slot==0?"ok":slot==1?"warn":"idle");
         }
-#if !DECKTEST
+        // The integrated tray stays available even when closing is set to exit.
         tray.Visible=true;
-#endif
 #else
         tray.Visible=minimize||active||primary!=null;
 #endif

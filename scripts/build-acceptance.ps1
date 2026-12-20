@@ -2,7 +2,7 @@
 param([switch]$ReuseSwitchBuild)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
-$out='dist/Acceptance-0.38.0'
+$out='dist/Acceptance-0.38.1'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if($ReuseSwitchBuild){

@@ -10,7 +10,11 @@ using System.Threading.Tasks;
 namespace RouteDeckLive {
 // Only retain explicit choices. Never persist paths, device names, log messages or application lists.
 internal static class DeckPreferences {
-    internal const string Default="0|0|60";
+#if SWITCH
+    internal const string Default="0|1|60",Damaged="1|1|60";
+#else
+    internal const string Default="0|0|60",Damaged="1|0|60";
+#endif
     internal static void Check(string value){
         Catalog.Check(Regex.IsMatch(value,@"\A[01]\|[01]\|(15|30|60)\z"),"显示设置无效。");
     }
@@ -115,17 +119,23 @@ internal sealed partial class ConsoleHost {
     }
     string remembered;
     bool preferencesLocked;
+    string DisplayDefaults {
+        get{return preferencesLocked?DeckPreferences.Damaged:DeckPreferences.Default;}
+    }
     void LoadPreferences(){
+        preferencesLocked=false;
         try{remembered=DeckPreferences.Read(PreferenceFile);}
-        catch{preferencesLocked=true;}
-        string value=preferencesLocked?"1|0|60":remembered??DeckPreferences.Default;
-        minimize=value[2]=='1';
+        catch{remembered=null;preferencesLocked=true;}
+        minimize=(remembered??DisplayDefaults)[2]=='1';
 #if SWITCH
         UpdateWatchTray();
 #else
         tray.Visible=minimize;
 #endif
-        Emit(new{kind="preferences",value,locked=preferencesLocked,initial=true});
+        if(ready)PublishPreferences();
+    }
+    void PublishPreferences(){
+        Emit(new{kind="preferences",value=remembered??DisplayDefaults,locked=preferencesLocked,initial=true});
     }
     void SavePreferences(string value){
         inDialog=true;

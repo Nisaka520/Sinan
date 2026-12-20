@@ -17,7 +17,11 @@ namespace RouteDeckLive {
 // No administrative adapter or elevated worker runs inside WebView. SWITCH can request one fixed action from the verified sibling.
 internal sealed partial class ConsoleHost:Form {
     readonly WebView2 view=new WebView2();
+#if SWITCH && DECKTEST
+    readonly TestTray tray=new TestTray();
+#else
     readonly NotifyIcon tray=new NotifyIcon();
+#endif
     readonly Timer timer=new Timer{Interval=1000};
     readonly Stopwatch clock=Stopwatch.StartNew();
     readonly JavaScriptSerializer json=new JavaScriptSerializer();
@@ -32,7 +36,72 @@ internal sealed partial class ConsoleHost:Form {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     readonly bool silent;
     ApplicationContext hiddenLoop;
-    ConsoleHost(bool silent=false){
+#if SWITCH
+    bool compact;
+    Size fullSize;
+    float fullScale;
+    static Size FitWindow(Rectangle area,float scale,int width,int height,int frame){
+        return new Size(Math.Min(area.Width,(int)Math.Round(width*scale)+frame),
+                        Math.Min(area.Height,(int)Math.Round(height*scale)+frame));
+    }
+    void SizeWindow(bool small,Rectangle area,float scale,bool first=false){
+        if(!first&&WindowState!=FormWindowState.Normal)WindowState=FormWindowState.Normal;
+        var origin=Bounds;
+        if(!compact&&!first){fullSize=Size;fullScale=scale;}
+        compact=small;
+        SuspendLayout();
+        try{
+            MinimumSize=MaximumSize=Size.Empty;
+            MaximizeBox=!small;
+            Padding=new Padding(small?0:4);
+            // Remember physical bounds exactly on one monitor. Rescale only when DPI changes.
+            var size=small?FitWindow(area,scale,380,216,0):
+                FitWindow(area,scale/fullScale,fullSize.Width-8,fullSize.Height-8,8);
+            MinimumSize=small?size:FitWindow(area,scale,800,560,8);
+            if(small)MaximumSize=size;
+            size=new Size(Math.Max(size.Width,MinimumSize.Width),Math.Max(size.Height,MinimumSize.Height));
+            int x=first?area.Left+(area.Width-size.Width)/2:origin.Left+(origin.Width-size.Width)/2;
+            int y=first?area.Top+(area.Height-size.Height)/2:origin.Top+(origin.Height-size.Height)/2;
+            Bounds=new Rectangle(Math.Max(area.Left,Math.Min(x,area.Right-size.Width)),
+                                 Math.Max(area.Top,Math.Min(y,area.Bottom-size.Height)),size.Width,size.Height);
+        }finally{ResumeLayout(true);}
+    }
+    void SetCompact(bool small,bool remember=true){
+        if(inDialog||IsDisposed)return;
+        if(compact!=small){
+            float scale;
+            using(var g=CreateGraphics())scale=g.DpiX/96f;
+            SizeWindow(small,Screen.FromControl(this).WorkingArea,scale);
+        }
+        var prefs=SwitchPrefs.Load(switchFolder);
+        bool saved=true;
+        if(remember&&prefs.CompactWindow!=small){
+            prefs.CompactWindow=small;
+            try{prefs.Save(switchFolder);}catch{saved=false;prefs=SwitchPrefs.Load(switchFolder);}
+        }
+        Emit(new{kind="windowMode",canSwitch=true,compact,compactDefault=prefs.CompactWindow,saved});
+    }
+    async void OpenMode(bool small){
+        if(inDialog||IsDisposed)return;
+        // Keep an open full-panel editor intact when the tray is used.
+        if(small&&!compact&&ready&&view.CoreWebView2!=null){
+            try{
+                if(await view.CoreWebView2.ExecuteScriptAsync("!!document.querySelector('dialog[open]')")!="false"){
+                    if(!IsDisposed)RestoreWindow();
+                    return;
+                }
+            }catch{return;}
+            if(inDialog||IsDisposed)return;
+        }
+        SetCompact(small);
+        RestoreWindow();
+    }
+#endif
+    ConsoleHost(bool silent=false
+#if SWITCH && DECKTEST
+        ,string fixtureFolder=null
+#endif
+    ){
         this.silent=silent;
 #if SWITCH
         Text="司南网络管理中心";
@@ -47,17 +116,32 @@ internal sealed partial class ConsoleHost:Form {
         var area=Screen.PrimaryScreen.WorkingArea;
         float scale;
         using(var g=CreateGraphics())scale=g.DpiX/96f;
+#if SWITCH
+#if DECKTEST
+        if(fixtureFolder!=null)switchFolder=fixtureFolder;
+#endif
+        fullSize=FitWindow(area,scale,1280,800,8);
+        fullScale=scale;
+        StartPosition=FormStartPosition.Manual;
+        SizeWindow(SwitchPrefs.Load(switchFolder).CompactWindow,area,scale,true);
+#else
         MinimumSize=new Size(Math.Min(area.Width,(int)(800*scale)+8),Math.Min(area.Height,(int)(560*scale)+8));
         Size=new Size(Math.Min(area.Width,(int)(1280*scale)+8),Math.Min(area.Height,(int)(800*scale)+8));
         Padding=new Padding(4);
+#endif
         view.DefaultBackgroundColor=BackColor;
         view.AllowExternalDrop=false;view.Dock=DockStyle.Fill;
         Controls.Add(view);
         var menu=new ContextMenuStrip();
         tray.Icon=Icon;tray.Text=Text;tray.ContextMenuStrip=menu;
+#if !SWITCH
         tray.DoubleClick+=delegate{RestoreWindow();};
         menu.Items.Add("打开控制台",null,delegate{RestoreWindow();});
-#if SWITCH
+#else
+        tray.MouseClick+=TrayMouseClick;
+        tray.MouseDoubleClick+=TrayMouseClick;
+        menu.Items.Add("打开小窗口",null,delegate{OpenMode(true);});
+        menu.Items.Add("打开完整面板",null,delegate{OpenMode(false);});
         menu.Items.Add("恢复上次配置…",null,async delegate{await RunSwitch(2);});
         menu.Items.Add("主路由直连…",null,async delegate{await RunSwitch(0);});
         menu.Items.Add("小主机分流…",null,async delegate{await RunSwitch(1);});
@@ -68,6 +152,10 @@ internal sealed partial class ConsoleHost:Form {
             exiting=true;
             try{Close();}finally{if(silent&&!IsDisposed)Dispose();}
         });
+#if SWITCH
+        // The close button works even before WebView2 sends its ready message.
+        LoadPreferences();
+#endif
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
 #if SWITCH
             if(switching&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;return;}
@@ -114,20 +202,31 @@ internal sealed partial class ConsoleHost:Form {
     }
     void RunWindow(){
         if(!silent){Application.Run(this);return;}
-#if !DECKTEST
-        tray.Visible=true;
-#endif
         var handle=Handle;
         var webHandle=view.Handle;
         BeginInvoke((Action)(async delegate{await LoadView();}));
         using(hiddenLoop=new ApplicationContext())Application.Run(hiddenLoop);
     }
+#if SWITCH
+    void TrayMouseClick(object sender,MouseEventArgs e){
+        if(e.Button==MouseButtons.Left&&!exiting&&!IsDisposed&&!inDialog)RestoreWindow();
+    }
+#endif
     void RestoreWindow(){
         Show();if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
         Activate();
     }
     protected override void WndProc(ref Message m){
+#if SWITCH
+        if(compact&&m.Msg==0x112&&(m.WParam.ToInt64()&0xfff0)==0xf030)return;
+#endif
         base.WndProc(ref m);
+#if SWITCH
+        if(compact){
+            if(m.Msg==0x02e0)SizeWindow(true,Screen.FromControl(this).WorkingArea,(m.WParam.ToInt64()&65535)/96f);
+            return;
+        }
+#endif
         if(m.Msg!=0x84||WindowState!=FormWindowState.Normal)return;
         var p=PointToClient(Cursor.Position);
         bool l=p.X<4,r=p.X>=Width-4,t=p.Y<4,b=p.Y>=Height-4;
@@ -191,7 +290,13 @@ internal sealed partial class ConsoleHost:Form {
             }catch(Exception e){Fail("selftest "+e.Message);}};
 #endif
         using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("console.html")))
-            core.NavigateToString(reader.ReadToEnd());
+        {
+            var html=reader.ReadToEnd();
+#if SWITCH
+            if(compact)html=html.Replace("<body>","<body class=\"compact\">");
+#endif
+            core.NavigateToString(html);
+        }
     }
     void Emit(object data){
         if(!IsDisposed&&!view.IsDisposed&&view.CoreWebView2!=null)
@@ -329,11 +434,21 @@ internal sealed partial class ConsoleHost:Form {
     async Task Dispatch(string command){
         if(IsDisposed||inDialog)return;
         if(command=="ready"){
-            if(!ready){ready=true;LoadPreferences();OpenWatchArchive();Inventory("inv:read");ReadRules();await RefreshData();}
+            if(!ready){
+                ready=true;
+#if SWITCH
+                Emit(new{kind="windowMode",canSwitch=true,compact,compactDefault=SwitchPrefs.Load(switchFolder).CompactWindow,saved=true});
+                PublishPreferences();
+#else
+                LoadPreferences();
+#endif
+                OpenWatchArchive();Inventory("inv:read");ReadRules();await RefreshData();}
             return;
         }
         if(!ready)return;
 #if SWITCH
+        if(command=="compact|1"||command=="compact|0"){SetCompact(command=="compact|1");return;}
+        if(compact&&command=="max")return;
         if(command.StartsWith("switch|",StringComparison.Ordinal)){await SwitchDispatch(command);return;}
 #endif
         if(command.StartsWith("watch|",StringComparison.Ordinal)){await WatchDispatch(command);return;}
@@ -466,7 +581,7 @@ internal sealed partial class ConsoleHost:Form {
         using(var host=new ConsoleHost(silent)){
             host.RunWindow();
 #if SWITCH
-            if(!silent||!host.IsDisposed||Application.MessageLoop||host.wasVisible)return 4;
+            if(!silent||!host.IsDisposed||Application.MessageLoop||host.wasVisible||host.tray.Visible||!host.tray.Disposed)return 4;
 #endif
         }
 #else

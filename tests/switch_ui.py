@@ -3,22 +3,100 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 errors = []
+
+def prepare(page):
+    page.set_default_timeout(4000)
+    page.on('pageerror', lambda exc: errors.append(str(exc)))
+    page.on('request', lambda req: errors.append(req.url) if not req.url.startswith('file:') else None)
+    page.add_init_script("""window.messages=[];window.chrome.webview={
+       postMessage:cmd=>messages.push(cmd),addEventListener:()=>{}}""")
+    page.goto(Path('work/console.html').resolve().as_uri())
+    page.evaluate("""()=>{window.conf={
+        kind:'config',revision:2,snapshot:'last',reference:['match','match','gateway'],
+        state:{name:'以太网',ip:'192.0.2.57',prefix:24,active:[{gateway:'192.0.2.1',metric:1}],
+          index:1,connected:true,hardware:true,manual:true,dns:['192.0.2.1'],v6Gateway:[],v6Dns:[]},
+        plans:[{gateway:'192.0.2.1',dns:['192.0.2.1']},{gateway:'192.0.2.50',dns:['192.0.2.50']}]};
+        receive(conf);act('sw:split');act('sw:keep');act('sw:restore')}""")
+
+def compact_layout(page, scale):
+    prepare(page)
+    def dispatch(mode):
+        page.evaluate("v=>receive({kind:'windowMode',compact:v,compactDefault:v,saved:true})",mode)
+    def last():
+        return page.evaluate("messages.at(-1)")
+    def route(name):
+        return page.get_by_role('button',name=name,exact=True)
+    def check(index):
+        assert page.locator('body.compact').count()==1
+        assert page.locator('#win button:visible').count()==3
+        assert page.locator('button:visible').count()==5
+        assert page.locator('main button:visible').count()==2
+        assert page.locator('.quickRoute[aria-pressed=true] small').inner_text()=='当前'
+        assert page.locator('.quickRoute').nth(index).is_disabled()
+        assert page.locator('.quickRoute').nth(1-index).is_enabled()
+        assert page.locator('.quickRoute').nth(index).evaluate("b=>getComputedStyle(b).borderColor")==['rgb(56, 157, 132)','rgb(198, 140, 67)'][index]
+        assert page.evaluate('''()=>innerWidth===380 && innerHeight===216 &&
+          [document.documentElement,document.body,...document.querySelectorAll('main,#titlebar,main *,#win,.brand,#win button')]
+           .filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth && n.scrollHeight<=n.clientHeight &&
+            n.getBoundingClientRect().right<=innerWidth && n.getBoundingClientRect().bottom<=innerHeight)''')
+        assert page.locator('#foot:visible,#rail:visible,#toast:visible,.panel:visible,dialog:visible').count()==0
+        page.mouse.move(2,2)
+        page.wait_for_timeout(180)
+        page.screenshot(path='work/compact-'+['direct','split'][index]+'-'+str(int(scale*100))+'.png')
+    page.evaluate("act('compact');receive({kind:'windowMode',compact:true})")
+    assert not page.evaluate("compact || messages.includes('compact|1')")
+    page.evaluate('''()=>{window.actual={...conf,canSwitch:true,hasProfiles:true}
+        receive(actual);receive({kind:'switchStatus',compactDefault:false,autoKeep:true,rows:[]})
+        act('compact')}''')
+    assert last()=='compact|1'
+    dispatch(True)
+    check(0)
+    page.locator('.brand').dispatch_event('mousedown',{'button':0})
+    assert last()=='drag'
+    route('小主机分流').click()
+    assert last()=='switch|split'
+    page.evaluate("receive({kind:'switchBusy'});act('sw:direct')")
+    assert page.locator('.quickRoute:disabled').count()==2 and '切换中' in page.locator('.quickStatus').inner_text()
+    assert last()=='switch|split'
+    page.evaluate('''()=>{window.splitConfig={...actual,state:{...actual.state,dns:actual.plans[1].dns,active:[actual.plans[1]]}}
+         receive(splitConfig);receive({kind:'switchResult',ok:true,text:'配置已保留'})}''')
+    assert page.locator('.quickStatus').inner_text()=='配置已保留'
+    page.evaluate('receive(splitConfig)')
+    check(1)
+    route('主路由直连').click()
+    assert last()=='switch|direct'
+    page.evaluate("receive({kind:'switchBusy'});receive(actual);receive({kind:'switchResult',ok:false,text:'已撤销'})")
+    assert page.locator('.quickRoute.direct').is_disabled()
+    for payload,hint,expected in [
+        ("snapshot:'pending'",'快照待核对',"page===5 && !modalKind"),
+        ("state:null",'网卡不可用',"page===0 && !modalKind"),
+        ("hasProfiles:false",'尚未保存方案',"page===0 && modalKind==='edit'")]:
+        page.evaluate("receive({...actual,"+payload+"})")
+        assert page.locator('.quickRoute:disabled').count()==2
+        assert hint in page.locator('.quickStatus').inner_text()
+        page.locator('.quickAlert').click()
+        assert last()=='compact|0'
+        page.set_viewport_size({'width':1280,'height':800})
+        dispatch(False)
+        assert page.evaluate("!compact && "+expected)
+        page.evaluate("if(modalKind)close();receive(actual)")
+        page.set_viewport_size({'width':380,'height':216})
+        dispatch(True)
+    route('展开完整面板').click()
+    assert last()=='compact|0'
+    # Load the remembered mode before the first script runs, as the host does.
+    initial=Path('work/compact-initial.html')
+    initial.write_text(Path('work/console.html').read_text(encoding='utf8').replace('<body>','<body class="compact">'),encoding='utf8')
+    page.goto(initial.resolve().as_uri())
+    assert page.evaluate("compact && messages.join()==='ready' && loading && !document.querySelector('.panel')")
+    assert page.locator('.quickRoute:disabled').count()==2
+    page.close()
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='msedge', headless=True)
     for width, height in [(800,560),(1024,640),(1280,800),(1440,900)]:
         page = browser.new_page(viewport={'width':width,'height':height}, offline=True)
-        page.set_default_timeout(4000)
-        page.on('pageerror', lambda exc: errors.append(str(exc)))
-        page.on('request', lambda req: errors.append(req.url) if not req.url.startswith('file:') else None)
-        page.add_init_script("""window.messages=[];window.chrome.webview={
-           postMessage:cmd=>messages.push(cmd),addEventListener:()=>{}}""")
-        page.goto(Path('work/console.html').resolve().as_uri())
-        page.evaluate("""()=>{window.conf={
-            kind:'config',revision:2,snapshot:'last',reference:['match','match','gateway'],
-            state:{name:'以太网',ip:'192.0.2.57',prefix:24,active:[{gateway:'192.0.2.1',metric:1}],
-              index:1,connected:true,hardware:true,manual:true,dns:['192.0.2.1'],v6Gateway:[],v6Dns:[]},
-            plans:[{gateway:'192.0.2.1',dns:['192.0.2.1']},{gateway:'192.0.2.50',dns:['192.0.2.50']}]};
-            receive(conf);act('sw:split');act('sw:keep');act('sw:restore')}""")
+        prepare(page)
         def action(k):
             return page.locator('[data-act="'+k+'"]')
         def shot(name):
@@ -66,6 +144,8 @@ with sync_playwright() as pw:
         page.evaluate("receive({kind:'switchExits',revision:2,...sampleExits()});receive({kind:'exitBusy',busy:false})")
         panel=page.locator('.onlinePanel')
         assert all(x in panel.inner_text() for x in ['192.0.2.86','192.0.2.122','双出口不同','PROXY','AUTO','JP-Node-A','46 ms','JP-Node-B','8 条','3 条']),panel.inner_text()
+        assert action('compact').is_visible()
+        assert page.evaluate("document.querySelector('#environment').getBoundingClientRect().right<=document.querySelector('#win').getBoundingClientRect().left")
         shot('overview')
         action('hide').click()
         assert all(x in panel.inner_text() for x in ['日本 · 东京','示例宽带','中国 · 上海','Example Transit','策略组 01','节点 02'])
@@ -165,6 +245,26 @@ with sync_playwright() as pw:
         action('sw:clear').click()
         assert page.evaluate("messages.at(-1)")== 'switch|clear'
         page.evaluate("receive({...daily,rows:[]});act('page6')")
+        page.evaluate("receive({...daily,compactDefault:false});receive({kind:'preferences',initial:true,locked:false,value:'0|1|60'})")
+        assert action('tray').get_attribute('aria-checked')=='true'
+        assert action('pref:undo').is_disabled() and action('pref:save').is_disabled()
+        action('tray').click()
+        assert page.evaluate("messages.at(-1)==='tray0'")
+        page.evaluate("receive({kind:'tray',enabled:false})")
+        action('pref:save').click()
+        assert page.evaluate("messages.at(-1)==='prefs|0|0|60'")
+        page.evaluate("receive({kind:'preferences',initial:true,locked:false,value:'0|0|60'})")
+        assert action('pref:undo').is_enabled() and action('pref:save').is_disabled()
+        action('pref:undo').click()
+        assert page.evaluate("messages.at(-1)==='tray1'")
+        page.evaluate("receive({kind:'tray',enabled:true})")
+        action('pref:save').click()
+        assert page.evaluate("messages.at(-1)==='prefs|0|1|60'")
+        page.evaluate("receive({kind:'preferences',initial:false,locked:false,value:'0|1|60'})")
+        assert action('tray').get_attribute('aria-checked')=='true'
+        assert action('pref:undo').is_disabled() and action('pref:save').is_disabled()
+        action('sw:compact').click()
+        assert page.evaluate("messages.at(-1)==='switch|compact1' && !compact")
         shot('settings')
         assert '一体化压缩包' in page.locator('body').inner_text() and 'Setup.ps1' not in page.locator('body').inner_text()
         for key, expected in [('keep','keep0'),('exit','exit1'),('startup','startup1'),('quiet','quiet0')]:
@@ -174,11 +274,19 @@ with sync_playwright() as pw:
         assert 'Sinan-Switch-' in page.locator('body').inner_text()
         page.goto(Path('dist/RouteDeck-Console.html').resolve().as_uri())
         page.evaluate("act('sw:split');act('sw:restore');act('page6')")
+        page.evaluate("act('compact');receive({kind:'windowMode',canSwitch:true,compact:true})")
+        assert not page.evaluate("compact || messages.includes('compact|1')")
+        assert page.evaluate("!tray && prefsWire()==='0|0|60' && restoreWire()==='0|0|60'")
         assert page.locator('[data-act^="sw:"]').count()==0
         page.evaluate("act('page5')")
         assert action('drill').count()==1 and action('drillReport').count()==1
         assert not page.evaluate("messages.some(m=>m.startsWith('switch|'))")
         page.close()
+    print('PASS tray toggle, save, restore default and demo isolation on 4 layouts')
+    for scale in [1,1.25]:
+        page=browser.new_page(viewport={'width':380,'height':216},device_scale_factor=scale,offline=True)
+        compact_layout(page,scale)
+        print('PASS compact',scale,'DPI layout, no overflow, two routes, busy, feedback, 3 issue destinations, drag and expand')
     browser.close()
 assert not errors, errors
 print('PASS 4 offline layouts, quiet and strict checks, adapter, DNS, monitor, no full drills, proxy review, direct/split, pending, restore, history, preferences, busy feedback and demo isolation')

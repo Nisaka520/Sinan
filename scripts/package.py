@@ -10,17 +10,17 @@ import sys
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.38.0'
+out=dist/'release'/'0.38.1'
 out.mkdir(exist_ok=True,parents=True)
 demo='Sinan-0.3.0-Offline-x64.zip'
-live='Sinan-Developer-0.38.0-x64.zip'
-rescue='Sinan-Rescue-0.38.0-x64.zip'
+live='Sinan-Developer-0.38.1-x64.zip'
+rescue='Sinan-Rescue-0.38.1-x64.zip'
 linux='Sinan-Linux-Guard-0.5.0.zip'
-source='Sinan-0.38.0-Source.zip'
-console='Sinan-Console-0.38.0-x64.zip'
-preview='Sinan-0.38.0.html'
+source='Sinan-0.38.1-Source.zip'
+console='Sinan-Console-0.38.1-x64.zip'
+preview='Sinan-0.38.1.html'
 page='Sinan-0.3.0.html'
-switch='Sinan-Switch-0.38.0-x64.zip'
+switch='Sinan-Switch-0.38.1-x64.zip'
 with_switcher='--with-switcher' in sys.argv
 if not with_switcher and (out/switch).exists():
     raise RuntimeError('Existing switch bundle in this directory, rebuild with --with-switcher or move that bundle first')
@@ -83,7 +83,7 @@ runtime=[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]
 template=Path('scripts/Setup.ps1').read_text(encoding='utf-8-sig')
 hashes=','.join("'"+sha256(p.read_bytes()).hexdigest()+"'" for p,_ in runtime)
 setup=Path('work/Setup.ps1')
-assert "$release='0.38.0'" in template and template.count('@() # PACKAGE_HASHES')==1
+assert "$release='0.38.1'" in template and template.count('@() # PACKAGE_HASHES')==1
 setup.write_text(template.replace('@() # PACKAGE_HASHES','@('+hashes+')'),encoding='utf-8-sig')
 archive(console,runtime+[(setup,'Setup.ps1')]+
         [(f,f) for f in lab]+

@@ -4,7 +4,7 @@ param([ValidateSet('Check','Simulate','Online','Interactive','Run')][string]$Mod
 $ErrorActionPreference='Stop'
 $exe=Join-Path $PSScriptRoot 'Sinan.Acceptance.exe'
 if(!(Test-Path -LiteralPath $exe -PathType Leaf)){
-    $exe=Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\Acceptance-0.38.0\Sinan.Acceptance.exe'
+    $exe=Join-Path (Split-Path -Parent $PSScriptRoot) 'dist\Acceptance-0.38.1\Sinan.Acceptance.exe'
 }
 if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw 'Build with scripts/build-acceptance.ps1 or use the full acceptance package.'}
 $previous=[Console]::OutputEncoding

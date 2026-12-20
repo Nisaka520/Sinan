@@ -9,6 +9,7 @@ const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
 let canSwitch=false,switchBusy=false,hasProfiles=false
+let compact=!!bridge&&document.body.classList.contains('compact'),compactTarget='',modeWarning=''
 function liveFull(){return !demo&&canSwitch}
 let switchData={rows:[],startup:null},switchMessage='',exitPair=null,exitBusy=false
 let snapshot='',service=null,health=null,stamp=0,samples=[],paused=false,period=60,log=[],filter='全部',tree=false,tipTimer
@@ -33,16 +34,63 @@ function send(cmd){
  else if(bridge)bridge.postMessage(cmd)
 }
 function toast(text){
+ if(compact)return
  $('toast').hidden=false;$('toast').textContent=text
  clearTimeout(tipTimer);tipTimer=setTimeout(()=>$('toast').hidden=true,3500)
 }
 function note(text,level='信息',tm=Date.now()){
  log.unshift({level,text,tm});log=log.slice(0,150)
 }
+function windowMode(m){
+ if(demo||!bridge||(!canSwitch&&m.canSwitch!==true)||typeof m.compact!=='boolean')return
+ const target=compactTarget
+ compactTarget=''
+ if(m.compact&&modalKind)close()
+ compact=m.compact
+ document.body.classList.toggle('compact',compact)
+ $('toast').hidden=true
+ modeWarning=m.saved===false?'窗口偏好未保存 · 请检查目录权限':''
+ switchData.compactDefault=m.compactDefault
+ header()
+ if(compact||!target)draw()
+ else{
+  go(target==='pending'?5:0)
+  if(target==='plans'&&state&&!pathIssue())edit()
+  if(target==='adapter'&&state)adapter()
+ }
+ if(!compact&&modeWarning)toast(modeWarning)
+}
+function compactIssue(){
+ if(loading||switchBusy)return ''
+ if(snapshot==='pending')return 'pending'
+ if(pathIssue())return 'adapter'
+ if(!hasProfiles||plans.length!==2||!plans.every(Boolean))return 'plans'
+ return ''
+}
+function drawCompact(){
+ const issue=compactIssue(),busy=switchBusy||loading||probing||observing||gatewayBusy
+ const active=loading||!state||pathIssue()||!hasProfiles?-1:which()
+ const tone=issue==='plans'?'warn':issue?'bad':active===0?'direct':active===1?'split':''
+ document.body.dataset.route=tone
+ const alerts={pending:'快照待核对 · 打开断网保护',adapter:'网卡不可用 · 打开面板核对',plans:'尚未保存方案 · 前往管理方案'}
+ const message=switchBusy?'切换中…':loading?'正在读取网卡…':alerts[issue]||modeWarning||
+  (busy?'正在核对网络…':switchMessage.length>24?'请展开完整面板查看切换结果':switchMessage)||
+  (active<0?'当前配置与常用方案不同':switchData.autoKeep==null?'已就绪':'已就绪 · '+(switchData.autoKeep?'自动保留已开启':'手动保留'))
+ const routes=names.map((title,i)=>{
+  const current=i===active
+  return `<button type="button" class="quickRoute ${i?'split':'direct'}" data-act="sw:${i?'split':'direct'}" aria-label="${title}" aria-pressed="${current}" ${busy||issue||current?'disabled':''}>
+   ${current?'<small>当前</small>':''}${icon(i?'linux':'router',34)}<strong>${title}</strong></button>`
+ }).join('')
+ $('main').innerHTML=`<div class="quickRoutes">${routes}</div><div class="quickStatus" role="status">${issue?button('compactIssue',esc(message),'','quickAlert'):esc(message)}</div>`
+}
 function header(){
+ if(compact){
+  $('win').innerHTML=button('full','','expand','winBtn',false,'展开完整面板')+button('min','','min','winBtn',false,'最小化')+button('close','','close','winBtn',false,'关闭')
+  return
+ }
  $('environment').innerHTML=demo?dot('amber')+'示例演练 · RFC 5737':canSwitch?icon('shield',14)+'受保护的实机切换':icon('lock',14)+'网络只读 · 开发保护'
  $('environment').className='environment '+(demo?'sample':'')
- $('win').innerHTML=button('hide','',hide?'hidden':'eye','iconOnly',false,hide?'显示网络地址':'隐藏网络地址')+
+ $('win').innerHTML=(liveFull()?button('compact','小窗口','compact','plain',false,'切换为极简小窗口'):'')+button('hide','',hide?'hidden':'eye','iconOnly',false,hide?'显示网络地址':'隐藏网络地址')+
  button('rescue','离线救援','rescue','plain')+(demo?'':`<span class="divider"></span>`+['min','max','close'].map((k,i)=>button(k,'',k,'winBtn',false,['最小化','最大化或还原','关闭'][i])).join(''))
 }
 function nav(){
@@ -53,7 +101,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.38.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.38.1</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(canSwitch?switchActions():noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -106,11 +154,12 @@ function switchHistoryPane(){
 }
 function switchAction(k){
  if(!canSwitch||demo||switchBusy||modalKind)return
+ if(compact&&(!['direct','split'].includes(k)||compactIssue()))return
  if(k==='locate'){if(!exitBusy&&!loading&&!pathIssue()&&snapshot!=='pending')send('switch|locate');return}
  if(k==='history'){go(3);send('switch|read');return}
  if(k==='clear'){send('switch|clear');return}
- if(['keep','exit','startup','quiet'].includes(k)){
-  const old={keep:switchData.autoKeep,exit:switchData.autoExit,startup:switchData.startup,quiet:switchData.quietPath}[k]
+ if(['keep','exit','startup','quiet','compact'].includes(k)){
+  const old={compact:switchData.compactDefault,keep:switchData.autoKeep,exit:switchData.autoExit,startup:switchData.startup,quiet:switchData.quietPath}[k]
   if(typeof old==='boolean')send('switch|'+k+(old?'0':'1'))
   return
  }
@@ -276,6 +325,7 @@ function safety(){
  ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
 }
 function draw(reset=false){
+ if(compact)return drawCompact()
  const saved=$('main').scrollTop
  nav();footer()
  const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+exitPanel()+events(),topology,
@@ -384,6 +434,13 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(k==='full'||k==='compactIssue'||k==='compact'){
+  if(demo||modalKind||switchBusy||(!compact&&!liveFull()))return
+  compactTarget=k==='compactIssue'?compactIssue():''
+  send(k==='compact'?'compact|1':'compact|0')
+  return
+ }
+ if(compact&&!['min','close','sw:direct','sw:split'].includes(k))return
  if(liveFull()&&(/^(drill|startDrill|keepDrill|undoDrill|preview)/.test(k)))return
  if(k.startsWith('sw:'))return switchAction(k.slice(3))
  if(switchBusy&&!k.startsWith('page')&&!['min','max','close','drag','dismiss'].includes(k))return
@@ -449,8 +506,9 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'windowMode':windowMode(m);break
  case 'switchBusy':if(canSwitch){switchBusy=true;exitPair=null;exitBusy=false;draw();toast('等待管理员确认及保护复核…')}break
- case 'switchStatus':if(canSwitch){switchData=m;if([0,3,6].includes(page))draw()}break
+ case 'switchStatus':if(canSwitch){switchData=m;if(compact||[0,3,6].includes(page))draw()}break
  case 'switchNotice':if(canSwitch)toast(m.text);break
  case 'switchResult':if(canSwitch){switchBusy=false;switchMessage=m.text;note(m.text,m.ok?'通过':'警告');draw();toast(m.text)}break
  case 'exitBusy':if(liveFull()){exitBusy=m.busy;if(exitBusy)exitPair=null;if(page===0)draw()}break
@@ -469,7 +527,7 @@ function receive(m){
    coverageRecord(1,gatewaySample,gatewaySample.at)
   }
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
-  if(page===0&&liveFull()||page===4||page===12||page===2&&coverage.tab)draw()
+  if(compact||page===0&&liveFull()||page===4||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
  case 'connections':
@@ -477,7 +535,7 @@ function receive(m){
   observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
   if(observation)coverageRecord(0,observation,observation.at||Date.now())
   invalidateLineReview('path')
-  if(page===5||page===12||page===2&&coverage.tab)draw()
+  if(compact||page===5||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
  case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
@@ -527,7 +585,7 @@ function receive(m){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b&&!b.disabled)act(b.dataset.act)})
 document.addEventListener('keydown',e=>{
- if($('modal').open)return
+ if(compact||$('modal').open)return
  if(e.ctrlKey&&e.key.toLowerCase()==='r'){e.preventDefault();act('refresh')}
  if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();act('probe')}
  if(!liveFull()&&e.altKey&&['1','2'].includes(e.key)){

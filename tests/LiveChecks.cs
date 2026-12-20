@@ -263,10 +263,17 @@ class Checks{
             Check(loaded.CloseToTray&&loaded.AutoCheckExit&&!loaded.AutoKeepSaved,"prefs atomic replacement");
             Check(File.ReadAllText(path)=="1|1|0|1"&&!Directory.GetFiles(folder,"*.tmp").Any(),
                 "prefs contain no startup state or temporary residue");
-            foreach(string invalid in new[]{"1|1|1|1\n","0|0|1|0","1|1|2|1","","1|1|1|1|1"}){
+            Check(!loaded.CompactWindow,"legacy prefs use full panel");
+            loaded.CompactWindow=true;loaded.Save(folder);
+            loaded=SwitchPrefs.Load(folder);
+            Check(loaded.CompactWindow&&loaded.CloseToTray&&!loaded.AutoKeepSaved&&loaded.AutoCheckExit&&
+                File.ReadAllText(path)=="2|1|0|1|1","compact round trip retains legacy switches");
+            loaded.CompactWindow=false;loaded.Save(folder);
+            Check(File.ReadAllText(path)=="1|1|0|1"&&!SwitchPrefs.Load(folder).CompactWindow,"expand restores compatible wire");
+            foreach(string invalid in new[]{"1|1|1|1\n","0|0|1|0","1|1|2|1","","1|1|1|1|1","2|0|1|0","2|1|1|1|2","2|0|1|0|1\n"}){
                 File.WriteAllText(path,invalid);
                 loaded=SwitchPrefs.Load(folder);
-                Check(!loaded.CloseToTray&&!loaded.AutoCheckExit&&!loaded.AutoKeepSaved,"prefs malformed fail closed");
+                Check(!loaded.CloseToTray&&!loaded.AutoCheckExit&&!loaded.AutoKeepSaved&&!loaded.CompactWindow,"prefs malformed fail closed");
             }
             for(int n=0;n<53;n++)if(!history.Add(SwitchAction.Emergency,SwitchOutcome.AutoKept,n))throw new Exception("history add");
             var rows=history.Read();
