@@ -108,3 +108,6 @@
  nav label,nav hr+label{padding-block:3px 2px}
  nav hr{margin-block:6px}
 }
+
+.proxyGroup b,.proxyNode>span:first-child,.proxyFlow span,.proxyIdentity b,.proxyJump,.lineReview strong{overflow-wrap:anywhere;white-space:normal}
+.proxyGroup>span,.proxyIdentity>span,.proxyFlow span,.serviceTrail span{min-width:0}

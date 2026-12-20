@@ -44,7 +44,7 @@ internal sealed partial class ConsoleHost {
         const string error="小主机数据格式无效，未保留结果。";
         Catalog.Check(!String.IsNullOrEmpty(raw)&&Encoding.UTF8.GetByteCount(raw)<=8192,error);
         var lines=raw.Replace("\r\n","\n").TrimEnd('\n').Split('\n');
-        bool hasTraffic=owners!=null&&lines.Length==12;
+        bool hasTraffic=owners!=null&&(lines.Length==12||lines.Length==13);
         Catalog.Check(size>=0&&size<=64&&skipped>=0&&(hasTraffic||!requireTraffic&&lines.Length==(owners==null?8:10))&&
             lines[6].StartsWith("metrics=",StringComparison.Ordinal)&&lines[7].StartsWith("audit=",StringComparison.Ordinal),error);
         var sys=LinuxSnapshot.Parse(String.Join("\n",lines.Take(6)));
@@ -74,6 +74,7 @@ internal sealed partial class ConsoleHost {
         if(owners!=null){
             ValidateAppRouteOwners(owners,size);
             proxy=ParseProxySnapshot(lines[8]);
+            if(lines.Length==13)ParseLabels(proxy,lines[12]);
             apps=ParseAppRoutes(owners,lines[9],counts,hasTraffic?lines[10]:null,proxy==null?-1:proxy.groups.Length);
             Catalog.Check(status!="ok"||proxy!=null,error);
             Catalog.Check(status!="partial"||proxy==null,error);
@@ -176,63 +177,133 @@ internal sealed partial class ConsoleHost {
         if(message.Contains("timed out"))return "timeout";
         return code==42||code==43?"data":"connection";
     }
+    internal static LinuxProfile SavedGatewayLogin(State current,string catalogPath,Func<string,LinuxProfile> loadVault){
+        if(current==null||current.active==null||current.active.Length!=1||current.active[0]==null)return null;
+        string gateway=current.active[0].gateway;
+        if(!Addr.Valid(gateway))return null;
+        Guid adapter;
+        if(Guid.TryParse(current.guid,out adapter)&&adapter!=Guid.Empty){
+            try{
+                var saved=MatchingLogin(current,loadVault("linux-"+adapter.ToString("N")));
+                if(saved!=null)return saved;
+            }catch(Exception){ /* A missing or unreadable profile must not block manual login. */ }
+        }
+        try{return MatchingLogin(current,Catalog.GatewayIdentity(catalogPath,gateway));}
+        catch(Exception){return null;}
+    }
+    internal static LinuxProfile MatchingLogin(State current,LinuxProfile profile){
+        if(profile==null||current==null||current.active==null||current.active.Length!=1||
+            current.active[0]==null||profile.address!=current.active[0].gateway)return null;
+        try{profile.Validate(current);}
+        catch(Exception){return null;}
+        return new LinuxProfile{address=profile.address,user=profile.user,port=profile.port,identity=profile.identity};
+    }
+    LinuxProfile SavedGatewayLogin(State current){
+#if DECKTEST
+        return SavedGatewayLogin(current,catalogFile,k=>null);
+#else
+        return SavedGatewayLogin(current,catalogFile,Vault.Load<LinuxProfile>);
+#endif
+    }
+    static object GatewayMessage(int requested,GatewayReadingData result){
+        return new{kind="gateway",revision=requested,result,labels=DisplayLabels(result)};
+    }
     void OpenGateway(){
         int requested=revision;
-        object result=null;
+        GatewayReadingData result=null;
         inDialog=true;
         try{
             if(loading||observing||probing||PathReference.Inspect(ReferenceFile,state,plans)[0]!="match")return;
 #if DECKTEST
-            result=GatewayResult("kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=ok|2|0|0|0|1|1|2|2|1|0\nproxy=1,2|selector,n1,2,n1,n2|hysteria2,1,32,60;trojan,1,111,180\napps=Ppm|1,1,0\nbytes=2048,4194304;0,8192;-\nudp=1,2,0,1",3,1,"012",true);
+            result=GatewayResult("kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45\naudit=ok|2|0|0|0|1|1|2|2|1|0\nproxy=1,2|selector,n1,2,n1,n2|hysteria2,1,32,60;trojan,1,111,180\napps=Ppm|1,1,0\nbytes=2048,4194304;0,8192;-\nudp=1,2,0,1\nlabels=UFJPWFk,SlAtTm9kZS1B,SlAtTm9kZS1C|8,3",3,1,"012",true);
 #else
-            using(var dialog=new GatewayWindow(state,ReferenceFile)){
+            using(var dialog=new GatewayWindow(state,ReferenceFile,SavedGatewayLogin(state))){
                 if(dialog.ShowDialog(this)==DialogResult.OK)result=dialog.Result;
             }
 #endif
         }finally{
             inDialog=false;
-            Emit(new{kind="gateway",revision=requested,result});
+            Emit(GatewayMessage(requested,result));
         }
     }
 }
+// Both dialogs keep identity data inside native controls. No password is read for prefill.
+internal sealed class GatewayLoginFields {
+    readonly TextBox user,port,secret;
+    readonly LinuxProfile saved;
+    readonly string originalPort;
+    readonly State route;
+    internal GatewayLoginFields(State route,LinuxProfile profile,TextBox user,TextBox port,TextBox secret,
+                                Label notice,Button action,string hint){
+        this.route=route;this.user=user;this.port=port;this.secret=secret;
+        saved=ConsoleHost.MatchingLogin(route,profile);
+        if(saved==null)return;
+        user.Text=saved.user;
+        originalPort=port.Text=saved.port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string standard=notice.Text;
+        notice.Text=hint;
+        EventHandler edited=delegate{notice.Text=UseSavedKey()?hint:standard;};
+        user.TextChanged+=edited;port.TextChanged+=edited;secret.TextChanged+=edited;
+        action.FindForm().ActiveControl=action;
+    }
+    bool UseSavedKey(){
+        return saved!=null&&secret.TextLength==0&&user.Text==saved.user&&port.Text==originalPort&&
+               route.active.Length==1&&route.active[0].gateway==saved.address;
+    }
+    internal LinuxProfile Login(){
+        int value;
+        if(!Int32.TryParse(port.Text,out value))value=0;
+        return new LinuxProfile{user=user.Text.Trim(),port=value,address=route.active[0].gateway,
+            identity=UseSavedKey()?saved.identity:null};
+    }
+}
 internal sealed class GatewayWindow:ScreenBase {
-    internal object Result {get;private set;}
+    internal GatewayReadingData Result {get;private set;}
+#if DECKTEST
+    internal Func<LinuxProfile,string,GatewayReadingData> MockQuery {get;set;}
+#endif
     readonly TextBox user,port,secret;
     readonly Label notice;
     readonly Button query,cancel;
     readonly State selected;
     readonly string reference;
     bool busy;
-    internal GatewayWindow(State s,string file):base("司南 Sinan    /    网关联查",658,395){
+    readonly GatewayLoginFields fields;
+    internal GatewayWindow(State s,string file,LinuxProfile saved=null):base("司南 Sinan    /    网关联查",658,395){
         StartPosition=FormStartPosition.CenterParent;
         selected=s;reference=file;
         LabelAt("核对保护网关    "+s.active[0].gateway,24,17,610,38,16,White,true);
-        LabelAt("只读 SSH  ·  仅向这台网关发送固定查询和最多 64 组 TCP 端口号。",24,57,610,28,10,Dim);
+        LabelAt("只读 SSH · 发送固定查询和最多 64 组端口号。节点名称仅在本机显示。",24,57,610,28,10,Dim);
         LabelAt("Linux 普通账户",24,100,370,24,10,White);
         LabelAt("SSH 端口",489,100,130,24,10,White);
         user=Input("普通账户",24,129,445);user.MaxLength=64;
         port=Input("SSH 端口",489,129,145);port.Text="22";port.MaxLength=5;
-        LabelAt("本次登录密码    /    留空使用 OpenSSH 默认公钥或代理",24,178,610,24,10,White);
+        LabelAt("本次登录密码    /    留空使用 OpenSSH 公钥或代理",24,178,610,24,10,White);
         secret=Input("仅本次登录密码",24,208,610);
         secret.UseSystemPasswordChar=true;secret.MaxLength=256;
         notice=LabelAt("只接受 known_hosts 已验证的主机。密码模式需系统 Python 和 Paramiko，密码不保存，也不传入网页。",24,247,610,57,10,Dim);
         query=ActionAt("查询一次",24,328,150,40,Amber);
         cancel=ActionAt("取消",501,328,133,40,PanelColor);
         cancel.DialogResult=DialogResult.Cancel;CancelButton=cancel;
+        fields=new GatewayLoginFields(s,saved,user,port,secret,notice,query,
+            "已载入该网关保存的 SSH 身份，核对后点「查询一次」即可。仅接受已核实的主机。");
         query.Click+=async delegate{await Submit();};
-        FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;else secret.Clear();};
+        FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;else ClearPassword();};
     }
-    async Task Submit(){
+    void ClearPassword(){secret.Clear();secret.ClearUndo();}
+    internal async Task Submit(){
         if(busy)return;
-        int value;
-        if(!Int32.TryParse(port.Text,out value))value=0;
-        var login=new LinuxProfile{user=user.Text.Trim(),port=value,address=selected.active[0].gateway};
+        var login=fields.Login();
         string password=secret.Text;
-        secret.Clear();
+        ClearPassword();
         busy=true;query.Enabled=cancel.Enabled=user.Enabled=port.Enabled=secret.Enabled=false;
         try{
             notice.ForeColor=Dim;notice.Text="正在核对网卡、主机身份和连接样本，请稍候…";
+#if DECKTEST
+            Result=await Task.FromResult(MockQuery(login,password));
+#else
             Result=await Task.Run(()=>ConsoleHost.QueryGateway(selected,reference,login,password));
+#endif
         }catch(InventoryIssue e){notice.Text=e.Message;}
          catch(InvalidOperationException e){notice.Text=e.Message;}
          catch(TimeoutException){notice.Text="查询超时，已结束本次连接。";}

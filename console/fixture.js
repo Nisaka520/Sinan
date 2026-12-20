@@ -1,4 +1,6 @@
 'use strict'
+window.sampleExits=()=>({domestic:{address:'192.0.2.86',location:'中国 · 上海',isp:'示例宽带'},
+ international:{address:'192.0.2.122',location:'日本 · 东京',isp:'Example Transit'}})
 window.sampleDeck=(()=>{
  let versions=[],turn=0
  function remember(wire,when){

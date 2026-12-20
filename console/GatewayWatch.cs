@@ -127,7 +127,7 @@ internal sealed partial class ConsoleHost {
         int selectedRevision=revision;
         inDialog=true;
         try{
-            using(var dialog=new GatewayWatchWindow(selected,selectedRevision,interval)){
+            using(var dialog=new GatewayWatchWindow(selected,selectedRevision,interval,SavedGatewayLogin(selected))){
                 if(dialog.ShowDialog(this)==DialogResult.OK)gatewayWatch=dialog.TakeSession();
             }
         }finally{inDialog=false;}
@@ -190,11 +190,12 @@ internal sealed class GatewayWatchWindow:ScreenBase {
     readonly int revision,interval;
     GatewayWatchSession session;
 
-    internal GatewayWatchWindow(State selected,int generation,int seconds):base("司南 Sinan    /    授权定时网关联查",658,453){
+    readonly GatewayLoginFields fields;
+    internal GatewayWatchWindow(State selected,int generation,int seconds,LinuxProfile saved=null):base("司南 Sinan    /    授权定时网关联查",658,453){
         route=selected;revision=generation;interval=seconds;
         StartPosition=FormStartPosition.CenterParent;
         LabelAt("授权保护网关    "+route.active[0].gateway,24,17,610,38,16,White,true);
-        LabelAt("本次会话每 "+(interval/60)+" 分钟只读联查，收起到托盘后继续。",24,57,610,28,10,White);
+        LabelAt("本次会话每 "+(interval/60)+" 分钟只读联查，托盘中继续。节点名称仅在本机显示。",24,57,610,28,10,White);
         LabelAt("Linux 普通账户",24,100,370,24,10,White);
         LabelAt("SSH 端口",489,100,130,24,10,White);
         user=Input("普通账户",24,129,445);user.MaxLength=64;
@@ -209,15 +210,15 @@ internal sealed class GatewayWatchWindow:ScreenBase {
         var confirm=ActionAt("授权并启动",24,390,150,40,Amber);
         var cancel=ActionAt("取消",501,390,133,40,PanelColor);
         cancel.DialogResult=DialogResult.Cancel;CancelButton=cancel;
+        fields=new GatewayLoginFields(selected,saved,user,port,secret,notice,confirm,
+            "已载入该网关保存的 SSH 身份，核对后点「授权并启动」即可。");
         confirm.Click+=delegate{Authorize();};
         FormClosing+=delegate{ClearPassword();};
         Disposed+=delegate{if(session!=null)session.Dispose();};
     }
     void ClearPassword(){secret.Clear();secret.ClearUndo();}
     void Authorize(){
-        int value;
-        if(!Int32.TryParse(port.Text,out value))value=0;
-        var login=new LinuxProfile{user=user.Text.Trim(),port=value,address=route.active[0].gateway};
+        var login=fields.Login();
         var chars=new char[257];
         var pin=GCHandle.Alloc(chars,GCHandleType.Pinned);
         try{

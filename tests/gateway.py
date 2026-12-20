@@ -51,9 +51,10 @@ with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'):
         stdout=io.StringIO()
         with contextlib.redirect_stdout(stdout),patch.object(c,'read',return_value='0'),patch.object(c,'disk',return_value=12),patch.object(c.os,'cpu_count',return_value=4):
             c.main()
-        assert stdout.getvalue()==('metrics=0|0|0|4|-|12|-\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
+        assert stdout.getvalue().split('labels=')[0]==('metrics=0|0|0|4|-|12|-\naudit=ok|3|1|1|3|1|2|3|7|2|0\n'
             'proxy=1,3|selector,,0|hysteria2,-,-,-;direct,-,-,-;reject,-,-,-\napps=PdruuuPmp|1,1,1,1,0,1,1,0,1\n'
             'bytes='+traffic+'\nudp=1,1,1,1\n')
+        assert stdout.getvalue().endswith('labels=Z3JvdXA,cHJpdmF0ZS1uYW1l,bG9jYWw,cmVqZWN0|6,0,0\n')
         assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']
     with patch.object(c,'get_json',side_effect=[{'connections':rows},PermissionError()]):
         assert c.audit()==('partial|0|0|0|8|1|2|0|7|0|0',None,'UuuuuuUmu',traffic,'0,0,0,4')
@@ -113,6 +114,27 @@ assert c.proxy_snapshot(None)=='-' and c.proxy_snapshot({})=='0,0||'
 for delay in (-1,0,True,1.5,'1',65535,65536):
     assert c.history_fields({'history':[{'time':'bad','delay':delay}]},now)==('-','-','-')
 
+service={'PROXY':{'type':'Selector','now':'AUTO','all':['AUTO']},
+         'AUTO':{'type':'Fallback','now':'JP-Node-B','all':['JP-Node-A','JP-Node-B']},
+         'JP-Node-A':{'type':'Trojan'},'JP-Node-B':{'type':'VLESS'}}
+busy=[row(1,'JP-Node-A'),row(2,'JP-Node-B'),row(3,'JP-Node-B',network='udp'),
+      row(4,'JP-Node-A',source='192.0.2.51'),row(5,'AUTO'),dict(row(6),chains=['JP-Node-A',None])]
+active=[]
+with patch.dict(os.environ,SSH_CONNECTION=client+' 1200 192.0.2.50 22'),patch.object(c,'PAIRS',''), \
+     patch.object(c,'get_json',side_effect=[{'proxies':service},{'connections':busy}]):
+    assert c.audit([],active)[0]=='empty'
+assert active==[{'JP-Node-A':1,'JP-Node-B':2}]
+groups,names=[],[]
+table=c.proxy_snapshot(service,groups,names,active)
+assert groups==['PROXY','AUTO'] and names==['JP-Node-B','JP-Node-A'],(groups,names)
+assert 'selector,g2' in table and 'fallback,n1' in table
+assert c.label_line(groups,names,active,200)=='labels=UFJPWFk,QVVUTw,SlAtTm9kZS1C,SlAtTm9kZS1B|2,1\n'
+assert len(c.label_line(groups,names,active,21))<=21 and not c.label_line(groups,names,active,2)
+assert len(c.encoded_label('节'*16))==64
+assert c.encoded_label("JP-Node-O'Brien & B")=="SlAtTm9kZS1PJ0JyaWVuICYgQg"
+assert c.encoded_label("Group-Sample-A&B")=="R3JvdXAtU2FtcGxlLUEmQg"
+for bad in ['节'*17,'<b>','A\nB','\u202e','\x00',' '*3,'"','>']:
+    assert not c.encoded_label(bad)
 wide={'remote %d.example' % i:{'type':'TrustTunnel'} for i in range(60)}
 members=list(wide)
 for i in range(17):
@@ -135,7 +157,7 @@ wire=stdout.getvalue()
 assert len(wire.encode('ascii'))<8192-512  # Leave room for the host status section.
 # TrustTunnel is displayed but has no verified route classification.
 assert ('apps='+'u'*64+'|'+','.join(['4095']*64)) in wire.splitlines()
-assert wire.count('9007199254740991')==128 and wire.endswith('udp=0,0,0,0\n')
+assert wire.count('9007199254740991')==128 and wire.split('labels=')[0].endswith('udp=0,0,0,0\n')
 assert client not in wire and all(name not in wire for name in wide)
 assert [a.args[0] for a in get.call_args_list]==['/connections','/proxies']
 print('PASS anonymous proxy snapshot, nested selection priority, latest history, truncation and empty TCP path')

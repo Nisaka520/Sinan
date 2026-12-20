@@ -94,7 +94,9 @@ try{
     $state=[ordered]@{
         ip=@(Get-NetIPAddress -InterfaceIndex $index -AddressFamily IPv4 | Sort-Object IPAddress | Select-Object IPAddress,PrefixLength)
         routes=@(Get-NetRoute -InterfaceIndex $index | Where-Object DestinationPrefix -in '0.0.0.0/0','::/0' | Sort-Object NextHop | Select-Object DestinationPrefix,NextHop,RouteMetric)
-        dns=@(Get-DnsClientServerAddress -InterfaceIndex $index | Sort-Object AddressFamily | Select-Object AddressFamily,ServerAddresses)
+        # Match State.V6Same. Dynamic IPv6 resolvers are diagnostic only.
+        # Keep the full IPv4 sequence in the digest, including server order.
+        dns=@(Get-DnsClientServerAddress -InterfaceIndex $index -AddressFamily IPv4 | Select-Object AddressFamily,ServerAddresses)
         interfaces=@(Get-NetIPInterface -InterfaceIndex $index | Sort-Object AddressFamily | Select-Object AddressFamily,Dhcp,InterfaceMetric,AutomaticMetric)
         ipv6=(Get-NetAdapterBinding -Name $nic[0].Name -ComponentID ms_tcpip6).Enabled
     }

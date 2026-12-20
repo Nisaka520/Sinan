@@ -1,4 +1,5 @@
 // Local preview only. All identifiers are specific to one synthetic read.
+window.serviceLabels=['PROXY','AUTO','Backup','Media','JP-Node-A','JP-Node-B','JP-Node-C','JP-Node-D','DIRECT','JP-Node-E','JP-Node-F','REJECT','JP-Node-G']
 window.sampleProxy=mode=>{
  const group=(id,type,now,...members)=>({id,type,now,members,total:members.length})
  const node=(id,type,alive,delay=null,age=null)=>({id,type,alive,delay,age})
@@ -11,6 +12,11 @@ window.sampleProxy=mode=>{
   nodes:[node('n1','hysteria2',true,46,78),node('n2','trojan',true,98,34),node('n3','vless',true,216,541),
    node('n4','wireguard',false),node('n5','direct',true),node('n6','shadowsocks',true,29,33),
    node('n7','tuic',true,356,122),node('n8','reject',true),node('n9','vmess',null)]
+ }
+ if(mode==='service'){
+  proxy.groups[0].now='g2'
+  Object.assign(proxy.groups[1],{type:'fallback',now:'n1',members:['n1','n2','n7']})
+  proxy.nodes.forEach((node,i)=>node.active=[8,3,0,0,0,0,0,0,0][i])
  }
  const row=(app,proxy,related,direct=0,unknown=0,missing=0)=>({app,proxy,direct,reject:0,unknown,missing,related,relatedProxy:related-direct,relatedDirect:direct})
  const apps=mode==='once'?[row(0,5,5),row(1,4,4,0,1),row(2,1,0,0,0,1)]:

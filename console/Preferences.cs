@@ -45,8 +45,13 @@ internal static class ConsoleArchive {
     internal static Version Verify(string file){
         string name=Path.GetFileName(file);
         const string component=@"(?:0|[1-9][0-9]{0,3})";
+#if SWITCH
+        var match=Regex.Match(name,@"\ASinan-Switch-("+component+@"\."+component+@"\."+component+@")-x64\.zip\z");
+        Catalog.Check(match.Success,"请选择原名为 Sinan-Switch-版本号-x64.zip 的一体化包。");
+#else
         var match=Regex.Match(name,@"\A(?:Sinan|RouteDeck)-Console-("+component+@"\."+component+@"\."+component+@")-x64\.zip\z");
         Catalog.Check(match.Success,"请选择原名为 Sinan-Console-版本号-x64.zip 的控制台包，也支持旧版 RouteDeck 包。");
+#endif
         string list=Path.Combine(Path.GetDirectoryName(file),"SHA256SUMS.txt");
         Catalog.Check(File.Exists(list),"同目录缺少 SHA256SUMS.txt。");
         foreach(var item in new[]{file,list}){
@@ -81,6 +86,24 @@ internal static class ConsoleArchive {
 }
 
 internal sealed partial class ConsoleHost {
+#if SWITCH
+    // Independent of the display and switching preferences used by older builds.
+    string PathAlertFile {get{return Path.Combine(switchFolder??SwitchFiles.Root,"path-alert.v1");}}
+    bool? QuietPath(){
+        try{
+            var value=SwitchFiles.Read(PathAlertFile,1)[0];
+            if(value==0||value==1)return value==1;
+        }catch(FileNotFoundException){return true;}
+        catch(DirectoryNotFoundException){return true;}
+        catch(IOException){}catch(UnauthorizedAccessException){}
+        return null;
+    }
+    void SaveQuietPath(bool quiet){
+        if(!QuietPath().HasValue)throw new InvalidDataException();
+        SwitchFiles.Write(PathAlertFile,new byte[]{(byte)(quiet?1:0)});
+        if(QuietPath()!=quiet)throw new IOException();
+    }
+#endif
     string PreferenceFile {
         get{
 #if DECKTEST
@@ -96,7 +119,12 @@ internal sealed partial class ConsoleHost {
         try{remembered=DeckPreferences.Read(PreferenceFile);}
         catch{preferencesLocked=true;}
         string value=preferencesLocked?"1|0|60":remembered??DeckPreferences.Default;
-        tray.Visible=minimize=value[2]=='1';
+        minimize=value[2]=='1';
+#if SWITCH
+        UpdateWatchTray();
+#else
+        tray.Visible=minimize;
+#endif
         Emit(new{kind="preferences",value,locked=preferencesLocked,initial=true});
     }
     void SavePreferences(string value){
@@ -126,8 +154,13 @@ internal sealed partial class ConsoleHost {
     async Task CheckRelease(){
         inDialog=true;
         try{
-            using(var dlg=new OpenFileDialog{Title="选择控制台 ZIP，与 SHA256SUMS.txt 放在同一目录",CheckFileExists=true,
-                Filter="司南控制台|Sinan-Console-*-x64.zip;RouteDeck-Console-*-x64.zip",RestoreDirectory=true,DereferenceLinks=false}){
+#if SWITCH
+            const string filter="司南网络管理中心|Sinan-Switch-*-x64.zip";
+#else
+            const string filter="司南控制台|Sinan-Console-*-x64.zip;RouteDeck-Console-*-x64.zip";
+#endif
+            using(var dlg=new OpenFileDialog{Title="选择 ZIP，与 SHA256SUMS.txt 放在同一目录",CheckFileExists=true,
+                Filter=filter,RestoreDirectory=true,DereferenceLinks=false}){
                 if(dlg.ShowDialog(this)!=DialogResult.OK)return;
                 string file=dlg.FileName;
                 LocalName(file,"zip");

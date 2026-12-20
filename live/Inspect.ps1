@@ -25,7 +25,7 @@ function Get-RouteInfo($list){
  }
 }
 $routes6=@(Get-NetRoute -AddressFamily IPv6 -InterfaceIndex $Index -ErrorAction SilentlyContinue|Where-Object DestinationPrefix -eq '::/0'|ForEach-Object NextHop|Sort-Object)
-$dns6=@((Get-DnsClientServerAddress -AddressFamily IPv6 -InterfaceIndex $Index -ErrorAction SilentlyContinue).ServerAddresses|Where-Object {$_})
+$dns6=@((Get-DnsClientServerAddress -AddressFamily IPv6 -InterfaceIndex $Index -ErrorAction SilentlyContinue).ServerAddresses|Where-Object {$_}|Sort-Object -Unique)
 [ordered]@{
  index=[int]$Index
  guid=([guid]$a.InterfaceGuid).ToString('D')

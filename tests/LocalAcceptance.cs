@@ -1,4 +1,4 @@
-// One round trip using the same switch engine and Windows adapter as Sinan 0.36.
+// One round trip using the same switch engine and Windows adapter as Sinan 0.38.
 // The controller keeps the global transaction lock. Only the isolated trial
 // process applies the target. Neither process ever commits it as a new default.
 using System;
@@ -70,7 +70,7 @@ internal static class LocalAcceptance {
         }
         Directory.CreateDirectory(Root);
         report=Path.Combine(Root,DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+mode+".txt");
-        File.WriteAllText(report,"Sinan 0.36.1  /  "+mode+Environment.NewLine,Encoding.UTF8);
+        File.WriteAllText(report,"Sinan 0.38.0  /  "+mode+Environment.NewLine,Encoding.UTF8);
         Note("本轮报告仅记录状态，不写入地址和凭据。");
     }
     static Change Prepare(State s,Profiles p){
@@ -140,7 +140,7 @@ internal static class LocalAcceptance {
                                   SwitchTools.Exit(job.before.ip,true,stopQueries.Token));
             var time=Stopwatch.StartNew();
             while(!pair.Wait(100)){
-                if(cancelled()||time.ElapsedMilliseconds>=6200){
+                if(cancelled()||time.ElapsedMilliseconds>=SwitchTools.InternationalBudgetMs+700){
                     stopQueries.Cancel();
                     Note("出口查询已中止。");
                     return false;
@@ -172,7 +172,7 @@ internal static class LocalAcceptance {
             Note("目标网关及有序 DNS 已回读，开始短时验收。");
             bool exits=validate(cancelled);
             Require(!cancelled()&&TargetMatches(job,link.Read(job.before.index))&&!cancelled(),"目标状态已变化或验收超时。");
-            Note("目标路径通过两轮检测，默认路由、DNS 和未托管 IPv6 均已核对。");
+            Note("目标路径通过两轮检测，IPv4 默认路由、DNS 和 IPv6 默认路由均已核对。");
             result=exits?0:4;
         }catch(Exception ex){
             Note("目标验收未通过或已取消。"+Failure(ex));
@@ -361,7 +361,7 @@ internal static class LocalAcceptance {
             }catch{restored=false;}
         }
         if(!restored){Note("RecoveryUnconfirmed");return 3;}
-        Note("控制进程独立复核通过 · 默认网卡、IPv4、活动与持久路由、DNS 顺序、IPv6 均与原始快照一致。");
+        Note("控制进程独立复核通过 · 默认网卡、IPv4、活动与持久路由、DNS 顺序、IPv6 默认路由均与原始快照一致。");
         try{
             bool online=Probe(job,!job.direct,()=>false);
             if(!online){Thread.Sleep(1200);online=Probe(job,!job.direct,()=>false);}
@@ -415,9 +415,20 @@ internal static class LocalAcceptance {
         Require(BootPolicy.Preflight(handoff,adapter,()=>{},out reason)&&adapter.writes==writes,"模拟只读预检失败。");
         Require(BootPolicy.HandshakeOnly(record,false)&&!BootPolicy.HandshakeOnly(record,true),"模拟握手分支失败。");
         new SwitchTransaction(handoff,adapter).Apply();
+        adapter.value.v6Dns=new string[0];
         Require(TargetMatches(handoff,adapter.value),"模拟目标未保留到开机。");
+        var conflicts=Fake.Conflicts();
+        foreach(var drift in conflicts){
+            var conflict=new Fake{value=adapter.Read(handoff.before.index)};
+            drift.Value(conflict.value);
+            Require(!Recovery.Repair(handoff,conflict)&&conflict.writes==0,"未拒绝恢复冲突 "+drift.Key);
+            Require(BootPolicy.Restore(record,conflict,()=>true,()=>DateTime.UtcNow.Ticks,()=>{},3,g=>handoff.before.index)
+                    ==BootResult.Conflict&&conflict.writes==0,"未拒绝开机冲突 "+drift.Key);
+        }
         Func<BootResult> cold=()=>BootPolicy.Restore(record,adapter,()=>true,()=>DateTime.UtcNow.Ticks,()=>{},3,g=>handoff.before.index);
         Require(cold()==BootResult.Restored&&handoff.before.Same(adapter.value),"模拟开机恢复失败。");
+        adapter.value.v6Dns=new[]{"2001:db8::4"};
+        Note("PASS dynamic v6Dns cold recovery and "+conflicts.Count+" manual and boot conflict refusals");
         Require(cold()==BootResult.Original,"模拟原配置识别失败。");
         Evidence("Simulate");
         Require(Launch(Sample(true),true)==0,"独立进程握手或模拟回退失败。");

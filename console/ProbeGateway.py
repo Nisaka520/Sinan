@@ -1,5 +1,7 @@
 """Read-only collector, run in an isolated Python on the SSH server."""
 from datetime import datetime
+import base64
+import unicodedata
 import http.client
 import json
 import os
@@ -115,9 +117,35 @@ def proxy_table():
     return 'invalid', None
 
 
-def audit(chains=None):
+def count_active(ip, rows, proxies, active):
+    # A chain begins with the actual outbound. Never infer it from the selector's current choice.
+    if active is None or proxies is None:
+        return
+    counts = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        meta, chain = row.get('metadata'), row.get('chains')
+        if (not isinstance(meta, dict) or meta.get('sourceIP') != ip or
+                str(meta.get('network')).lower() not in ('tcp', 'udp') or
+                not isinstance(chain, list) or not chain or not all(isinstance(x, str) and x for x in chain)):
+            continue
+        kind = adapter_kind(proxies.get(chain[0]))
+        if kind in NODE_TYPES and kind not in ('direct', 'reject', 'rejectdrop', 'pass', 'passrule', 'dns', 'other', 'compatible', 'rematch'):
+            counts[chain[0]] = counts.get(chain[0], 0) + 1
+    active.append(counts)
+
+
+def audit(chains=None, active=None):
     if not PAIRS:
         state, proxies = proxy_table()
+        if active is not None and state == 'ok':
+            try:
+                rows = get_json('/connections')['connections']
+                if isinstance(rows, list):
+                    count_active(os.environ['SSH_CONNECTION'].split()[0], rows, proxies, active)
+            except (KeyError, IndexError, OSError, TypeError, ValueError):
+                pass
         return ('empty' if state == 'ok' else state), proxies, '', '', '-'
     proxies = None
     try:
@@ -129,6 +157,7 @@ def audit(chains=None):
         _, proxies = proxy_table()
         state = 'partial' if proxies is None else 'ok'
         counts, flags, traffic, udp = classify(ip, PAIRS.split(','), rows, proxies or {}, chains)
+        count_active(ip, rows, proxies, active)
         return state + '|' + '|'.join(map(str, counts)), proxies, flags, traffic, udp
     except PermissionError:
         return 'auth', proxies, '', '', '-'
@@ -164,7 +193,7 @@ def history_fields(adapter, now):
     return flag, delay, age
 
 
-def proxy_snapshot(adapters, aliases=None):
+def proxy_snapshot(adapters, aliases=None, node_names=None, active=None):
     if adapters is None:
         return '-'
     groups, nodes = {}, {}
@@ -182,7 +211,8 @@ def proxy_snapshot(adapters, aliases=None):
             nodes[name] = 'rejectdrop' if kind == 'reject-drop' else kind if kind in NODE_TYPES else 'other'
 
     chosen_groups = {}
-    priority = sorted(groups, key=lambda name: (groups[name][0] != 'selector', not groups[name][1]))
+    ranks = {'selector': 0, 'fallback': 1, 'urltest': 2}
+    priority = sorted(groups, key=lambda name: (not groups[name][1], ranks.get(groups[name][0], 3)))
     for name in priority:
         # Keep named group roots and follow their selected descendants while space remains.
         while name in groups and name not in chosen_groups and len(chosen_groups) < 12:
@@ -197,6 +227,10 @@ def proxy_snapshot(adapters, aliases=None):
         if current in nodes and current not in chosen_nodes:
             chosen_nodes[current] = 'n%d' % (len(chosen_nodes) + 1)
         candidates.append([item for item in members if item in nodes][:16])
+    if active:
+        for name in sorted(active[0], key=active[0].get, reverse=True):
+            if name in nodes and name not in chosen_nodes and len(chosen_nodes) < 48:
+                chosen_nodes[name] = 'n%d' % (len(chosen_nodes) + 1)
     # Share the remaining node slots across shown groups before adding other nodes.
     for index in range(16):
         for items in candidates:
@@ -209,6 +243,8 @@ def proxy_snapshot(adapters, aliases=None):
             chosen_nodes[name] = 'n%d' % (len(chosen_nodes) + 1)
     if aliases is not None:
         aliases.extend(chosen_groups)
+    if node_names is not None:
+        node_names.extend(chosen_nodes)
     ids = {**chosen_groups, **chosen_nodes}
     group_rows = []
     for name in chosen_groups:
@@ -268,22 +304,47 @@ def cpu():
     return round(100 * (total - idle) / total)
 
 
+def encoded_label(name):
+    if not name.strip() or len(name) > 48 or any(
+            unicodedata.category(ch)[0] == 'C' or ch in '<>"\u2028\u2029' for ch in name):
+        return ''
+    raw = name.encode('utf-8')
+    return base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=') if len(raw) <= 48 else ''
+
+
+def label_line(groups, nodes, active, budget):
+    if not groups and not nodes:
+        return ''
+    counts = ','.join(str(active[0].get(name, 0)) for name in nodes) if active else '-'
+    names = groups + nodes
+    fields = [''] * len(names)
+    remaining = budget - len('labels=|\n') - len(counts) - len(names) + 1
+    if remaining < 0:
+        return ''
+    # Omit whole names, never truncate a UTF-8 character or shift an ID.
+    for i, name in enumerate(names):
+        value = encoded_label(name)
+        if len(value) <= remaining:
+            fields[i] = value
+            remaining -= len(value)
+    return 'labels=' + ','.join(fields) + '|' + counts + '\n'
+
+
 def main():
-    chains, aliases = [], []
-    result, proxies, flags, traffic, udp = audit(chains)
+    chains, aliases, nodes, active = [], [], [], []
+    result, proxies, flags, traffic, udp = audit(chains, active)
     stats = [lambda: read('sys/net/ipv4/ip_forward'),
              lambda: read('sys/net/ipv6/conf/all/forwarding'),
              lambda: round(float(read('loadavg').split()[0]) * 100),
              os.cpu_count, memory, disk, cpu]
-    print('metrics=' + '|'.join(map(metric, stats)))
-    print('audit=' + result)
-    print('proxy=' + proxy_snapshot(proxies, aliases))
+    lines = ['metrics=' + '|'.join(map(metric, stats)), 'audit=' + result,
+             'proxy=' + proxy_snapshot(proxies, aliases, nodes, active)]
     if flags and proxies is not None:
         masks = [sum(1 << i for i, name in enumerate(aliases) if name in chain) for chain in chains]
         flags += '|' + ','.join(map(str, masks))
-    print('apps=' + flags)
-    print('bytes=' + traffic)
-    print('udp=' + udp)
+    lines.extend(['apps=' + flags, 'bytes=' + traffic, 'udp=' + udp])
+    body = '\n'.join(lines) + '\n'
+    print(body + label_line(aliases, nodes, active, 8192 - 513 - len(body)), end='')
 
 
 if __name__ == '__main__':

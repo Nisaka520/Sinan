@@ -22,3 +22,27 @@ foreach($doc in @('LICENSE','NOTICE')){
     }finally{$stream.Dispose()}
 }
 Write-Output "PASS production checksum reader, embedded notices and assembly version $version"
+foreach($kind in @('Console','Switch')){
+    $file=Join-Path $root "dist\$kind\RouteDeck.Console.exe"
+    if($kind -eq 'Switch' -and !(Test-Path -LiteralPath $file)){continue}
+    $bytes=[IO.File]::ReadAllBytes($file)
+    if($kind -eq 'Switch'){
+        $candidate=(Get-Item -LiteralPath (Join-Path $Folder "Sinan-Switch-$version-x64.zip")).FullName
+        $reader=[Reflection.Assembly]::Load($bytes).GetType('RouteDeckLive.ConsoleArchive',$true).GetMethod('Verify',[Reflection.BindingFlags]'NonPublic,Static')
+        if($reader.Invoke($null,@($candidate)).ToString() -ne $version){throw 'Integrated archive mismatch'}
+        foreach($method in @($reader,$check)){
+            $wrong=if($method -eq $reader){$archive}else{$candidate}
+            $refused=$false
+            try{$null=$method.Invoke($null,@($wrong))}
+            catch{if($_.Exception.GetBaseException().GetType().Name -ne 'InventoryIssue'){throw};$refused=$true}
+            if(!$refused){throw 'Wrong edition accepted'}
+        }
+        Write-Output 'PASS integrated checksum reader and cross-edition refusal in both directions'
+    }
+    $prohibited=@('netsh','runas','--commit','--repair','--recover')
+    if($kind -eq 'Console'){$prohibited+=@('Sinan.Switch.exe','--switch-direct','--switch-split','--switch-restore')}
+    # ASCII and both UTF-16 alignments, including binary resource strings.
+    $text=[Text.Encoding]::ASCII.GetString($bytes).Replace([string][char]0,'').ToLowerInvariant()
+    foreach($word in $prohibited){if($text.Contains($word.ToLowerInvariant())){throw "Unexpected $word in $kind host"}}
+    Write-Output "PASS $kind host privileged command exclusion"
+}

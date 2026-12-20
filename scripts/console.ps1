@@ -31,11 +31,16 @@ if($WithSwitcher){
     Copy-Item -LiteralPath 'dist/Guarded/RouteDeck.Guarded.exe' -Destination "$folder/Sinan.Switch.exe"
     $hash=(Get-FileHash -LiteralPath "$folder/Sinan.Switch.exe" -Algorithm SHA256).Hash
     [IO.File]::WriteAllText((Join-Path $PWD 'work/switch.sha256'),$hash,[Text.Encoding]::ASCII)
-    & $compiler /define:DECK,SWITCH /resource:work\switch.sha256,switch.sha256 /out:dist\Switch\RouteDeck.Console.exe @common .\console\SwitchLauncher.cs .\live\SwitchTools.cs
+    & $compiler /define:DECK,SWITCH /resource:work\switch.sha256,switch.sha256 /out:dist\Switch\RouteDeck.Console.exe @common .\live\SwitchPrefs.cs .\live\SwitchHistory.cs .\live\DirectSwitch.cs .\console\SwitchLauncher.cs .\live\SwitchTools.cs
     if ($LASTEXITCODE -ne 0){throw 'Switch console build failed'}
     Copy-Item "$sdk/*.dll","$sdk/*.txt" -Destination $folder
 }
-& $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common .\tests\ConsoleChecks.cs .\tests\CatalogChecks.cs .\tests\CloudChecks.cs .\tests\GatewayWatchChecks.cs .\tests\HealthWatchChecks.cs .\tests\AppRouteChecks.cs .\tests\ProxySnapshotChecks.cs .\tests\ProxyChecks.cs .\tests\TrafficChecks.cs .\tests\CoverageLocalChecks.cs .\tests\CoverageChecks.cs .\tests\InsightReportChecks.cs .\tests\InsightChecks.cs .\tests\PolicyTrialChecks.cs .\tests\TrialPanelChecks.cs
+$consoleTests='.\tests\ConsoleChecks.cs','.\tests\CatalogChecks.cs','.\tests\CloudChecks.cs','.\tests\GatewayWatchChecks.cs','.\tests\HealthWatchChecks.cs','.\tests\AppRouteChecks.cs','.\tests\ProxySnapshotChecks.cs','.\tests\ProxyChecks.cs','.\tests\TrafficChecks.cs','.\tests\CoverageLocalChecks.cs','.\tests\CoverageChecks.cs','.\tests\InsightReportChecks.cs','.\tests\InsightChecks.cs','.\tests\PolicyTrialChecks.cs','.\tests\TrialPanelChecks.cs'
+& $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common @consoleTests
 if ($LASTEXITCODE -ne 0){throw 'Console checks failed to compile'}
+if($WithSwitcher){
+    & $compiler /define:DECK,DECKTEST,SWITCH /out:work\Console-Test\IntegratedChecks.exe @common @consoleTests .\live\SwitchPrefs.cs .\live\SwitchHistory.cs .\live\DirectSwitch.cs .\console\SwitchLauncher.cs .\live\SwitchTools.cs .\tests\SwitchConsoleChecks.cs
+    if ($LASTEXITCODE -ne 0){throw 'Integrated checks failed to compile'}
+}
 & $compiler /define:DECK,DECKTEST,DECKREAD /out:work\Console-Test\ReadChecks.exe @common .\tests\ConsoleChecks.cs
 if ($LASTEXITCODE -ne 0){throw 'Read-only console checks failed to compile'}

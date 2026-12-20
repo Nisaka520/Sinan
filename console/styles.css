@@ -88,6 +88,8 @@ button.adapter:before{content:'';height:16px;border-left:1px solid var(--border-
 .panelHead small{color:var(--text-muted);font-size:11px}
 .warning,.notice{display:flex;align-items:center;gap:9px;padding:9px 13px;background:var(--bg-caution-zone);color:#f28781;border:1px solid var(--border-danger-zone);border-radius:5px;font-size:12px}
 .warning button{margin-left:auto}
+.pathAlert{padding-block:5px;font-size:12px}
+.pathAlert button{flex-shrink:0}
 .warning.soft{background:var(--bg-active-warm);border-color:#51402d;color:#e7ac60}
 .signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
 button.signal{position:relative;flex-direction:column;align-items:stretch;justify-content:center;gap:0;padding:18px var(--pad) 19px;text-align:left;background:none;font-weight:400;white-space:normal;border:none;min-width:0;min-height:144px}
@@ -96,7 +98,7 @@ button.signal:hover:not(:disabled){background:#262a30}
 .signalIcon{background:var(--tint);width:30px;height:30px;border-radius:6px;color:var(--accent);display:grid;place-items:center;flex-shrink:0}
 .signal em{font:11px var(--font-mono);letter-spacing:.05em;margin-left:auto;color:#787f8d}
 .signal strong{font-size:20px;line-height:1.4;margin-bottom:5px;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere}
-.signal:first-child strong,.signal.red strong{color:var(--accent)}
+.signal:first-child strong,.signal.red strong,.signal:last-child:is(.teal,.amber) strong{color:var(--accent)}
 .signal strong.number{font-size:21px;letter-spacing:.01em}
 .signal small{color:var(--text-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .signal+.signal:before{content:'';position:absolute;width:1px;left:0;top:20px;bottom:20px;background:var(--border-strong)}
@@ -340,3 +342,45 @@ button{appearance:none}
 #bar{width:100%;height:8px;accent-color:var(--accent-split)}
 #drillRows{min-height:127px;padding-top:5px}
 #drillRows p{color:var(--accent)}
+
+.routeOps{display:flex;align-items:center;gap:5px;margin-top:auto}
+.routeOps button{flex:1;min-height:34px;padding-inline:6px;font-size:12px;white-space:nowrap}
+.routeOps .textBtn{color:var(--text-secondary)}
+.routeOps .routeCurrent:disabled{background:var(--tint);color:var(--accent);border-color:transparent;opacity:1}
+.switchRows{max-height:345px;overflow:auto;padding:0 var(--pad) 10px}
+.switchRow{display:grid;grid-template-columns:minmax(156px,1.3fr) minmax(74px,1fr) minmax(100px,1fr) minmax(80px,.8fr) minmax(120px,1.5fr);gap:10px;align-items:center;min-height:46px;border-top:1px solid var(--line);font-size:13px}
+.switchRow time,.switchRow .number{color:var(--text-secondary);font-size:12px}
+.switchRow:first-child{min-height:34px;font-size:12px;color:var(--text-secondary);border:0}
+.switchBook .panelHead{border-bottom:1px solid var(--line)}
+@media(max-width:1024px){
+ .routeOps{grid-column:2;grid-row:2/4;flex-direction:column-reverse;margin:0;gap:1px}
+ .routeOps button{min-height:28px;width:100%;padding-inline:8px}
+ .routeOps .textBtn{font-size:11px}
+ .p0 .heading .actions button{padding-inline:8px}
+}
+@media(max-width:860px){.p0 .heading .actions button .icon{display:none}.p0 .heading .adapter{max-width:185px}}
+
+
+/* On-demand exit and local gateway snapshots */
+.onlinePanel{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+.onlinePanel>div,.serviceBox,.serviceInfo>div,.exitItem{min-width:0}
+.onlinePanel>.serviceBox{border-left:1px solid var(--border-strong)}
+.onlinePanel .panelHead,.servicePanel .panelHead{min-height:49px;padding-block:6px}
+.onlinePanel .textBtn{padding-inline:6px;font-size:12px}
+.exitDetails,.serviceInfo{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px var(--pad) 16px;overflow-wrap:anywhere}
+.exitItem,.serviceInfo>div{display:grid;align-content:start;gap:5px;font-size:13px}
+.exitItem b{font-size:15px;color:var(--text-primary)}
+.exitItem span,.serviceBox small,.exitItem small{font-size:12px;color:var(--text-secondary)}
+.exitItem code{font:12px var(--font-mono);color:var(--text-primary)}
+.serviceTrail,.serviceLoads>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.serviceTrail{font-size:14px;font-weight:600}
+.serviceTrail>span:last-child,.serviceLoads b{color:#4cc9b6}
+.serviceLoads>div>span{padding:4px 7px;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:5px;font-size:12px}
+.serviceLoads b{white-space:nowrap}
+.serviceTrail svg{color:var(--text-muted)}
+.servicePanel .serviceInfo{grid-template-columns:1fr 1.35fr}
+.servicePanel .serviceLoads>div{max-height:110px;overflow:auto}
+@media(max-width:1120px){
+ .onlinePanel{grid-template-columns:1fr}
+ .onlinePanel>.serviceBox{border-left:none;border-top:1px solid var(--border-strong)}
+}

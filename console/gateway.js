@@ -13,7 +13,7 @@ function gatewayStatus(g){
 function gatewayEvidence(g){
  if(!g){
   const text=hide?'请先关闭地址遮罩，在本机窗口核实目标网关。':reference[0]!=='match'?'先在「断网保护」核对工作路径，只有与保护基准一致的网关可以查询。':
-   demo?'查看模拟的连接分布、主机资源和转发状态。演练不会连接任何设备。':'核对网关和账户后手动查询。只向保护网关发送采样端口对，连接明细和节点名留在小主机上。'
+   demo?'查看模拟的连接分布、主机资源和转发状态。演练不会连接任何设备。':'核对网关和账户后手动查询。只向保护网关发送采样端口对，连接明细留在小主机上，节点名称仅在本机内存中显示。'
   return `<div class="gwEmpty">${icon('branch',22)}<span>${text}</span>${button('page5','断网保护','shield','textBtn')}</div>`
  }
  const reason={

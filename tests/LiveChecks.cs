@@ -21,6 +21,24 @@ class Fake : IAdapter,IDnsCache {
     public bool separate;
     public Action<string> afterWrite=null;
     public List<string> log=new List<string>();
+    // Exercise the same independent mutations in normal, manual and cold recovery.
+    // Change v6Dns at the same time so an overly broad exemption cannot hide a conflict.
+    internal static Dictionary<string,Action<State>> Conflicts(){
+        return new Dictionary<string,Action<State>>{
+            {"guid",s=>s.guid=Guid.NewGuid().ToString()}, {"ip",s=>s.ip="192.0.2.58"},
+            {"prefix",s=>s.prefix=25}, {"extra address",s=>s.addressCount++},
+            {"DHCP",s=>s.manual=false}, {"virtual",s=>s.hardware=false},
+            {"active gateway",s=>s.active[0].gateway="192.0.2.222"},
+            {"persistent gateway",s=>s.saved[0].gateway="192.0.2.222"},
+            {"active metric",s=>s.active[0].metric++}, {"persistent metric",s=>s.saved[0].metric++},
+            {"published",s=>s.saved[0].published=true}, {"other route",s=>s.otherRoutes++},
+            {"split route",s=>s.splitDefault=true}, {"lifetime",s=>s.unmanagedLifetime=true},
+            {"dynamic DNS",s=>s.staticDns=false}, {"registration",s=>s.registration="none"},
+            {"foreign DNS",s=>s.dns=new[]{"192.0.2.222"}},
+            {"extra DNS",s=>s.dns=s.dns.Concat(new[]{"192.0.2.222"}).ToArray()},
+            {"IPv6 gateway",s=>s.v6Gateway=new[]{"fe80::abc"}}
+        };
+    }
     public static State Fixture(){
         var route=new Route{gateway="192.0.2.1",metric=1};
         return new State{guid="8a4c2b10-9f11-4e2a-9b01-000000008f3a",index=8,ip="192.0.2.57",prefix=24,addressCount=1,manual=true,hardware=true,
@@ -62,41 +80,217 @@ class Checks{
         return HostProbe.Exchange(new ProcessStartInfo(Application.ExecutablePath,"--linux-fixture "+mode),ms);
     }
     static void TestExitLookup(){
-        const string domestic=SwitchTools.Domestic, other=SwitchTools.International;
-        Check(SwitchTools.ParseExit(domestic,"当前 IP：8.8.8.8  来自于：测试 网络\n")=="8.8.8.8","IPv4 provider text ignores location");
-        Check(SwitchTools.ParseExit(domestic,"当前 IP: 1.1.1.1 来自于: region")=="1.1.1.1","IPIP ASCII punctuation");
-        Check(SwitchTools.ParseExit(SwitchTools.InternationalBackup,"1.1.1.1\n")=="1.1.1.1","AWS plain response");
-        foreach(var body in new[]{"",null,"<html>8.8.8.8</html>","当前 IP：8.8.8.8  来自于：测试 1.2.3.4","当前 IP：10.1.2.3  来自于：示例",
-                                  "当前 IP：8.8.8.8  来自于：测试\n1.2.3.4","当前 IP：8.8.8.8 来自于："+new String('x',512)}){
-            Check(SwitchTools.ParseExit(domestic,body)==null,"reject malformed IPIP body");
-            Check(SwitchTools.ParseExit(other,body)==null,"reject malformed plain IPv4");
+        const string local=SwitchTools.Domestic,primary=SwitchTools.GeoPrimary,backup=SwitchTools.GeoBackup;
+        const string ip="192.0.2.86", json="application/json; charset=utf-8";
+        const string sample=@"{""ip"":""192.0.2.86"",""country"":""日本"",""city"":""东京"",""organization"":""Example Transit""}";
+        Func<string,string> mock=x=>x==ip?x:null;
+        Func<string,string,SwitchTools.ExitResult> parse=(h,b)=>SwitchTools.ParseBody(h,b,json,mock);
+        var home=parse(local,"当前 IP："+ip+"  来自于：中国 上海 示例宽带\n");
+        Check(home.Address==ip&&home.Location=="中国 上海"&&home.Isp=="示例宽带","domestic region and provider");
+        Check(parse(local,"当前 IP："+ip+" 来自于：中国 上海").Location=="中国 上海","no inferred carrier for region only");
+        Check(parse(local,"当前 IP: "+ip+" 来自于: region").Location=="region","ASCII punctuation");
+        foreach(var host in new[]{SwitchTools.DomesticBackup,SwitchTools.International,SwitchTools.InternationalBackup})
+            Check(parse(host,ip+"\n").Address==ip&&parse(host,ip).Isp==null,"plain IP only");
+        var geo=parse(primary,sample);
+        Check(geo.Address==ip&&geo.Location=="日本 · 东京"&&geo.Isp=="Example Transit","geo organization");
+        Check(parse(primary,sample.Replace("organization","isp")).Isp==geo.Isp,"geo ISP");
+        var alternate=parse(backup,@"{""success"":true,""ip"":""192.0.2.86"",""country"":""日本"",""connection"":{""isp"":""Example""}}");
+        Check(alternate.Isp=="Example"&&alternate.Location=="日本","nested ISP");
+        Check(!SwitchTools.ParseResponse(primary,sample,json).Ok&&SwitchTools.ParseExit(local,"当前 IP："+ip+" 来自于：测试")==null,"production rejects documentation addresses");
+        Check(!SwitchTools.ParseBody(primary,sample,"text/html",mock).Ok&&!parse(backup,sample).Ok,"JSON MIME and success required");
+        var named=parse(primary,sample.Replace("日本","Cote d'Ivoire").Replace("东京","Xi'an").Replace("Example Transit","AT&T"));
+        Check(named.Ok&&named.Location=="Cote d'Ivoire · Xi'an"&&named.Isp=="AT&T","punctuation in city, country and ISP");
+        var wide="AT&T "+new String('x',90);
+        var clipped=parse(primary,sample.Replace("东京",new String('城',90)).Replace("Example Transit",wide));
+        Check(clipped.Address==ip&&clipped.Location=="日本 · "+new String('城',59)&&clipped.Isp==wide.Substring(0,64),"clip combined location and organization independently");
+        var exact=new String('x',64);
+        Check(parse(primary,sample.Replace("Example Transit",exact)).Isp==exact,"exactly 64 retained");
+        var fallback=parse(backup,@"{""success"":true,""ip"":""192.0.2.86"",""country"":""Cote d'Ivoire"",""connection"":{""isp"":""ABC""}}".Replace("ABC",wide));
+        Check(fallback.Address==ip&&fallback.Isp==wide.Substring(0,64),"clip nested ISP without fallback");
+        var domestic=parse(local,"当前 IP："+ip+" 来自于：中国 Xi'an AT&T"+exact);
+        Check(domestic.Ok&&domestic.Location=="中国 Xi'an"&&domestic.Isp=="AT&T"+new String('x',60),"split before clipping domestic carrier");
+        Check(SwitchTools.InternationalBudgetMs>=4*2600,"international budget covers four attempts");
+        foreach(var value in new[]{"<script>",@"\u0022",@"abc\u0000",@"\u003Cscript\u003E",@"\u202e","192.0.2.86",wide+"<",wide+">",wide+@"\n",wide+"192.0.2.86",wide+@"\u2028",wide+@"\u0022"}){
+            Check(!parse(primary,sample.Replace("东京",value)).Ok,"unsafe city");
+            Check(!parse(primary,sample.Replace("Example Transit",value)).Ok,"unsafe provider");
+        }
+        foreach(var body in new[]{"",null,"<html>"+ip+"</html>",sample+sample,sample+"x",sample.Replace(ip,"192.0.2.87"),
+            sample.Replace("日本",""),sample.Replace("city","country"),sample.Replace("日本",new String('x',4096)),
+            sample.Replace("日本","日\n本"),sample.Replace("\"日本\"","[]"),sample.Replace("}",",}"),sample.Replace("}",",\"success\":false}")})
+            Check(!parse(primary,body).Ok,"invalid JSON or geo payload");
+        foreach(var body in new[]{"",null,"<html>"+ip+"</html>","当前 IP："+ip+"  来自于：测试 "+ip,"当前 IP："+ip+" 来自于：<b>",
+                                  "当前 IP："+ip+" 来自于：测试\n"+ip,"当前 IP："+ip+" 来自于："+new String('x',512)}){
+            Check(!parse(local,body).Ok,"reject malformed IPIP body");
+            Check(!parse(SwitchTools.International,body).Ok,"reject malformed plain IPv4");
         }
         foreach(bool abroad in new[]{false,true}){
-            var first=abroad?other:domestic;
-            var backup=abroad?SwitchTools.InternationalBackup:SwitchTools.DomesticBackup;
-            var visited=new List<string>();
-            Func<string,Task<SwitchTools.ExitResult>> success=host=>{
-                visited.Add(host);return Task.FromResult(new SwitchTools.ExitResult(host,"1.1.1.1",null));
-            };
-            Func<string,Task<SwitchTools.ExitResult>> fail=host=>{
-                visited.Add(host);return Task.FromResult(new SwitchTools.ExitResult(host,null,"超时"));
-            };
-            var answer=SwitchTools.Lookup(abroad,success,CancellationToken.None).GetAwaiter().GetResult();
-            Check(answer.Ok&&answer.Host==first&&visited.Count==1,"primary success does not disclose to backup");
-            visited.Clear();
-            answer=SwitchTools.Lookup(abroad,h=>h==first?fail(h):success(h),CancellationToken.None).GetAwaiter().GetResult();
-            Check(answer.Ok&&answer.Host==backup&&visited.SequenceEqual(new[]{first,backup})&&answer.Status.Contains("超时")&&
-                !answer.Status.Contains("1.1.1.1")&&answer.Display.Contains("1.1.1.1"),"fallback success, log redaction, UI attribution");
-            visited.Clear();
-            answer=SwitchTools.Lookup(abroad,fail,CancellationToken.None).GetAwaiter().GetResult();
-            Check(!answer.Ok&&answer.Status.Contains(first)&&answer.Status.Contains(backup)&&visited.Count==2,"both failures stay failures");
-            visited.Clear();
+            var order=abroad?new[]{primary,backup,SwitchTools.International,SwitchTools.InternationalBackup}:new[]{local,SwitchTools.DomesticBackup};
+            for(int win=0;win<=order.Length;win++){
+                var visited=new List<string>();
+                var answer=SwitchTools.Lookup(abroad,h=>{
+                    visited.Add(h);
+                    return Task.FromResult(visited.Count==win+1?new SwitchTools.ExitResult(h,ip,null,null,"region","provider"):new SwitchTools.ExitResult(h,null,"超时"));
+                },CancellationToken.None).GetAwaiter().GetResult();
+                Check(visited.SequenceEqual(order.Take(win+1))&&answer.Ok==(win<order.Length),"fixed fallback order");
+                Check(!answer.Status.Contains(ip)&&!answer.Status.Contains("region")&&answer.Status.Contains(order[0])&&
+                    (!answer.Ok||answer.Location=="region"&&answer.Isp=="provider"&&answer.Display.Contains(ip)),"redacted status and location preserved");
+            }
             using(var stop=new CancellationTokenSource()){
-                answer=SwitchTools.Lookup(abroad,h=>{stop.Cancel();return fail(h);},stop.Token).GetAwaiter().GetResult();
-                Check(!answer.Ok&&visited.Count==1,"cancel prevents second outbound request");
+                int visits=0;
+                var answer=SwitchTools.Lookup(abroad,h=>{visits++;stop.Cancel();return Task.FromResult(new SwitchTools.ExitResult(h,null,"超时"));},stop.Token).GetAwaiter().GetResult();
+                Check(!answer.Ok&&visits==1,"cancel prevents second outbound request");
             }
         }
         Check(!SwitchTools.Exit("invalid",true).GetAwaiter().GetResult().Ok,"reject invalid local binding");
+    }
+    sealed class MemoryStartup:IStartupStore {
+        internal string value;
+        internal bool ignoreWrites;
+        public string Read(){return value;}
+        public void Set(string command){if(!ignoreWrites)value=command;}
+    }
+    sealed class SessionFixture:ISwitchSession {
+        internal Fake link=new Fake();
+        internal Profiles profiles;
+        internal Change pending,last;
+        internal int response=ElevatedWorker.AutoKept,confirmations;
+        internal bool skew;
+        internal SwitchOutcome result;
+        internal SwitchAction action;
+        public SessionFixture(){
+            profiles=new Profiles{adapter=link.value.guid,direct=link.value.Current(),split=Plan.Parse("192.0.2.50","192.0.2.50")};
+        }
+        public State Read(int index){return link.Read(index);}
+        public int Resolve(string id){return id==link.value.guid?link.value.index:0;}
+        public Profiles Saved(){return profiles;}
+        public bool Pending {get{return pending!=null;}}
+        public Change Snapshot(bool p){return p?pending:last;}
+        public void Save(Change c,bool p){if(p)pending=c;else last=c;}
+        public void Clear(bool p){if(p)pending=null;else last=null;}
+        public int Confirm(Change job,bool repair){
+            if(!Pending||!Vault.Matches(job,pending))throw new Exception("missing pending");
+            confirmations++;
+            var tx=new SwitchTransaction(job,link);
+            if(repair)tx.Revert();
+            else if(response==ElevatedWorker.AutoKept||response==ElevatedWorker.Kept)tx.Apply();
+            if(skew)link.value.dns=new[]{"192.0.2.222"};
+            return response;
+        }
+        public void Record(SwitchAction a,SwitchOutcome o,long elapsed){result=o;action=a;}
+    }
+    static void TestHeadless(){
+        foreach(int i in new[]{0,1,2})
+            Check(SwitchCode.Parse(new[]{SwitchCode.Argument(i)})==i,"closed switch action "+i);
+        foreach(var args in new[]{new string[0],new[]{"--switch-direct","192.0.2.1"},new[]{"--switch-split "},
+            new[]{"--tray"},new[]{"--review-direct"},new[]{"--switch-restore","extra"}})
+            Check(SwitchCode.Parse(args)<0,"reject non-canonical switch command");
+        var f=new SessionFixture();
+        Check(DirectSwitch.Run(0,f)==SwitchCode.Already&&f.confirmations==0&&!f.Pending,"headless already applied");
+        Check(DirectSwitch.Run(1,f)==SwitchCode.AutoKept&&f.last!=null&&!f.Pending&&f.result==SwitchOutcome.AutoKept,"headless saved split with history");
+        f.response=ElevatedWorker.Kept;
+        Check(DirectSwitch.Run(2,f)==SwitchCode.Kept&&f.last==null&&!f.Pending&&f.profiles.direct.Same(f.link.value.Current()),"headless last restore");
+        DirectSwitch.Run(1,f);
+        Check(DirectSwitch.Run(0,f)==SwitchCode.Kept&&f.action==SwitchAction.Direct,"headless saved direct");
+        f=new SessionFixture();
+        f.profiles=null;
+        Check(DirectSwitch.Run(1,f)==SwitchCode.MissingProfiles&&f.confirmations==0&&!f.Pending,"headless missing profiles never elevates");
+        Check(DirectSwitch.Run(2,f)==SwitchCode.NoSnapshot&&f.confirmations==0,"headless no snapshot");
+        f=new SessionFixture();
+        f.link.value.manual=false;
+        Check(DirectSwitch.Run(1,f)==SwitchCode.Adapter&&f.confirmations==0&&!f.Pending,"headless refuses DHCP");
+        foreach(var code in new[]{SwitchCode.Cancelled,SwitchCode.Offline,SwitchCode.Undone,SwitchCode.RolledBack,SwitchCode.Busy}){
+            f=new SessionFixture{response=code};
+            Check(DirectSwitch.Run(1,f)==code&&!f.Pending&&f.last==null&&f.confirmations==1,"headless explicit safe result "+code);
+        }
+        f=new SessionFixture{skew=true};
+        Check(DirectSwitch.Run(1,f)==SwitchCode.Rescue&&f.Pending&&f.result==SwitchOutcome.Rescue,"headless mismatch preserves pending");
+        Check(DirectSwitch.Run(0,f)==SwitchCode.Pending&&f.confirmations==1,"headless unresolved snapshot blocks switch");
+        Check(DirectSwitch.Run(2,f)==SwitchCode.Rescue&&f.confirmations==1&&f.Pending,"headless conflict cannot overwrite");
+        f.link.value.dns=f.profiles.split.dns;
+        f.skew=false;f.response=ElevatedWorker.Kept;
+        Check(DirectSwitch.Run(2,f)==SwitchCode.Kept&&!f.Pending&&f.confirmations==2,"headless confirmed pending repair");
+        f=new SessionFixture{response=999};
+        Check(DirectSwitch.Run(1,f)==SwitchCode.Rescue&&f.Pending,"headless unknown result keeps evidence");
+        Check(DirectSwitch.Run(2,f)==SwitchCode.Reconciled&&!f.Pending&&f.confirmations==1,"headless reconcile only after exact match");
+    }
+    static void TestDaily(){
+        var snapshot=Fake.Fixture();
+        var actual=Fake.Fixture();
+        var held=new TaskCompletionSource<SwitchTools.ExitResult>();
+        var query=SwitchTools.CheckedExits(snapshot,CancellationToken.None,side=>held.Task,()=>actual);
+        Check(!query.IsCompleted,"exit probes can finish after UI returns");
+        actual.active[0].metric++;
+        held.SetResult(new SwitchTools.ExitResult("fixture",null,"offline"));
+        Check(query.GetAwaiter().GetResult()==null,"exit results dropped after network drift");
+        using(var stop=new CancellationTokenSource()){
+            held=new TaskCompletionSource<SwitchTools.ExitResult>();
+            query=SwitchTools.CheckedExits(snapshot,stop.Token,side=>held.Task,()=>{throw new Exception("stale read");});
+            stop.Cancel();
+            held.SetResult(new SwitchTools.ExitResult("fixture",null,"offline"));
+            Check(query.GetAwaiter().GetResult()==null,"cancelled exit probes discarded before read");
+            Check(SwitchTools.CheckedExits(snapshot,CancellationToken.None,side=>held.Task,Fake.Fixture).GetAwaiter().GetResult().Length==2,
+                "exit pair accepted only on unchanged adapter");
+        }
+        var store=new MemoryStartup();
+        const string exe=@"C:\Demo Folder\Sinan.Switch.exe";
+        Check(SwitchTools.IsTray(new[]{"--tray"})&&!SwitchTools.IsTray(new[]{"--tray","extra"}),"tray exact arguments");
+        Startup.Set(store,exe,true);
+        Check(store.value=="\""+exe+"\" --tray"&&Startup.Enabled(store,exe),"startup quoted path in memory");
+        Check(!Startup.Enabled(store,@"C:\Moved\Sinan.Switch.exe"),"startup detects path change");
+        Startup.Set(store,exe,false);
+        Check(store.value==null,"startup disable");
+        foreach(var value in new[]{exe,"\""+exe+"\" --tray extra","other",""}){
+            store.value=value;
+            Check(!Startup.Enabled(store,exe)&&Reject(()=>Startup.Set(store,exe,false))&&store.value==value,"startup rejects foreign command");
+        }
+        bool refused=false;
+        try{Startup.Set(store,"bad.exe",true);}catch(ArgumentException){refused=true;}
+        Check(refused,"startup rejects invalid target");
+        store.ignoreWrites=true;
+        bool mismatch=false;
+        try{Startup.Set(store,exe,true);}catch(IOException){mismatch=true;}
+        Check(mismatch&&!Startup.Enabled(store,exe),"startup must reflect readback on write failure");
+        string folder=Path.GetFullPath(Path.Combine("work","prefs-"+Guid.NewGuid().ToString("N")));
+        var history=new SwitchHistory(folder);
+        var path=Path.Combine(folder,"prefs.v1");
+        var file=Path.Combine(folder,"history.bin");
+        try{
+            var p=SwitchPrefs.Load(folder);
+            Check(!p.CloseToTray&&p.AutoKeepSaved&&!p.AutoCheckExit,"prefs defaults");
+            p.Save(folder);
+            p.CloseToTray=p.AutoCheckExit=true;p.AutoKeepSaved=false;p.Save(folder);
+            var loaded=SwitchPrefs.Load(folder);
+            Check(loaded.CloseToTray&&loaded.AutoCheckExit&&!loaded.AutoKeepSaved,"prefs atomic replacement");
+            Check(File.ReadAllText(path)=="1|1|0|1"&&!Directory.GetFiles(folder,"*.tmp").Any(),
+                "prefs contain no startup state or temporary residue");
+            foreach(string invalid in new[]{"1|1|1|1\n","0|0|1|0","1|1|2|1","","1|1|1|1|1"}){
+                File.WriteAllText(path,invalid);
+                loaded=SwitchPrefs.Load(folder);
+                Check(!loaded.CloseToTray&&!loaded.AutoCheckExit&&!loaded.AutoKeepSaved,"prefs malformed fail closed");
+            }
+            for(int n=0;n<53;n++)if(!history.Add(SwitchAction.Emergency,SwitchOutcome.AutoKept,n))throw new Exception("history add");
+            var rows=history.Read();
+            Check(rows.Count==50&&rows.First().Milliseconds==52&&rows.Last().Milliseconds==3&&
+                rows.All(x=>x.Action==SwitchAction.Emergency&&x.Outcome==SwitchOutcome.AutoKept),"history bounded newest first");
+            var bytes=File.ReadAllBytes(file);
+            var payload=System.Security.Cryptography.ProtectedData.Unprotect(bytes,
+                Encoding.ASCII.GetBytes("Sinan/History/1"),System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            Check(payload.Length==2+50*14&&payload[0]==1&&payload[1]==50&&
+                !history.Add(SwitchAction.Direct,(SwitchOutcome)7,1)&&!history.Add(SwitchAction.Direct,SwitchOutcome.Kept,-1),
+                "history fixed-width schema, closed outcomes and nonnegative duration");
+            Check(bytes.Length<8192&&!Encoding.UTF8.GetString(bytes).Contains(rows[0].Summary)&&
+                !history.Add((SwitchAction)255,SwitchOutcome.Kept,0),"history constrained records");
+            bytes[bytes.Length/2]^=1;
+            File.WriteAllBytes(file,bytes);
+            Check(history.Read().Count==0&&history.Damaged&&!history.Add(SwitchAction.Split,SwitchOutcome.Kept,2)
+                &&File.ReadAllBytes(file).SequenceEqual(bytes),"history damaged DPAPI preserved");
+            File.WriteAllBytes(file,new byte[8193]);
+            Check(history.Read().Count==0&&history.Damaged,"history size limit");
+            history.Clear();
+            Check(!File.Exists(file)&&history.Read().Count==0&&!history.Damaged,"history clear");
+        }finally{
+            if(Directory.Exists(folder)){File.Delete(path);File.Delete(file);Directory.Delete(folder);}
+        }
     }
     static void TestSwitching(){
         TestExitLookup();
@@ -111,8 +305,7 @@ class Checks{
             try{SwitchTools.LegacyText(s,invalid);}catch{denied=true;}
             Check(denied,"reject unrelated or incomplete legacy configuration");
         }
-        Check(SwitchTools.Shortcut(new[]{"--review-direct"})==0&&SwitchTools.Shortcut(new[]{"--review-split"})==1&&
-              SwitchTools.Shortcut(new[]{"--review-direct","extra"})==-2&&SwitchTools.Shortcut(new[]{"--commit"})==-2,"fixed tray commands only");
+        TestHeadless();
         foreach(string invalid in new[]{"not an ip","<html>","192.0.2.1","127.0.0.1","10.0.0.1","100.64.0.1","::1","1.2.3.4\n2.3.4.5"})
             Check(SwitchTools.PublicAddress(invalid)==null,"reject nonpublic or malformed exit");
         Check(SwitchTools.PublicAddress(" 8.8.8.8\r\n")=="8.8.8.8","parse one public IPv4 result");
@@ -124,6 +317,21 @@ class Checks{
         Check(SwitchTools.Guard(false,false,()=>Signal.Reachable,blocked)==Signal.Blocked&&calls==1,"split must check service");
         var sim=new Fake{value=s,flushError=true};
         var job=new Change{before=sim.Read(s.index),target=p.split};
+        Check(SwitchTools.Trusted(job,p,false)&&!SwitchTools.Trusted(job,p,true)&&!SwitchTools.Trusted(job,null,false),"saved split only and never repair");
+        var directJob=new Change{before=s,target=p.direct,direct=true};
+        Check(SwitchTools.Trusted(directJob,p,false),"saved direct recognized");
+        directJob.direct=false;
+        Check(!SwitchTools.Trusted(directJob,p,false),"saved direction mismatch");
+        var altered=new Profiles{adapter="other",direct=p.direct,split=p.split};
+        Check(!SwitchTools.Trusted(job,altered,false),"saved adapter mismatch");
+        altered.adapter=s.guid;
+        altered.split=Plan.Parse(p.split.gateway,"192.0.2.1 192.0.2.50");
+        var changed=new Change{before=s,target=Plan.Parse(p.split.gateway,"192.0.2.50 192.0.2.1")};
+        Check(!SwitchTools.Trusted(changed,altered,false),"saved ordered DNS mismatch");
+        altered.split=Plan.Parse("192.0.2.51",p.split.dns[0]);
+        Check(!SwitchTools.Trusted(job,altered,false),"saved gateway mismatch");
+        altered.split=p.direct;
+        Check(!SwitchTools.Trusted(directJob,altered,false),"ambiguous saved directions");
         var tx=new SwitchTransaction(job,sim);
         bool failed=false;
         try{tx.Apply();}catch(InvalidOperationException){failed=true;}
@@ -194,7 +402,7 @@ class Checks{
         foreach(var conflict in new Action<State>[]{
             s=>s.guid=Guid.NewGuid().ToString(),s=>s.otherRoutes=1,s=>s.manual=false,
             s=>s.dns=new[]{"192.0.2.35"},s=>s.active[0].gateway="192.0.2.87",
-            s=>s.v6Dns=new string[0],s=>s.splitDefault=true}){
+            s=>s.v6Gateway=new string[0],s=>s.splitDefault=true}){
             var f=new Fake();
             new SwitchTransaction(job,f).Apply();
             conflict(f.value);
@@ -323,6 +531,7 @@ class Checks{
         TestHost();
         TestSafety();
         TestSwitching();
+        TestDaily();
         const string target="192.0.2.50";
         Check(NetworkArgument.Add(8,target,7,false)=="add route prefix=0.0.0.0/0 interface=8 nexthop=192.0.2.50 metric=7 store=persistent","scope persistent route and metric");
         Check(NetworkArgument.Add(8,target,7,true).EndsWith(" metric=7 store=active"),"scope active route");
@@ -398,7 +607,7 @@ class Checks{
             s=>s.saved=new Route[0],s=>s.staticDns=false,s=>s.connected=false,s=>s.prefix=31,
             s=>s.dns=new[]{"192.0.2.1","192.0.2.1"},s=>s.guid=Guid.NewGuid().ToString(),
             s=>s.splitDefault=true,s=>s.unmanagedLifetime=true,
-            s=>s.v6Dns=new string[0],s=>s.dns=new[]{"192.0.2.3"}};
+            s=>s.v6Gateway=new string[0],s=>s.dns=new[]{"192.0.2.3"}};
         foreach(var change in invalid){
             var f=new Fake();change(f.value);var t=new SwitchTransaction(req,f);
             Check(Reject(t.Apply)&&f.writes==0,"reject before write "+count);
@@ -453,7 +662,7 @@ class Checks{
         tx=new SwitchTransaction(req,stale);
         tx.Apply();stale.value.index++;
         Check(Reject(tx.Revert)&&stale.writes==4,"block rollback to a recycled interface");
-        foreach(var drift in new Action<State>[]{s=>s.v6Gateway=new string[0],s=>s.v6Dns=new string[0],
+        foreach(var drift in new Action<State>[]{s=>s.v6Gateway=new string[0],s=>s.registration="none",
                 s=>s.otherRoutes=1,s=>s.splitDefault=true,s=>s.unmanagedLifetime=true,
                 s=>s.active=new[]{s.active[0],s.active[0]},s=>s.saved=new[]{s.saved[0],s.saved[0]}}){
             var fragile=new Fake();
@@ -464,11 +673,36 @@ class Checks{
             Check(!SwitchTransaction.CanRepair(req,fragile.value),"manual recovery rejects unrelated route drift");
             Check(Reject(tx.Revert)&&fragile.writes==applied,"automatic recovery rejects unrelated route drift before writing");
         }
+        var mutations=Fake.Conflicts();
+        mutations.Add("reordered DNS",s=>s.dns=s.dns.Reverse().ToArray());
+        mutations.Add("partial DNS",s=>s.dns=s.dns.Take(1).ToArray());
+        foreach(var mutation in mutations){
+            var test=new Fake();
+            var guarded=new SwitchTransaction(req,test);
+            guarded.Apply();
+            test.value=test.Read(req.before.index); // Independent active/persistent rows.
+            test.value.v6Dns=new string[0];
+            mutation.Value(test.value);
+            int before=test.writes;
+            Check(Reject(()=>guarded.Verify(plan))&&!SwitchTransaction.CanRepair(req,test.value)&&
+                Reject(guarded.Revert)&&test.writes==before,"v6Dns drift cannot mask "+mutation.Key);
+        }
+        var dynamicDns=new Fake();
+        dynamicDns.value.v6Dns=new string[0];
+        Check(req.before.Same(dynamicDns.value),"v6Dns only drift accepted");
+        tx=new SwitchTransaction(req,dynamicDns);
+        tx.Apply();
+        dynamicDns.value.v6Dns=new[]{"2001:db8::42"};
+        tx.Verify(plan);
+        Check(SwitchTransaction.CanRepair(req,dynamicDns.value),"v6Dns does not block recovery");
+        dynamicDns.afterWrite=_=>dynamicDns.value.v6Dns=new string[0];
+        tx.Revert();
+        Check(req.before.Same(dynamicDns.value),"v6Dns may change during rollback");
         var lateDrift=new Fake();
         tx=new SwitchTransaction(req,lateDrift);
         tx.Apply();
         writes=lateDrift.writes;
-        lateDrift.afterWrite=_=>lateDrift.value.v6Dns=new string[0];
+        lateDrift.afterWrite=_=>lateDrift.value.v6Gateway=new string[0];
         Check(Reject(tx.Revert)&&lateDrift.writes==writes+1,"rollback stops after detecting drift between writes");
         var legacy=Vault.Import(baseline,"const string STATIC_IP = \"192.0.2.57\";\nconst string GW_DIRECT = \"192.0.2.1\";\nconst string GW_PROXY = \"192.0.2.50\";");
         Check(legacy.split.dns.Length==1&&legacy.direct.gateway=="192.0.2.1","legacy source imports fixed keys only");

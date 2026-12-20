@@ -30,10 +30,11 @@ internal class UiChecks {
     static void RunTrial(string decision){
         var job=Sample();
         var adapter=new Fake{value=Sample().before};
+        bool automatic=decision.StartsWith("auto-");
         bool emergency=decision.StartsWith("emergency-");
         job.direct=emergency||decision=="direct-blocked";
         job.allowOfflineDirect=true; // An incoming flag must never preselect consent.
-        if(!BootChecks.Confirm(job,decision!="cancel-dialog",emergency)){
+        if(!BootChecks.Confirm(job,decision!="cancel-dialog",emergency,automatic,automatic)){
             if(adapter.writes!=0)throw new Exception("cancelled dialog wrote");
             Console.WriteLine("PASS native confirmation cancel without write");
             return;
@@ -47,13 +48,20 @@ internal class UiChecks {
         int probes=0;
         Func<Signal> probe=delegate{
             int n=Interlocked.Increment(ref probes);
+            // A known original route reappearing during the final HTTPS check
+            // must prevent retention, even though the request itself succeeds.
+            if(decision=="auto-final-route"&&n==4)
+                adapter.value.active=adapter.value.active.Concat(job.before.active).ToArray();
+            if((decision=="auto-undo"||decision=="auto-esc")&&n==4)Thread.Sleep(500);
+            if(decision=="auto-timeout"&&n%2==1&&n>1)return Signal.NoConnection;
+            if(decision=="auto-loss"&&n>1||decision=="auto-final-loss"&&n>=4)return Signal.NoConnection;
             if(decision=="emergency-lost"||decision=="blocked"||decision=="lost"&&n>1||decision=="recovered"&&n==2||
                 decision=="final-loss"&&n>=4)return Signal.NoConnection;
             if(decision=="stuck"&&n>1)Thread.Sleep(8500);
             return Signal.Reachable;
         };
         using(var ghost=new Process())
-        using(var f=new GuardScreen(probe,decision=="final-loss"?450:70,emergency||blocked?offline:null))
+        using(var f=new GuardScreen(probe,decision=="final-loss"?450:70,emergency||blocked?offline:null,automatic))
         using(var timer=new System.Windows.Forms.Timer()){
             if(decision=="disconnect"){
                 ghost.StartInfo=new ProcessStartInfo(Application.ExecutablePath,"--standin"){
@@ -88,6 +96,19 @@ internal class UiChecks {
                 };
                 timer.Start();
             }
+            if(decision=="auto-undo"||decision=="auto-esc"){
+                timer.Interval=25;
+                timer.Tick+=delegate{
+                    if(Volatile.Read(ref probes)<4)return;
+                    timer.Stop();
+                    if(decision=="auto-esc"){
+                        // Dispatch only to this hidden test form. Never send a system keystroke.
+                        typeof(Control).GetMethod("OnKeyDown",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)
+                            .Invoke(f,new object[]{new KeyEventArgs(Keys.Escape)});
+                    }else f.Controls.OfType<Button>().Single(b=>b.Text=="立即撤销并恢复").PerformClick();
+                };
+                timer.Start();
+            }
             f.Execute(job,tx);
             if(prechecks!=(blocked?1:0))throw new Exception("preflight scope");
             if(decision=="blocked"||blocked){
@@ -96,12 +117,21 @@ internal class UiChecks {
             }
             if(!tx.Started)throw new Exception("No fake writes");
             if(decision=="emergency-lost"&&probes<2)throw new Exception("missing loss checks");
-            if(decision=="emergency-keep"){
+            if(decision=="auto-keep"){
+                if(probes!=4||f.Result!=ElevatedWorker.AutoKept||!adapter.value.Current().Same(job.target))throw new Exception(decision);
+            }else if(decision=="emergency-keep"){
                 if(probes<3||f.Result!=ElevatedWorker.Kept||!adapter.value.Current().Same(job.target))throw new Exception(decision);
             }else if(decision=="keep"||decision=="recovered"){
                 if(probes<(decision=="recovered"?5:4))throw new Exception("missing postchecks");
                 if(f.Result!=ElevatedWorker.Kept||!adapter.value.Current().Same(job.target))throw new Exception(decision);
-            }else if(f.Result!=ElevatedWorker.Restored||!job.before.Same(adapter.value))throw new Exception(decision);
+            }else{
+                bool undo=decision=="undo"||decision=="close-early"||decision=="cancel-early"||decision=="auto-undo"||decision=="auto-esc";
+                if(f.Result!=(undo?ElevatedWorker.Undone:ElevatedWorker.Restored)||!job.before.Same(adapter.value))
+                    throw new Exception(decision+" result="+f.Result);
+                if((decision=="auto-undo"||decision=="auto-esc")&&probes!=4||decision=="auto-loss"&&probes!=3||
+                   (decision=="auto-final-loss"||decision=="auto-final-route")&&probes!=4||decision=="auto-timeout"&&watch.ElapsedMilliseconds<19900)
+                    throw new Exception("automatic protection timing");
+            }
             if(decision=="timeout"&&watch.ElapsedMilliseconds<19900)throw new Exception("early rollback");
             if(decision=="lost"&&(watch.ElapsedMilliseconds>=4000||probes!=3))throw new Exception("not restored on loss");
             if(decision=="final-loss"&&(probes!=4||watch.ElapsedMilliseconds>4000))throw new Exception("not restored on final check");
@@ -114,18 +144,64 @@ internal class UiChecks {
             Console.WriteLine("PASS simulated "+decision+" "+watch.ElapsedMilliseconds+" ms");
         }
     }
+    static int SilentExitFixture(){
+        if(BuildPolicy.CanChange||BuildPolicy.CanRescue)return 2;
+        using(var hidden=new Dashboard(true,-1,true)){
+            bool shown=false,clicked=false,disposed=false;
+            hidden.VisibleChanged+=delegate{shown|=hidden.Visible;};
+            hidden.Shown+=delegate{shown=true;};
+            hidden.Disposed+=delegate{disposed=true;};
+            hidden.BeginSilent();
+            hidden.BeginInvoke((Action)delegate{
+                clicked=Application.MessageLoop&&!hidden.Visible&&hidden.TrayExit.Text=="退出";
+                hidden.TrayExit.PerformClick();
+            });
+            Application.Run();
+            // Check before leaving the using block. Test cleanup must not cause the pass.
+            return clicked&&!shown&&disposed&&hidden.IsDisposed&&!Application.MessageLoop?0:3;
+        }
+    }
+    static void CheckSilentExit(){
+        var start=new ProcessStartInfo(Application.ExecutablePath,"--silent-exit-fixture"){
+            UseShellExecute=false,CreateNoWindow=true
+        };
+        var watch=Stopwatch.StartNew();
+        using(var child=Process.Start(start)){
+            if(!child.WaitForExit(8000)){
+                if(!child.HasExited)child.Kill();
+                child.WaitForExit();
+                throw new Exception("silent tray message loop did not exit within 8 seconds");
+            }
+            if(child.ExitCode!=0)throw new Exception("silent tray lifecycle failed "+child.ExitCode);
+        }
+        Console.WriteLine("PASS never-shown tray menu exit, disposed form and stopped message loop "+watch.ElapsedMilliseconds+" ms");
+    }
     [STAThread] public static int Main(string[] args){
         if(args.Length==2&&args[0]=="--replay")return BootChecks.Replay(args[1]);
         if(args.Contains("--standin")){Thread.Sleep(1500);return 0;}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if(args.Length==1&&args[0]=="--silent-exit-fixture")return SilentExitFixture();
+        CheckSilentExit();
         var req=Sample();
         BootChecks.Run(req);
         RunTrial("cancel-dialog");
+        if(!BootChecks.Confirm(req,true,false,true,false))throw new Exception("saved one click");
+        var savedDirect=Sample();savedDirect.direct=true;
+        if(!BootChecks.Confirm(savedDirect,true,true,true,true))throw new Exception("saved direct emergency");
+        if(BootChecks.Confirm(savedDirect,false,false,true,true))throw new Exception("saved cancellation");
+        Console.WriteLine("PASS saved one-click, cancel focus, manual preference, emergency opt-in and cancel");
         var repair=Sample();
         repair.direct=true;
-        using(var dialog=new Confirmation(repair,repair.before))
-            if(dialog.Controls.OfType<CheckBox>().Count()!=1)throw new Exception("repair bypass");
+        using(var dialog=new Confirmation(repair,repair.before,true,true)){
+            var checkbox=dialog.Controls.OfType<CheckBox>().Single();
+            var submit=dialog.Controls.OfType<Button>().Single(b=>b.Text=="确认应用");
+            if(submit.Enabled||checkbox.Checked||checkbox.Name=="offlineDirect"||
+                dialog.Controls.OfType<Label>().Any(l=>l.Text.Contains("已开启自动保留")))throw new Exception("repair bypass");
+            checkbox.Checked=true;
+            if(!submit.Enabled)throw new Exception("repair acknowledgement");
+            Console.WriteLine("PASS repair acknowledgement mandatory, no emergency or automatic retention");
+        }
         using(var safety=new SafetyInfo(req.before,false,true))Capture(safety,"live-safety");
         using(var rescue=new RescueWindow(true)){
             var adapter=new Fake{value=Sample().before};
@@ -139,11 +215,51 @@ internal class UiChecks {
                 throw new Exception("missing DNS conflict guidance");
             if(rescue.Controls.OfType<Button>().Any(b=>b.Enabled))throw new Exception("DNS conflict actions");
         }
+        using(var hidden=new Dashboard(true,-1,true)){
+            bool read=false;
+            hidden.QueueInitialRead(delegate{
+                hidden.Display(req.before);
+                read=true;
+                return System.Threading.Tasks.Task.FromResult(true);
+            });
+            Application.DoEvents();
+            if(!read||hidden.Visible)throw new Exception("silent startup showed dashboard or skipped read");
+            Console.WriteLine("PASS silent tray message loop and simulated initial read");
+        }
         using(var dash=new Dashboard(true)){
             dash.Display(req.before);
             dash.Fill(new Profiles{adapter=req.before.guid,direct=req.before.Current(),split=req.target});
+            if(dash.TrayLabel!="主路由直连")throw new Exception("tray direct");
+            dash.UpdateTray(true);
+            if(dash.TrayLabel!="待核对快照")throw new Exception("pending tray priority");
+            dash.Fill(new Profiles{adapter=req.before.guid,direct=req.before.Current(),split=req.before.Current()});
+            if(dash.TrayLabel!="未匹配方案")throw new Exception("ambiguous tray path");
+            dash.Fill(new Profiles{adapter=req.before.guid,direct=req.target,split=req.before.Current()});
+            if(dash.TrayLabel!="小主机分流")throw new Exception("tray split");
+            dash.Fill(new Profiles{adapter=req.before.guid,direct=req.before.Current(),split=req.target});
+            if(dash.Controls.OfType<Button>().Count(b=>b.Text=="切换…")!=1||
+               dash.Controls.OfType<Button>().Count(b=>b.Text=="当前配置")!=1||
+               !dash.Controls.OfType<Label>().Any(l=>l.Text.Contains("网络切换器")&&l.Text.Contains("0.38.0")))
+                throw new Exception("switcher title or action labels");
+            // Render the normal palette on this inert sample. No store or real adapter is attached.
+            foreach(var box in dash.Controls.OfType<CheckBox>())box.Enabled=true;
             Capture(dash,"live-sample");
+            Console.WriteLine("PASS tray direct, split, pending and icon replacement");
         }
+        var historyDir=Path.GetFullPath(Path.Combine("work","history-ui-"+Guid.NewGuid().ToString("N")));
+        var log=new SwitchHistory(historyDir);
+        try{
+            if(!log.Add(SwitchAction.Split,SwitchOutcome.AutoKept,700)||!log.Add(SwitchAction.Restore,SwitchOutcome.Undone,800))
+                throw new Exception("history sample");
+            using(var history=new HistoryWindow(log)){
+                var items=history.Controls.OfType<ListView>().Single().Items;
+                if(items.Count!=2||items[0].SubItems[2].Text!="已撤销"||items[1].SubItems[2].Text!="自动保留")
+                    throw new Exception("history order");
+                Capture(history,"live-history");
+                Console.WriteLine("PASS history window masked rows newest first");
+            }
+        }finally{log.Clear();if(Directory.Exists(historyDir))Directory.Delete(historyDir);}
+        using(var saved=new Confirmation(savedDirect,null,true,true))Capture(saved,"live-confirm-saved");
         using(var confirm=new Confirmation(req)){
             Capture(confirm,"live-confirm");
             if(confirm.Controls.OfType<Button>().Any(x=>x.Text=="确认应用"&&x.Enabled))throw new Exception("confirmation initially enabled");
@@ -175,7 +291,7 @@ internal class UiChecks {
                 throw new Exception("stale Linux data after address change");
             Console.WriteLine("PASS isolated Linux snapshot and address reset");
         }
-        foreach(var name in new[]{"direct-blocked","emergency-keep","emergency-lost","split-forced","keep","undo","fail","disconnect","close-early","cancel-early","blocked","lost","final-loss","recovered"})RunTrial(name);
+        foreach(var name in new[]{"auto-keep","auto-loss","auto-final-loss","auto-final-route","auto-undo","auto-esc","auto-timeout","direct-blocked","emergency-keep","emergency-lost","split-forced","keep","undo","fail","disconnect","close-early","cancel-early","blocked","lost","final-loss","recovered"})RunTrial(name);
         if(args.Contains("--real-time")){RunTrial("stuck");RunTrial("timeout");}
         return 0;
     }

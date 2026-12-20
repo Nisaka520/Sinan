@@ -159,6 +159,32 @@ with sync_playwright() as pw:
         check('many')
         t.evaluate("act('refresh')")
         assert t.evaluate('!proxyView.current && !proxyView.history.length')
+        t.goto(Path('dist/RouteDeck-Console.html').resolve().as_uri())
+        t.wait_for_function('!loading')
+        t.evaluate("""()=>{
+          const s={...sampleProxy('service'),at:Date.now(),status:'ok',skipped:0,counts:[10,0,0,0,0,0,0,0,0,0],stats:[1,0,28,4,38,41],states:['运行中']}
+          gatewaySample=s;proxyUpdate(s,false,serviceLabels.map((x,i)=>i<4?"Group-Sample-A&B"+i:i===5?"JP-Node-O'Brien & B":x))
+        }""")
+        assert t.evaluate("serviceRoute(gatewaySample.proxy).ids.join('/')==='g1/g2/n1' && proxyAlias('n1')==='JP-Node-A'")
+        assert t.evaluate("""()=>{act('page12')
+          const b=document.querySelector('[data-act="lineReview:g1:n2"]')
+          return b.title==="预检 JP-Node-O'Brien & B" && document.querySelector('.proxyGroup').innerText.includes('Group-Sample-A&B0')
+            && document.querySelector('.proxyMemberList').innerText.includes("JP-Node-O'Brien & B")}""")
+        click('lineReview:g1:n2')
+        assert "JP-Node-O'Brien & B" in t.inner_text('dialog') and 'Group-Sample-A&B0' in t.inner_text('dialog')
+        click('dismiss')
+        t.evaluate("act('hide')")
+        assert 'JP-Node' not in t.inner_html('#main') and 'Group-Sample' not in t.inner_html('#main')
+        t.evaluate("act('hide')")
+        for payload in ['buildDiagnostic().base','buildDiagnostic().detail','inspectLocal().report','currentTrial().sample','currentTrial().wire','proxyView.history','gatewaySample','log','watch.events||[]']:
+            wire=t.evaluate('JSON.stringify('+payload+')')
+            assert wire and all(key not in wire for key in ['JP-Node','Group-Sample-','"label"']),payload
+        assert t.evaluate("""()=>{const d=gatewaySample.proxy;d.groups[1].now='n2'
+            if(serviceRoute(d).node.id!=='n2'||d.nodes[0].active!==8||d.nodes[1].active!==3)return false
+            d.groups[1].now='g1';d.groups[1].members.push('g1')
+            return serviceRoute(d,d.groups[0]).reason==='循环'}""")
+        assert t.evaluate("""()=>{proxyUpdate(gatewaySample,false,serviceLabels.map(()=>'<b>'))
+            return !nodeLabels.size && proxyAlias('n1')==='节点 01'}""")
         assert not errors,errors
         t.close()
     b.close()

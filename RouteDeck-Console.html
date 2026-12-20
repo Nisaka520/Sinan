@@ -95,6 +95,8 @@ button.adapter:before{content:'';height:16px;border-left:1px solid var(--border-
 .panelHead small{color:var(--text-muted);font-size:11px}
 .warning,.notice{display:flex;align-items:center;gap:9px;padding:9px 13px;background:var(--bg-caution-zone);color:#f28781;border:1px solid var(--border-danger-zone);border-radius:5px;font-size:12px}
 .warning button{margin-left:auto}
+.pathAlert{padding-block:5px;font-size:12px}
+.pathAlert button{flex-shrink:0}
 .warning.soft{background:var(--bg-active-warm);border-color:#51402d;color:#e7ac60}
 .signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
 button.signal{position:relative;flex-direction:column;align-items:stretch;justify-content:center;gap:0;padding:18px var(--pad) 19px;text-align:left;background:none;font-weight:400;white-space:normal;border:none;min-width:0;min-height:144px}
@@ -103,7 +105,7 @@ button.signal:hover:not(:disabled){background:#262a30}
 .signalIcon{background:var(--tint);width:30px;height:30px;border-radius:6px;color:var(--accent);display:grid;place-items:center;flex-shrink:0}
 .signal em{font:11px var(--font-mono);letter-spacing:.05em;margin-left:auto;color:#787f8d}
 .signal strong{font-size:20px;line-height:1.4;margin-bottom:5px;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere}
-.signal:first-child strong,.signal.red strong{color:var(--accent)}
+.signal:first-child strong,.signal.red strong,.signal:last-child:is(.teal,.amber) strong{color:var(--accent)}
 .signal strong.number{font-size:21px;letter-spacing:.01em}
 .signal small{color:var(--text-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .signal+.signal:before{content:'';position:absolute;width:1px;left:0;top:20px;bottom:20px;background:var(--border-strong)}
@@ -347,6 +349,48 @@ button{appearance:none}
 #bar{width:100%;height:8px;accent-color:var(--accent-split)}
 #drillRows{min-height:127px;padding-top:5px}
 #drillRows p{color:var(--accent)}
+
+.routeOps{display:flex;align-items:center;gap:5px;margin-top:auto}
+.routeOps button{flex:1;min-height:34px;padding-inline:6px;font-size:12px;white-space:nowrap}
+.routeOps .textBtn{color:var(--text-secondary)}
+.routeOps .routeCurrent:disabled{background:var(--tint);color:var(--accent);border-color:transparent;opacity:1}
+.switchRows{max-height:345px;overflow:auto;padding:0 var(--pad) 10px}
+.switchRow{display:grid;grid-template-columns:minmax(156px,1.3fr) minmax(74px,1fr) minmax(100px,1fr) minmax(80px,.8fr) minmax(120px,1.5fr);gap:10px;align-items:center;min-height:46px;border-top:1px solid var(--line);font-size:13px}
+.switchRow time,.switchRow .number{color:var(--text-secondary);font-size:12px}
+.switchRow:first-child{min-height:34px;font-size:12px;color:var(--text-secondary);border:0}
+.switchBook .panelHead{border-bottom:1px solid var(--line)}
+@media(max-width:1024px){
+ .routeOps{grid-column:2;grid-row:2/4;flex-direction:column-reverse;margin:0;gap:1px}
+ .routeOps button{min-height:28px;width:100%;padding-inline:8px}
+ .routeOps .textBtn{font-size:11px}
+ .p0 .heading .actions button{padding-inline:8px}
+}
+@media(max-width:860px){.p0 .heading .actions button .icon{display:none}.p0 .heading .adapter{max-width:185px}}
+
+
+/* On-demand exit and local gateway snapshots */
+.onlinePanel{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+.onlinePanel>div,.serviceBox,.serviceInfo>div,.exitItem{min-width:0}
+.onlinePanel>.serviceBox{border-left:1px solid var(--border-strong)}
+.onlinePanel .panelHead,.servicePanel .panelHead{min-height:49px;padding-block:6px}
+.onlinePanel .textBtn{padding-inline:6px;font-size:12px}
+.exitDetails,.serviceInfo{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px var(--pad) 16px;overflow-wrap:anywhere}
+.exitItem,.serviceInfo>div{display:grid;align-content:start;gap:5px;font-size:13px}
+.exitItem b{font-size:15px;color:var(--text-primary)}
+.exitItem span,.serviceBox small,.exitItem small{font-size:12px;color:var(--text-secondary)}
+.exitItem code{font:12px var(--font-mono);color:var(--text-primary)}
+.serviceTrail,.serviceLoads>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.serviceTrail{font-size:14px;font-weight:600}
+.serviceTrail>span:last-child,.serviceLoads b{color:#4cc9b6}
+.serviceLoads>div>span{padding:4px 7px;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:5px;font-size:12px}
+.serviceLoads b{white-space:nowrap}
+.serviceTrail svg{color:var(--text-muted)}
+.servicePanel .serviceInfo{grid-template-columns:1fr 1.35fr}
+.servicePanel .serviceLoads>div{max-height:110px;overflow:auto}
+@media(max-width:1120px){
+ .onlinePanel{grid-template-columns:1fr}
+ .onlinePanel>.serviceBox{border-left:none;border-top:1px solid var(--border-strong)}
+}
 
 .assetTools,.assetCell,.assetHero,.assetEnd,.assetTags,.assetLinks,.graphHead,.graphFoot,.keyIntro,.lookup{display:flex;align-items:center;gap:9px;min-width:0}
 .assetTools{gap:10px}
@@ -1014,6 +1058,9 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
  nav hr{margin-block:6px}
 }
 
+.proxyGroup b,.proxyNode>span:first-child,.proxyFlow span,.proxyIdentity b,.proxyJump,.lineReview strong{overflow-wrap:anywhere;white-space:normal}
+.proxyGroup>span,.proxyIdentity>span,.proxyFlow span,.serviceTrail span{min-width:0}
+
 dialog:has(.lineReview){width:min(740px,94vw)}
 dialog[open]:has(.lineReview){display:flex;flex-direction:column;overflow:hidden}
 dialog:has(.lineReview) .body{overflow:auto}
@@ -1327,6 +1374,7 @@ window.coverageExample={
 }
 
 // Local preview only. All identifiers are specific to one synthetic read.
+window.serviceLabels=['PROXY','AUTO','Backup','Media','JP-Node-A','JP-Node-B','JP-Node-C','JP-Node-D','DIRECT','JP-Node-E','JP-Node-F','REJECT','JP-Node-G']
 window.sampleProxy=mode=>{
  const group=(id,type,now,...members)=>({id,type,now,members,total:members.length})
  const node=(id,type,alive,delay=null,age=null)=>({id,type,alive,delay,age})
@@ -1339,6 +1387,11 @@ window.sampleProxy=mode=>{
   nodes:[node('n1','hysteria2',true,46,78),node('n2','trojan',true,98,34),node('n3','vless',true,216,541),
    node('n4','wireguard',false),node('n5','direct',true),node('n6','shadowsocks',true,29,33),
    node('n7','tuic',true,356,122),node('n8','reject',true),node('n9','vmess',null)]
+ }
+ if(mode==='service'){
+  proxy.groups[0].now='g2'
+  Object.assign(proxy.groups[1],{type:'fallback',now:'n1',members:['n1','n2','n7']})
+  proxy.nodes.forEach((node,i)=>node.active=[8,3,0,0,0,0,0,0,0][i])
  }
  const row=(app,proxy,related,direct=0,unknown=0,missing=0)=>({app,proxy,direct,reject:0,unknown,missing,related,relatedProxy:related-direct,relatedDirect:direct})
  const apps=mode==='once'?[row(0,5,5),row(1,4,4,0,1),row(2,1,0,0,0,1)]:
@@ -1491,6 +1544,8 @@ window.assetSample=(()=>{
 })()
 
 'use strict'
+window.sampleExits=()=>({domestic:{address:'192.0.2.86',location:'中国 · 上海',isp:'示例宽带'},
+ international:{address:'192.0.2.122',location:'日本 · 东京',isp:'Example Transit'}})
 window.sampleDeck=(()=>{
  let versions=[],turn=0
  function remember(wire,when){
@@ -2870,13 +2925,24 @@ function preferenceActions(){
  return button('pref:undo','还原偏好','back','',same)+
   button('pref:save',demo?'暂存偏好':'记住当前设置','save','primary',pref.locked||same)
 }
+function switchPreferences(){
+ if(!canSwitch)return ''
+ const option=(key,label,on)=>kv(label,`<button type="button" class="switch" role="switch" data-act="sw:${key}" aria-label="${label}" aria-checked="${on===true}" ${switchBusy||typeof on!=='boolean'?'disabled':''}></button>`)
+ return `<section class="panel content switchPrefs">${panelHead(icon('shield',18)+'切换与启动',tag('自动保存','teal'))}
+ ${option('keep','常用方案检测通过后自动保留',switchData.autoKeep)}
+ ${option('exit','保留后后台测出口 IP 与定位',switchData.autoExit)}
+ ${option('startup','登录时静默启动到托盘',switchData.startup)}
+ ${option('quiet','仅在异常时提示路径风险',switchData.quietPath)}
+ <p>${switchData.quietPath===null?'提醒偏好无法读取，已保留原文件。':switchData.quietPath===false?'严格提醒已开启。偏离保护基准时会提示，包括切到另一条常用方案。':'关闭此项可严格对照单条保护基准。快照待处理和网卡断开始终会提醒。'}</p>
+ <p>${switchData.startup===null?'无法读取当前用户的启动项。':'自动保留仍需管理员确认。连续两次检测通过后复核，期间可撤销。'}</p></section>`
+}
 function settings(){
  const title=(name,symbol,extra='')=>panelHead(icon(symbol,18)+name,extra)
  const changed=pref.saved!==prefsWire()
  const [masked,background,seconds]=pref.saved.split('|')
  const explain=demo?'示例只在当前页面暂存。刷新后重置，不会创建托盘图标。':'更改立即生效。选择「记住当前设置」可在下次打开时沿用。'
  return `${pref.locked?'<div class="warning">启动偏好读取失败，本次默认开启地址遮罩。原文件已保留，无法保存新偏好。</div>':''}
- <div class="prefGrid">
+ <div class="prefGrid">${switchPreferences()}
  <section class="panel content">${title('显示与窗口','overview',tag(changed?'本次已更改':demo?'页面暂存':'启动偏好',changed?'amber':'teal'))}
  ${kv('隐藏网络地址',switcher('hide',hide))}
  ${kv('关闭到托盘',switcher('tray',tray))}
@@ -2885,18 +2951,18 @@ function settings(){
  <section class="panel content">${title('本机配置','lock',button('edit','管理方案','edit','',!state||loading))}
  ${kv('旧版网关',button('import',demo?'加载旧版样本':'导入 app.cs…','files','textBtn',!state||loading||!!problem))}
  ${kv('设备与方案',demo?'示例数据 · 页面暂存':'当前 Windows 用户加密')}
- ${kv('运维日志','仅本次会话 · 不上传')}
+ ${kv('运维日志',canSwitch?'切换历史加密 · 其他仅本次会话':'仅本次会话 · 不上传')}
  <p>地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',tag('仅离线校验','teal'))}
- ${kv('当前版本','<span class="number">0.36.1</span> · '+(demo?'界面演练':'Windows x64'))}
- ${kv('控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
+ ${kv('当前版本','<span class="number">0.38.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv(canSwitch?'一体化压缩包':'控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
- <p>离线核对 SHA-256，无法确认发布者身份。安装、升级或回退请用可信包内的 Setup.ps1，详见控制台说明。</p></section>
+ <p>离线核对 SHA-256，无法确认发布者身份。${canSwitch?'请将一体化包完整解压到新目录，保留原目录以便回退。':'安装、升级或回退请用可信包内的 Setup.ps1，详见控制台说明。'}</p></section>
  <section class="panel content">${title('关于司南','info',button('pref:about','关于与许可','right','textBtn'))}
  ${kv('运行组件',demo?'HTML · CSS · JavaScript':'WebView2 · .NET Framework 4.8')}
  ${kv('GitHub 项目','Nisaka520/Sinan')}
  ${kv('键盘操作',button('keys','快捷键','right','textBtn'))}
- <p>${demo?'本页仅使用示例网段和模拟结果。':'收起到托盘时流量曲线暂停，已开启的健康监测继续。'}没有开机自启动或后台更新服务。</p></section>
+ <p>${demo?'本页仅使用示例网段和模拟结果。':'收起到托盘时流量曲线暂停，已开启的健康监测继续。'}${canSwitch?'静默启动不会自动切换网络。':'没有开机自启动或后台更新服务。'}</p></section>
  </div>
  <div class="prefFoot">${icon('settings',16)}<span>${pref.locked?'临时安全设置':demo?'页面偏好':'下次启动'}</span>${masked==='1'?'隐藏地址':'显示地址'}　·　${background==='1'?'关闭到托盘':'关闭即退出'}　·　流量图 ${seconds} 秒</div>`
 }
@@ -2937,21 +3003,21 @@ function prefAction(action){
   if(tray!==(pref.saved[2]==='1'))send('tray'+pref.saved[2])
   draw();break
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replace(/(id="|url\(#)/g,'$1aboutMark_')}<div><b>司南 Sinan</b><small>0.36.1　/　${demo?'浏览器演练':canSwitch?'Windows x64 切换版':'Windows x64 开发保护版'}</small></div></div>
-  <p>个人网络管理中心。${canSwitch?'独立网络切换器可在管理员确认后修改网关和 DNS。':'这个版本不包含网络写入功能。'}司南采用 GPL-3.0-only，第三方组件保留原许可。源码与版本归档见 GitHub · Nisaka520/Sinan。</p>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replace(/(id="|url\(#)/g,'$1aboutMark_')}<div><b>司南 Sinan</b><small>0.38.0　/　${demo?'浏览器演练':canSwitch?'Windows x64 切换版':'Windows x64 开发保护版'}</small></div></div>
+  <p>个人网络管理中心。${canSwitch?'管理员确认后，由受校验的执行组件修改网关和 DNS。':'这个版本不包含网络写入功能。'}司南采用 GPL-3.0-only，第三方组件保留原许可。源码与版本归档见 GitHub · Nisaka520/Sinan。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>司南 · GPL-3.0-only</summary><pre tabindex="0" id="gpl"></pre></details><details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
   if(!demo)send('notices')
   break
  case 'check':
-  dialog('prefCheck',demo?'本地校验演示':'校验本地更新包',`<p>${demo?'仅演示校验结果，不会读取文件。':'选择 Sinan-Console-版本号-x64.zip，也支持旧版 RouteDeck 包。请将 SHA256SUMS.txt 放在同一目录。'}</p>
+  dialog('prefCheck',demo?'本地校验演示':'校验本地更新包',`<p>${demo?'仅演示校验结果，不会读取文件。':canSwitch?'选择 Sinan-Switch-版本号-x64.zip，请将 SHA256SUMS.txt 放在同一目录。':'选择 Sinan-Console-版本号-x64.zip，也支持旧版 RouteDeck 包。请将 SHA256SUMS.txt 放在同一目录。'}</p>
   <div id="releaseSummary" aria-live="polite"></div>
   <p>校验用于发现文件损坏。版本号取自文件名，清单应从可信渠道取得。即使两者一致，仍无法验证发布者身份。不会解压或安装。</p>`,
   demo?button('pref:bad','模拟不匹配','alert')+button('pref:good','模拟匹配','check','primary'):button('pref:pick','选择 ZIP','files','primary'))
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.36.1',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'0.38.0',order:0});break
  }
 }
 
@@ -3057,6 +3123,43 @@ let reference=['unset','unset','unset'],riskTab=0
 const pinText={match:'与保护基准一致',gateway:'偏离保护网关',dns:'DNS 顺序偏离基准',adapter:'默认网卡已变化',unknown:'无法核实当前路径',unreadable:'保护基准不可读',unset:'暂未记录保护路径'}
 const noDirect=()=>!demo&&reference[0]!=='unset'
 const currentRoute=()=>state?.active.length===1?{gateway:state.active[0].gateway,dns:state.dns}:null
+// All input is already local. State.Problem() in the host checks the full route,
+// adapter, static IPv4 and ordered DNS invariants. Never probe or relax a guard.
+function pathIssue(){
+ if(!state)return '未能读取默认网卡'
+ if(state.connected===false)return '网卡已断开'
+ if(problem)return problem
+ if(state.manual===false||state.hardware===false)return '仅支持静态 IPv4 物理网卡'
+ if(state.active.length!==1||!state.active[0].gateway)return '请核对 IPv4 默认路由'
+ if(!state.dns.length||new Set(state.dns).size!==state.dns.length)return '请核对 IPv4 DNS'
+ return ''
+}
+function systemCheck(){
+ const status=(value,sub,tone='muted',action='page5',alert='')=>({value,sub,tone,action,alert})
+ if(snapshot==='pending')return status('快照待核对','请先核对原配置','red','rescue','存在待核对的恢复快照，请先核对原配置。')
+ if(loading||switchBusy)return status('正在核对',switchBusy?'等待切换结果':'正在读取网卡')
+ if(!state)return status('读取失败','请检查默认网卡','red','refresh','未能读取默认网卡，请检查连接和默认路由。')
+ if(state.connected===false)return status('网卡已断开','请检查连接后刷新','red','refresh','网卡已断开，请检查连接后刷新。')
+ if(pathIssue())return status('暂不可切换','核对网卡、路由与 DNS','amber','adapter')
+ const strict=switchData.quietPath===false,pin=reference[0]
+ if(strict&&['adapter','gateway','dns','unreadable'].includes(pin))
+  return status('路径待核对',pinText[pin],'amber','page5',pinText[pin]+'，请核对保护基准。')
+ const level=watchStatus()
+ if(level==='red'||(strict&&level==='amber'))return status('监测异常','查看健康中心',level,'page11')
+ if(!hasProfiles||!plans.every(Boolean))return status('尚未保存方案','请先核对两条路径','muted','edit')
+ if(which()<0)return status('当前为其他路径','网关或 DNS 与方案不同','muted','page5')
+ return status('状态正常','无待处理快照 · 可随时切换','teal')
+}
+function checkSignal(){
+ const c=systemCheck()
+ return ['shield','系统自检',c.value,c.sub,c.tone,c.action]
+}
+function checkBanner(){
+ const c=systemCheck()
+ if(!c.alert)return ''
+ const label={rescue:'查看救援',refresh:'重新读取',page5:'核对路径'}[c.action]
+ return `<div class="warning pathAlert${c.tone==='amber'?' soft':''}" role="alert">${icon('alert')}${esc(c.alert)}${button(c.action,label,'right','plain')}</div>`
+}
 function riskRows(index){
  const rows=[],p=index?plans[index-1]:currentRoute(),pin=reference[index]
  const add=(id,title,status,detail)=>rows.push({id,title,status,detail})
@@ -3103,7 +3206,7 @@ function riskLabel(rows){
 function riskDialog(index){
  riskTab=index
  const p=index?plans[index-1]:currentRoute(),rows=riskRows(index)
- const test=!!(index&&p&&state&&!loading&&!problem&&!match(p))
+ const test=!liveFull()&&!!(index&&p&&state&&!loading&&!problem&&!match(p))
  const save=!demo&&reference[0]==='unset'&&!index
  dialog('gatewayRisk','路径风险评估',`<div class="riskTabs">${seg(['当前路径',...names],'risk:tab:',index)}${riskLabel(rows)}</div>
  <div class="riskLine"><span>IPv4 网关　${ip(p?.gateway)}</span><span>DNS　${p?list(p.dns):'—'}</span></div>
@@ -3122,8 +3225,8 @@ function riskAction(action){
 }
 function protectionPanel(){
  const status=reference[0]
- return `<section class="panel content">${panelHead('工作路径保护',button('risk:open','风险评估','shield'))}
- ${kv('IPv4 基准',tag(pinText[status],status==='match'?'teal':status==='unset'?'muted':'red'))}
+ return `<section class="panel content">${panelHead('工作路径保护',button('risk:open',liveFull()?'核对路径与基准':'风险评估','shield'))}
+ ${kv('IPv4 基准',tag(pinText[status],status==='match'?'teal':status==='unset'||(liveFull()&&switchData.quietPath!==false)?'muted':'red'))}
  ${kv('IPv6 默认路由',!state?'未读取':state.v6Gateway.length?tag('另有路径 · 需核对','amber'):'此接口未发现')}
  <p>启动和刷新配置时核对网卡、网关和 DNS 顺序。只提供偏离提示，不能强制系统或应用选择代理。</p></section>`
 }
@@ -3163,7 +3266,7 @@ function gatewayStatus(g){
 function gatewayEvidence(g){
  if(!g){
   const text=hide?'请先关闭地址遮罩，在本机窗口核实目标网关。':reference[0]!=='match'?'先在「断网保护」核对工作路径，只有与保护基准一致的网关可以查询。':
-   demo?'查看模拟的连接分布、主机资源和转发状态。演练不会连接任何设备。':'核对网关和账户后手动查询。只向保护网关发送采样端口对，连接明细和节点名留在小主机上。'
+   demo?'查看模拟的连接分布、主机资源和转发状态。演练不会连接任何设备。':'核对网关和账户后手动查询。只向保护网关发送采样端口对，连接明细留在小主机上，节点名称仅在本机内存中显示。'
   return `<div class="gwEmpty">${icon('branch',22)}<span>${text}</span>${button('page5','断网保护','shield','textBtn')}</div>`
  }
  const reason={
@@ -3261,7 +3364,7 @@ function updateWatchAge(){
  if(!changed)return
  if(modalKind==='watchCases')renderCases()
  nav()
- if(page===11&&!modalKind)draw()
+ if((page===11||page===0&&liveFull())&&!modalKind)draw()
  else if(page===9)insightChanged()
  else if(modalKind)watch.dirty=true
 }
@@ -3313,7 +3416,7 @@ function watchMessage(m){
   }
   if(!local&&sample){
    gatewaySample={...sample,at:when}
-   proxyUpdate(gatewaySample)
+   proxyUpdate(gatewaySample,false,m.labels)
    recordHealth(sample,when)
    coverageRecord(1,sample,when)
   }
@@ -3336,7 +3439,7 @@ function watchMessage(m){
  }
  if(modalKind==='watchCases')renderCases()
  if(page===9){insightChanged();return}
- const changed=page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
+ const changed=page===0&&liveFull()||page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true
@@ -3570,11 +3673,23 @@ const proxyTypes={selector:'手动选择',urltest:'自动测速组',fallback:'�
  direct:'直连',reject:'拒绝',rejectdrop:'静默拒绝',other:'其他类型'}
 const proxyType=t=>esc(proxyTypes[t]||t)
 const proxyStale=()=>lineReviewContext(proxyView.current).stale
-function proxyAlias(id){
+// Display only. Never merge these values into report, watch or proxy history objects.
+let nodeLabels=new Map()
+function proxyAlias(id){return esc(proxyName(id))}
+function proxyName(id){
  if(!/^[ng][1-9]\d*$/.test(id||''))return '未知'
+ if(!hide&&nodeLabels.has(id))return nodeLabels.get(id)
  return (id[0]==='g'?'策略组 ':'节点 ')+id.slice(1).padStart(2,'0')
 }
-function proxyUpdate(sample,reset=false){
+function proxyUpdate(sample,reset=false,labels=null){
+ nodeLabels.clear()
+ if(sample?.proxy&&Array.isArray(labels)){
+  const entries=[...sample.proxy.groups,...sample.proxy.nodes]
+  if(entries.length===labels.length)entries.forEach(({id},i)=>{
+   const name=labels[i]
+   if(typeof name==='string'&&name.trim()&&new TextEncoder().encode(name).length<=48&&!/[\p{C}\p{Zl}\p{Zp}<>"]/u.test(name))nodeLabels.set(id,name)
+  })
+ }
  clearTimeout(proxyView.timer)
  invalidateLineReview(sample||reset?'refresh':'failed')
  if(reset)resetLineSafety()
@@ -3598,6 +3713,7 @@ function proxyUpdate(sample,reset=false){
   v.timer=setTimeout(()=>{
    if(v.current!==sample)return
    if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired()))invalidateLineReview('expired')
+   if(page===0&&liveFull()&&!modalKind)draw()
    if(page===12){
     if(modalKind)watch.dirty=true
     else if(!document.hidden)proxyRedraw()
@@ -3674,16 +3790,51 @@ function proxyFlag(node){
  if(node.alive==null)return tag('未报告','muted')
  return node.alive?tag('报告可用','teal'):tag('报告异常','amber')
 }
-function proxyChain(data,group){
- const items=[group.id],seen=new Set(items)
- let edge=group
- while(edge?.id.startsWith('g')){
-  if(!edge.now){items.push('待核实');break}
-  if(seen.has(edge.now)){items.push('循环');break}
-  seen.add(edge.now);items.push(edge.now)
-  edge=data.groups.find(x=>x.id===edge.now)
+function serviceRoute(data,group){
+ const groups=data.groups
+ if(!group){
+  const children=new Set(groups.map(g=>g.now))
+  const ranked=groups.filter(g=>g.now)
+  const priority=g=>(children.has(g.id)?4:0)+(g.type==='selector'?0:g.type==='fallback'?1:g.type==='urltest'?2:3)
+  group=ranked.sort((a,b)=>priority(a)-priority(b))[0]||groups[0]
  }
- return items.map((k,i)=>`${i?icon('right',13):''}<span>${k==='循环'||k==='待核实'?k:proxyAlias(k)}</span>`).join('')
+ const ids=[],seen=new Set()
+ while(group){
+  if(seen.has(group.id))return {ids,reason:'循环'}
+  ids.push(group.id);seen.add(group.id)
+  if(!group.now||!group.members.includes(group.now))break
+  const node=data.nodes.find(n=>n.id===group.now)
+  if(node)return {ids:[...ids,node.id],node}
+  group=groups.find(g=>g.id===group.now)
+ }
+ return {ids,reason:'待核实'}
+}
+function routeTrail(route){
+ const names=route.ids.map(proxyAlias)
+ if(route.reason)names.push(route.reason)
+ return names.map((name,i)=>`${i?icon('right',13):''}<span>${name}</span>`).join('')
+}
+function proxyChain(data,group){return routeTrail(serviceRoute(data,group))}
+function serviceSummary(compact=false){
+ const sample=proxyView.current,data=sample?.proxy
+ const ready=gatewayReady()&&!switchBusy
+ const action=reference[0]!=='match'?button('page5','核对基准','shield','textBtn'):
+  button('gateway',gatewayBusy?'联查中…':watch.gateway.active?'监测中':'联查小主机','reload','textBtn',!ready)
+ if(!data)return compact?`<div class="serviceBox">${panelHead('当前服务节点',action,'未联查')}</div>`:''
+ const route=serviceRoute(data),node=route.node,stale=proxyStale()
+ const active=data.nodes.filter(n=>n.active>0).sort((a,b)=>b.active-a.active)
+ const measured=data.nodes.some(n=>Number.isInteger(n.active))
+ const title=stale?'历史节点快照':'当前服务节点'
+ const when=stale?'已过期':date(sample.at)
+ const details=node?[proxyType(node.type),node.alive==null?'存活未知':node.alive?'可用':'不可用',
+  node.delay?node.delay+' ms'+(proxyMeasurementAge(node)==null||proxyMeasurementAge(node)>lineAgeLimit?'（历史）':''):'无延迟记录'].join(' · '):'无法确定当前落地节点'
+ const chips=active.map(n=>`<span>${proxyAlias(n.id)} <b>${n.active} 条</b></span>`)
+ const count=compact?chips.slice(0,2):chips
+ if(count.length<chips.length)count.push(button('page12','另 '+(chips.length-count.length)+' 个','right','textBtn'))
+ return `<div class="serviceBox">${panelHead(title,compact?action:'',when)}
+ <div class="serviceInfo"><div><div class="serviceTrail">${routeTrail(route)}</div><small>${details}</small></div>
+ <div class="serviceLoads"><small>本机活跃连接 · TCP + UDP${data.nodes.length<data.totalNodes?' · 部分节点':''}</small>
+ <div>${count.join('')||(measured?'未见可归属的代理连接':'无承载统计')}</div></div></div></div>`
 }
 function proxyMember(data,g,id,inputs){
  const group=data.groups.find(x=>x.id===id),n=group||data.nodes.find(x=>x.id===id)
@@ -3692,7 +3843,7 @@ function proxyMember(data,g,id,inputs){
  const plan=live?null:lineEvidence(g.id,id,inputs).plan
  const level=live?'current':plan.blocked?'blocked':plan.review?'review':'ok'
  const status=group?button('proxy:group:'+id,'展开组','right','textBtn'):proxyFlag(n)
- const text=live?tag('当前选择','teal'):button('lineReview:'+g.id+':'+id,'预检','shield','textBtn',false,'预检 '+proxyAlias(id))
+ const text=live?tag('当前选择','teal'):button('lineReview:'+g.id+':'+id,'预检','shield','textBtn',false,'预检 '+proxyName(id))
  return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${level}">
   <span class="proxyIdentity">${icon(group?'branch':'port',17)}<span><b>${proxyAlias(id)}</b><small>${proxyType(n.type)}</small></span></span>
   ${group?`<span class="proxyNoDelay">${n.total} 个候选</span>`:proxyLatency(n)}
@@ -3721,7 +3872,7 @@ function proxyGroups(data){
    ${lineGroupPanel(proxyView.current,g.id,inputs.context.stale)}
    <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
    <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id,inputs)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
-   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}仅离线演练</div>
+   <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}${liveFull()?'仅核对，不修改线路':'仅离线演练'}</div>
   </section>
  </div>`
 }
@@ -3730,7 +3881,7 @@ function proxyNodes(data){
  let items=data.nodes.filter(n=>[true,n.delay!=null,n.alive===false,n.delay==null][v.filter])
  if(v.sort)items.sort((a,b)=>(a.delay??Infinity)-(b.delay??Infinity))
  return `<section class="panel proxyNodes">${panelHead('节点与出口',seg(['全部','有延迟','异常','无延迟'],'proxy:filter:',v.filter),'显示 '+items.length+' / '+data.totalNodes)}
- <div class="proxyNode proxyColumns"><span>编号</span><span>类型</span>${button('proxy:sort',v.sort?'恢复原序':'延迟升序','chart','textBtn')}<span>上报状态</span></div>
+ <div class="proxyNode proxyColumns"><span>${!hide&&nodeLabels.size?'节点':'编号'}</span><span>类型</span>${button('proxy:sort',v.sort?'恢复原序':'延迟升序','chart','textBtn')}<span>上报状态</span></div>
  <div class="proxyNodeList">${items.map(n=>`<div class="proxyNode" data-node="${n.id}"><span>${proxyAlias(n.id)}</span><span class="number">${proxyType(n.type)}</span>${proxyLatency(n)}<span>${proxyFlag(n)}</span></div>`).join('')||'<div class="blank">此条件下没有节点。</div>'}</div></section>`
 }
 function proxyRecords(){
@@ -3813,6 +3964,7 @@ function proxyPage(){
  const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
  return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对','变更前核对'],'proxy:tab:',v.tab)}
   <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
+ ${data&&v.tab<2&&liveFull()?'<section class="panel servicePanel">'+serviceSummary()+'</section>':''}
  ${data&&v.tab!==4?proxySummary(data):''}
  ${v.tab===4?lineSafetyPage():v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
  ${hint}`
@@ -3926,9 +4078,9 @@ function lineSafetyList(rows){
   <span>${r.changed?`<strong>固定时为「${lineSafetyLabels[r.previous]}」</strong>`:''}${esc(r.detail)}</span></div>`).join('')||
   '<div class="blank">当前筛选下没有变化。</div>'
 }
-function lineSafetyDetails(rows){
+function lineSafetyDetails(rows,reviewOnly=false){
  return `<details class="lineSafetyDetails"><summary><b>变更前核对</b>${lineSafetySummary(rows)}<span>实际变更已锁定</span></summary>
-  <p>以下条件用于核对真实变更风险。离线演练只改变模拟值。</p>
+  <p>以下条件用于核对真实变更风险。${reviewOnly?'':'离线演练只改变模拟值。'}</p>
   ${lineSafetyList(rows)}</details>`
 }
 function resetLineSafety(){
@@ -4210,7 +4362,7 @@ const lineTypeLabels={
 }
 const lineTypeLabel=type=>Object.hasOwn(lineTypeLabels,type)?lineTypeLabels[type]:lineProxyTypes.has(type)?type.toUpperCase():'待核实'
 function lineReviewCard(title,selection){
- const alias=id=>esc(id?proxyAlias(id):'未读取')
+ const alias=id=>id?proxyAlias(id):'未读取'
  const measured=selection.delay===null?'未读取':selection.delay+' ms'
  const elapsed=selection.age===null?'时间未知':Math.floor(selection.age)+' 秒前'
  const health=selection.alive===false?'快照标记为失活':selection.alive!==true?'状态待核实':
@@ -4298,28 +4450,29 @@ function openLineReview(groupId,candidateId){
   return choice.age!=null&&choice.age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
  }))
  const safety=lineSafetyRows(evidence)
- lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide,safety}
+ const reviewOnly=typeof liveFull==='function'&&liveFull()
+ lineReview={reviewOnly,...evidence,sample,groupId,candidateId,expiry,masked:hide,safety}
  const tone=plan.blocked?'red':plan.review?'amber':'teal'
- const groups=preflight.dependents.map(id=>esc(proxyAlias(id))).join('、')
+ const groups=preflight.dependents.map(proxyAlias).join('、')
  const guard=preflight.reasons.some(x=>['interface','path','pending'].includes(x.code))
  const list=items=>`<ul>${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`
  const reasons=preflight.reasons.slice().sort((a,b)=>Number(b.level==='blocked')-Number(a.level==='blocked')).map(r=>r.text)
- if(!plan.original)reasons.unshift('当前选择未知，无法模拟回退。')
+ if(!plan.original)reasons.unshift(reviewOnly?'当前选择未知，请重新读取线路。':'当前选择未知，无法模拟回退。')
  if(core.observedBlocked)reasons.unshift('核心应用已观察到直连或拒绝。')
  if(core.draftBlocked)reasons.unshift(draft?'草稿未保护全部核心应用，请先在策略验证中核对。':'草稿不可读，无法核实代理要求。')
  const policy=draft&&!hide&&core.draftBlocked?button('lineReview:policy','策略验证','branch','textBtn'):''
- dialog('lineReview','线路切换风险预检',`<div class="lineReview">
-  <div class="lineReviewHead"><div><strong>${esc(proxyAlias(groupId))}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
-   ${tag(plan.blocked?'演练预检未通过':plan.review?'需人工复核':'可离线演练',tone)}</div>
-  ${lineSafetyDetails(safety)}
+ dialog('lineReview',reviewOnly?'线路变更前核对':'线路切换风险预检',`<div class="lineReview">
+  <div class="lineReviewHead"><div><strong>${proxyAlias(groupId)}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
+   ${tag(plan.blocked?(reviewOnly?'核对未通过':'演练预检未通过'):plan.review?'需人工复核':reviewOnly?'核对通过':'可离线演练',tone)}</div>
+  ${lineSafetyDetails(safety,reviewOnly)}
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
   ${lineGroupPanel(sample,groupId,evidence.context.stale)}
   ${lineCoreTable(evidence)}
   ${reasons.length?`<section><h3>预检依据</h3>${list(reasons)}</section>`:''}
-  <p class="lineReviewNote">只读内存快照。演练仅模拟选择和 20 秒回退。${preflight.unverified.map(esc).join('')}</p></div>`,
+  <p class="lineReviewNote">只读内存快照。${reviewOnly?'此处不会更改策略组。':'演练仅模拟选择和 20 秒回退。'}${preflight.unverified.map(esc).join('')}</p></div>`,
   button(guard?'lineReview:guard':'lineReview:health',guard?'查看断网保护':'前往健康中心',guard?'shield':'pulse','textBtn')+
-  policy+button('lineReview:start',plan.blocked?'演练已阻止':'开始离线演练','clock','primary',plan.blocked),button('dismiss','关闭'))
+  policy+(reviewOnly?'':button('lineReview:start',plan.blocked?'演练已阻止':'开始离线演练','clock','primary',plan.blocked)),button('dismiss','关闭'))
  lineReview.timer=setInterval(checkLineReview,500)
 }
 function checkLineReview(){
@@ -4370,7 +4523,7 @@ function lineReviewAction(key){
    if(currentProfile()!==draft)pickProfile(profiles.list.indexOf(draft))
    go(10);return
   }
-  if(key!=='lineReview:start'||plan.blocked)return
+  if(lineReview.reviewOnly||key!=='lineReview:start'||plan.blocked)return
  }else if(plan.phase!=='waiting'||!['lineReview:confirm','lineReview:cancel','lineReview:simulate'].includes(key))return
  advanceLine(key.slice('lineReview:'.length))
  renderLineDrill()
@@ -5141,7 +5294,9 @@ const symbols=['overview','topo','traffic','log','linux','shield','settings','dn
 const names=['主路由直连','小主机分流']
 const date=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 let state=null,plans=[null,null],problem='',page=0,loading=true,hide=false,tray=false,api=false
-let canSwitch=false
+let canSwitch=false,switchBusy=false,hasProfiles=false
+function liveFull(){return !demo&&canSwitch}
+let switchData={rows:[],startup:null},switchMessage='',exitPair=null,exitBusy=false
 let snapshot='',service=null,health=null,stamp=0,samples=[],paused=false,period=60,log=[],filter='全部',tree=false,tipTimer
 let modalKind='',slot=0,oldFocus,hover=-1,readingError=false,revision=0,seq=0,probing=false
 const ip=s=>!s?'—':hide?'•••.•••.•••.•••':esc(s)
@@ -5171,7 +5326,7 @@ function note(text,level='信息',tm=Date.now()){
  log.unshift({level,text,tm});log=log.slice(0,150)
 }
 function header(){
- $('environment').innerHTML=demo?dot('amber')+'示例演练 · RFC 5737':canSwitch?icon('shield',14)+'切换版 · 需确认':icon('lock',14)+'网络只读 · 开发保护'
+ $('environment').innerHTML=demo?dot('amber')+'示例演练 · RFC 5737':canSwitch?icon('shield',14)+'受保护的实机切换':icon('lock',14)+'网络只读 · 开发保护'
  $('environment').className='environment '+(demo?'sample':'')
  $('win').innerHTML=button('hide','',hide?'hidden':'eye','iconOnly',false,hide?'显示网络地址':'隐藏网络地址')+
  button('rescue','离线救援','rescue','plain')+(demo?'':`<span class="divider"></span>`+['min','max','close'].map((k,i)=>button(k,'',k,'winBtn',false,['最小化','最大化或还原','关闭'][i])).join(''))
@@ -5179,15 +5334,15 @@ function header(){
 function nav(){
  const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):i===11&&watchStatus()?dot(watchStatus()):''}</button>`
  $('rail').innerHTML=`<nav><label>网络</label>${[0,11,1,2,12,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
- <div class="railEnd"><button class="safeCard" data-act="${canSwitch?'openSwitcher':'page5'}" title="${canSwitch?'打开独立切换器，将暂停监测':'查看断网保护'}">${icon('shield',23)}<span><strong>${canSwitch?'网络切换器':'开发保护已锁定'}</strong><small>${canSwitch?'直连与分流 · 需确认':'网关与 DNS 写入已禁用'}</small></span></button>${item(6)}</div>`
+ <div class="railEnd"><button class="safeCard" data-act="page5" title="${canSwitch?'查看保护与恢复快照':'查看断网保护'}">${icon('shield',23)}<span><strong>${canSwitch?'切换保护':'开发保护已锁定'}</strong><small>${canSwitch?(snapshot==='pending'?'待核对快照':'管理员确认 · 可撤销'):'网关与 DNS 写入已禁用'}</small></span></button>${item(6)}</div>`
 }
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.36.1</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.38.0</span>`
 }
 function heading(){
- const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(canSwitch?button('openSwitcher','切换网络…','shield','primary',loading||probing,'打开独立切换器，将暂停监测'):noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
+ const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(canSwitch?switchActions():noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
  page===6?preferenceActions():page===1?seg(['连接图','层级图'],'topo',tree?1:0):page===2?coverageActions():page===3?button('clearLog','清空本次记录','history','',!log.length):''
  return `<div class="heading"><div><h1>${page===0?'网络总览':pages[page]}</h1>${page===0&&state?`<button class="link adapter" data-act="adapter" title="查看网卡详情">${icon('port',16)} ${esc(state.name)} <span>${ip(state.ip)}/${state.prefix}</span> ${icon('right',14)}</button>`:''}</div><div class="actions">${right}</div></div>`
 }
@@ -5198,6 +5353,7 @@ function panelHead(title,right='',subtitle=''){
  return `<div class="panelHead"><h2>${title}</h2>${subtitle?`<small>${subtitle}</small>`:''}<span class="flex"></span>${right}</div>`
 }
 function banner(){
+ if(liveFull())return checkBanner()
  if(snapshot==='pending')return `<div class="warning">${icon('alert')}存在待核对的恢复快照。请先核对原配置。${button('rescue','查看救援','right','plain')}</div>`
  if(!loading&&!state)return `<div class="warning">${icon('alert')}未能读取默认接口。请核对网卡和默认路由后刷新。${button('refresh','重试','reload','plain')}</div>`
  if(!loading&&noDirect()&&reference[0]!=='match')return `<div class="warning">${icon('alert')}${pinText[reference[0]]}。请先核对工作路径。${button('risk:open','查看风险','shield','plain')}</div>`
@@ -5211,23 +5367,66 @@ function chain(){
   ['router','已配置路径',s?path():'等待网卡',gw.length?'网关　'+list(gw,' / '):'未读取默认网关',tone,'adapter'],
   ['dns','IPv4 DNS',ip(s?.dns[0]),s?.dns.length>1?'备用　'+list(s.dns.slice(1),' / '):s?'无备用服务器':'等待配置','teal','adapter'],
   ['topo','IPv6 路由',s?.v6Gateway.length?'已有默认路由':s?'无默认路由':'待读取','未托管 · 保持不变','muted','adapter'],
-  noDirect()?['shield','工作路径',pinText[reference[0]],s?.v6Gateway.length?'IPv6 另有路径 · 需核对':'IPv4 网关和 DNS',reference[0]==='match'?'teal':'red','risk:open']:
+  liveFull()?checkSignal():noDirect()?['shield','工作路径',pinText[reference[0]],s?.v6Gateway.length?'IPv6 另有路径 · 需核对':'IPv4 网关和 DNS',reference[0]==='match'?'teal':'red','risk:open']:
    ['globe','服务入口',probing?'检测中':health?health.text:'尚未检测',health?date(health.time)+' · '+(api?'API':'ChatGPT'):(api?'api.openai.com':'chatgpt.com'),health?(health.ok?'teal':'red'):'muted','page5']
  ]
  return `<section class="panel signals">${endpoints.map(([symbol,title,value,sub,col,action],i)=>`<button type="button" data-act="${action}" class="signal ${col}" ${!state&&i<3?'disabled':''}>
  <div><span class="signalIcon">${icon(symbol,18)}</span>${title}<em>0${i+1}</em></div>
  <strong class="${i===1?'number':''}">${value}</strong><small>${sub}</small></button>`).join('')}</section>`
 }
+function switchActions(){
+ const restore=snapshot?button('sw:restore','恢复上次配置','back','',loading||switchBusy):''
+ return restore+button('sw:history','切换历史','history','',switchBusy)
+}
+function routeControls(i,active){
+ const blocked=switchBusy||loading||probing||!!pathIssue()||snapshot==='pending'
+ return '<div class="routeOps">'+
+  button(i?'sw:split':'sw:direct',active?'当前配置':'立即切换',active?'check':'right',active?'routeCurrent':'primary',active||blocked)+'</div>'
+}
+function switchHistoryPane(){
+ const rows=switchData.rows||[]
+ return `<section class="panel switchBook">${panelHead('切换历史',button('sw:clear','清空历史…','history','textBtn',(!rows.length&&!switchData.damaged)||switchBusy),'最近 50 条 · 当前用户加密')}
+ ${rows.length?'<div class="switchRows"><div class="switchRow muted"><span>本地时间</span><span>操作</span><span>结果</span><span>耗时</span><span>摘要</span></div>'+rows.map(r=>
+ `<div class="switchRow"><time>${esc(new Date(r.when).toLocaleString('zh-CN',{hour12:false}))}</time><b>${esc(r.action)}</b><span>${tag(esc(r.result),['已保留','自动保留'].includes(r.result)?'teal':'amber')}</span><span class="number">${esc(r.ms)} ms</span><span>${esc(r.summary)}</span></div>`).join('')+'</div>':
+ '<div class="blank">'+(switchData.damaged?'历史文件损坏，已保留原文件。清空后可重新记录。':'暂无切换记录')+'</div>'}</section>`
+}
+function switchAction(k){
+ if(!canSwitch||demo||switchBusy||modalKind)return
+ if(k==='locate'){if(!exitBusy&&!loading&&!pathIssue()&&snapshot!=='pending')send('switch|locate');return}
+ if(k==='history'){go(3);send('switch|read');return}
+ if(k==='clear'){send('switch|clear');return}
+ if(['keep','exit','startup','quiet'].includes(k)){
+  const old={keep:switchData.autoKeep,exit:switchData.autoExit,startup:switchData.startup,quiet:switchData.quietPath}[k]
+  if(typeof old==='boolean')send('switch|'+k+(old?'0':'1'))
+  return
+ }
+ if(loading||probing||observing||gatewayBusy)return
+ if(k==='restore'){if(!snapshot)return}
+ else if(!['direct','split'].includes(k)||pathIssue()||snapshot==='pending'||match(plans[k==='direct'?0:1]))return
+ send('switch|'+k)
+}
+function exitPanel(){
+ if(!liveFull())return ''
+ const [local,abroad]=exitPair||[]
+ const both=local?.address&&abroad?.address
+ const verdict=both?local.address===abroad.address?tag('双出口一致','muted'):tag('双出口不同 · 已分流','teal'):
+  exitPair?tag('无法对比','muted'):''
+ const item=(label,x)=>`<div class="exitItem"><small>${label}出口</small><b>${esc(x?.location||(x?.address?'地区未知':x?.failure||'未取得'))}</b>
+ <span>${esc(x?.isp||'运营商未知')}</span><code>${ip(x?.address)}</code></div>`
+ const query=button('sw:locate',exitBusy?'查询中…':'查出口与定位','globe','textBtn',exitBusy||loading||switchBusy||!!pathIssue()||snapshot==='pending')
+ return `<section class="panel onlinePanel"><div class="exitBox">${panelHead('当前出口',verdict+query)}
+ ${exitPair?'<div class="exitDetails">'+item('国内',local)+item('国际',abroad)+'</div>':''}</div>${serviceSummary(true)}</section>`
+}
 function routes(){
- return `<section class="panel routes">${panelHead('本机路径',button('risk:open','风险评估','shield','textBtn')+button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
+ return `<section class="panel routes">${panelHead('本机路径',(liveFull()?'':button('risk:open','风险评估','shield','textBtn'))+button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
  <div class="routeList">${plans.map((p,i)=>{
   const active=match(p),col=i?'amber':'teal',label=active?'当前配置':p?'预检演练':'配置方案'
   return `<article class="route ${col} ${active?'active':''}"><div class="routeTop"><span class="routeIcon">${icon(i?'linux':'router',21)}</span><h3>${names[i]}</h3>${active?tag(icon('check',13)+'当前',col):''}</div>
   <div class="gateway number">${p?ip(p.gateway):'<span>尚未设置</span>'}</div>
   <div class="subDNS">${p?'DNS　'+list(p.dns):'添加网关及有序 DNS'}</div>
-  ${button(p?'preview'+i:'edit'+i,label,active?'check':p?'play':'plus','routeBtn',!state||active||loading||!!(p&&problem))}</article>`
+  ${liveFull()&&p?routeControls(i,active):button(p?'preview'+i:'edit'+i,label,active?'check':p?'play':'plus','routeBtn',!state||active||loading||!!(p&&problem))}</article>`
  }).join('')}</div>
- <div class="strip">${icon('shield',16)}<span>${demo?'仅在内存中演练，不读取本机网络':'预检使用配置副本，不修改系统网络'}</span>${button('page5','保护详情 '+icon('right',13),'','textBtn')}</div></section>`
+ <div class="strip">${icon('shield',16)}<span>${demo?'仅在内存中演练，不读取本机网络':canSwitch?(switchBusy?'等待管理员确认及保护复核…':esc(switchMessage||'管理员确认后切换，20 秒保护期内可撤销')):'预检使用配置副本，不修改系统网络'}</span>${button('page5','保护详情 '+icon('right',13),'','textBtn')}</div></section>`
 }
 function traffic(full=false){
  return `<section class="panel flow ${full?'expanded':''}">${panelHead('实时流量',full?seg(['15 秒','30 秒','60 秒'],'period',[15,30,60].indexOf(period)):button('page2','','expand','iconOnly',false,'展开实时流量'),paused?'已暂停':full?'当前网卡':'最近 60 秒')}
@@ -5340,24 +5539,34 @@ function showNode(index){
  const matches=hide?[]:book.devices.filter(d=>!d.archived&&d.host===a.address)
  dialog('node','地址用途',kv('IPv4 地址',ip(a.address))+(presenceKnown(a.address)?kv('本机缓存',presenceKnown(a.address)):'')+kv('当前默认网关',a.live?'是':'否')+kv('本机 DNS',a.dns<0?'未配置':'第 '+(1+a.dns)+' 位')+
  plans.map((p,i)=>kv(names[i],!p?'未配置':[p.gateway===a.address?'网关':'',p.dns.includes(a.address)?'DNS 第 '+(p.dns.indexOf(a.address)+1)+' 位':''].filter(Boolean).join(' · ')||'未使用')).join('')+
- '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>', (matches.length===1?button('asset:locate:'+matches[0].id,'定位资产','dns'):'')+button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
+ '<p>这些角色来自当前网卡和本机方案，未对该地址执行网络探测。</p>', (matches.length===1?button('asset:locate:'+matches[0].id,'定位资产','dns'):'')+button('asset:from:'+index,'登记设备','plus','',hide||book.version<0)+(!liveFull()&&a.slot>=0&&!match(plans[a.slot])&&!problem?button('preview'+a.slot,'预检演练','play','primary'):''))
 }
 function safety(){
+ if(liveFull()){
+  const pending=snapshot==='pending'
+  return `<section class="panel content">${panelHead('切换与恢复',button('rescue','离线救援','rescue'),tag('独立保护','teal'))}
+  ${kv('恢复快照',pending?'待核对原配置':snapshot==='last'?'已保留上次配置':'无待处理快照')}
+  ${kv('切换保护','管理员确认 · 20 秒内可撤销')}
+  <p>连续两次检测通过后复核配置。连续失败、超时或执行进程异常退出时会尝试恢复原配置。若发现其他程序改动，将保留快照供核对。</p>
+  ${snapshot?button('sw:restore',pending?'核对并恢复原配置':'恢复上次配置','back','',switchBusy||loading):''}</section>`+
+  protectionPanel()+connectionPanel()
+ }
+
  return protectionPanel()+connectionPanel()+`<section class="panel content">${panelHead('服务入口检查',button('probe',noDirect()?'直连检测已停用':probing?'检测中':'检测入口','radar','primary',noDirect()||probing||!state||loading))}
  ${kv('本次检测目标',seg(['ChatGPT','OpenAI API'],'api',api?1:0))}${kv('HTTPS 地址',api?'api.openai.com':'chatgpt.com')}
  ${kv('检测结果',probing?'检测中':health?esc(health.text)+'　'+date(health.time):'尚未检测')}
  <p>${demo?'当前仅模拟入口响应。':noDirect()?'已记录保护路径，控制台不会直接请求服务入口。':'手动检测前会请求确认。请求通过当前网卡的 IPv4 地址直连，不带账号、口令或令牌。'}入口可达不能证明模型可以回复。</p></section>
- <section class="panel content">${panelHead('断网自救',button('drill','失联演练','play','')+button('rescue','离线救援','rescue',''),tag(canSwitch?'独立切换器':'开发保护已锁定','teal'))}
+ <section class="panel content">${panelHead('断网自救',button('drill','失联演练','play','')+button('rescue','离线救援','rescue',''),tag(canSwitch?'独立保护':'开发保护已锁定','teal'))}
  ${kv('本次演练',button('drillReport','演练报告 · '+drillHistory.length,'log','textBtn',!drillHistory.length))}
- ${kv('网络写入',canSwitch?'仅切换器经管理员确认后执行':'已从开发版移除') }${kv('配置快照',snapshot==='pending'?'待核对':snapshot==='last'?'已有历史快照':'尚无快照')}
+ ${kv('网络写入',canSwitch?'独立执行组件，需管理员确认':'已从开发版移除') }${kv('配置快照',snapshot==='pending'?'待核对':snapshot==='last'?'已有历史快照':'尚无快照')}
  ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
 }
 function draw(reset=false){
  const saved=$('main').scrollTop
  nav();footer()
- const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+events(),topology,
+ const pagesHtml=[()=>chain()+`<div class="middle">${routes()}${traffic()}</div>`+exitPanel()+events(),topology,
  ()=>coverageToolbar()+(coverage.tab?coveragePanel():traffic(true)+'<section class="panel">'+panelHead('采样统计','','当前网卡所有应用')+'<div id="stats" class="stats"></div></section><div class="hint">'+icon('info',16)+'悬停曲线或用方向键查看样本。接口累计值由系统维护，网卡重连后可能重置。</div>'),
- ()=>events(true),linux,safety,settings,assetPage,assetPage,insightPage,rulePage,watchPage,proxyPage]
+ ()=>(canSwitch?switchHistoryPane():'')+events(true),linux,safety,settings,assetPage,assetPage,insightPage,rulePage,watchPage,proxyPage]
  $('main').innerHTML=`<div class="wrap p${page}">${heading()}${banner()}${pagesHtml[page]()}</div>`
  $('main').scrollTop=reset?0:saved
  connectors()
@@ -5404,12 +5613,12 @@ function close(){
  if($('modal').open)$('modal').close()
  if(modalKind==='lineReview')$('modal').replaceChildren()
  modalKind=''
- if(watch.dirty){watch.dirty=false;if([2,3,4,5,9,11,12].includes(page))draw()}
+ if(watch.dirty){watch.dirty=false;if([2,3,4,5,9,11,12].includes(page)||page===0&&liveFull())draw()}
  if(oldFocus)document.querySelector('[data-act="'+oldFocus+'"]')?.focus()
 }
 function adapter(){
  if(!state)return
- dialog('adapter','网卡详情',kv('接口名称',esc(state.name))+
+ dialog('adapter','网卡详情',(liveFull()&&pathIssue()?'<p class="notice">'+esc(pathIssue())+'</p>':'')+kv('接口名称',esc(state.name))+
  kv('接口类型',state.hardware?'物理接口':'虚拟接口')+kv('IPv4 地址',ip(state.ip)+'/'+state.prefix)+kv('地址来源',state.manual?'静态配置':'自动 / 其他')+
  kv('默认网关',list(state.active.map(r=>r.gateway)))+kv('DNS 顺序',list(state.dns))+kv('IPv6 网关',list(state.v6Gateway))+kv('IPv6 DNS',list(state.v6Dns))+
  kv('接口标识',hide?'已隐藏':esc(state.guid))+'<p>状态来自最近一次系统读取。IPv6 仅展示。</p>')
@@ -5461,6 +5670,9 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(liveFull()&&(/^(drill|startDrill|keepDrill|undoDrill|preview)/.test(k)))return
+ if(k.startsWith('sw:'))return switchAction(k.slice(3))
+ if(switchBusy&&!k.startsWith('page')&&!['min','max','close','drag','dismiss'].includes(k))return
  if(k.startsWith('policy:'))return trialPanelAction(k.slice(7))
  if(k.startsWith('insight:'))return insightAction(k.slice(8))
  if(k.startsWith('cover:'))return coverageAction(k.slice(6))
@@ -5497,9 +5709,8 @@ function act(k){
  case 'drillExport':exportDrillReport();break
  case 'drillClear':if(!exerciseState&&drillHistory.length)dialog('drillClear','清空演练报告','<p>清空本次会话中保留的演练报告。已导出的文件和运维日志不受影响。</p>',button('drillPurge','确认清空','','dangerText'));break
  case 'drillPurge':if(modalKind==='drillClear'){drillHistory.length=0;close();draw()};break
- case 'openSwitcher':if(!demo&&canSwitch&&!loading&&!modalKind)send('openSwitcher');break
  case 'min':case 'max':case 'close':send(k);break
- case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;invalidatePresence();coverageReset();proxyUpdate(null,true);gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
+ case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;exitPair=null;invalidatePresence();coverageReset();proxyUpdate(null,true);gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
  case 'hide':hide=!hide;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
@@ -5519,11 +5730,17 @@ function act(k){
  case 'clearLog':
   dialog('clear','清空本次记录','<p>只能清空当前会话的运维日志，保留本机配置和救援快照。</p>',button('clear','清空记录','','primary'));break
  case 'clear':log=[];close();draw();break
- case 'keys':dialog('keys','快捷键',kv('刷新配置','Ctrl + R')+kv('检测入口','Ctrl + Shift + T')+kv('方案预检','Alt + 1 / 2')+kv('关闭弹窗','Esc')+kv('查看流量采样','← / →'));break
+ case 'keys':dialog('keys','快捷键',kv('刷新配置','Ctrl + R')+kv('检测入口','Ctrl + Shift + T')+(liveFull()?'':kv('方案预检','Alt + 1 / 2'))+kv('关闭弹窗','Esc')+kv('查看流量采样','← / →'));break
  }
 }
 function receive(m){
  switch(m.kind){
+ case 'switchBusy':if(canSwitch){switchBusy=true;exitPair=null;exitBusy=false;draw();toast('等待管理员确认及保护复核…')}break
+ case 'switchStatus':if(canSwitch){switchData=m;if([0,3,6].includes(page))draw()}break
+ case 'switchNotice':if(canSwitch)toast(m.text);break
+ case 'switchResult':if(canSwitch){switchBusy=false;switchMessage=m.text;note(m.text,m.ok?'通过':'警告');draw();toast(m.text)}break
+ case 'exitBusy':if(liveFull()){exitBusy=m.busy;if(exitBusy)exitPair=null;if(page===0)draw()}break
+ case 'switchExits':if(liveFull()&&m.revision===revision&&!loading&&!switchBusy){exitPair=[m.domestic,m.international];if(page===0)draw()}break
  case 'windowHidden':invalidateLineReview('closed');break
  case 'watch':case 'watchArchive':case 'watchAge':case 'watchNotify':case 'watchOpen':watchMessage(m);break
  case 'presence':receivePresence(m);break
@@ -5532,13 +5749,13 @@ function receive(m){
  case 'gateway':
   gatewayBusy=false
   gatewaySample=m.revision===revision&&m.result&&reference[0]==='match'?{...m.result,at:Date.now()}:null
-  proxyUpdate(gatewaySample)
+  proxyUpdate(gatewaySample,false,m.labels)
   if(gatewaySample){
    recordHealth(gatewaySample,gatewaySample.at)
    coverageRecord(1,gatewaySample,gatewaySample.at)
   }
   if(gatewaySample)note('网关联查 · '+gatewayStatus(gatewaySample)[0],gatewayStatus(gatewaySample)[1]==='teal'?'通过':'警告')
-  if(page===4||page===12||page===2&&coverage.tab)draw()
+  if(page===0&&liveFull()||page===4||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
  case 'connections':
@@ -5558,9 +5775,9 @@ function receive(m){
  case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','ruleTrialSample','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
-  canSwitch=!demo&&m.canSwitch===true;header()
+  canSwitch=!demo&&m.canSwitch===true;hasProfiles=m.hasProfiles??m.plans?.every(Boolean);exitPair=null;exitBusy=false;switchMessage='';header()
   resetInsights()
-  observation=null;gatewaySample=null;gatewayBusy=false;watchReset();coverageReset();proxyUpdate(null,true);invalidatePresence()
+  observation=null;gatewaySample=null;gatewayBusy=false;if(!m.keepWatches)watchReset();coverageReset();proxyUpdate(null,true);invalidatePresence()
   reference=m.reference||['unset','unset','unset']
   const changed=!state||!m.state||state.guid!==m.state.guid||state.ip!==m.state.ip
   if(changed||!m.saved){samples=[];service=null;health=null;paused=false}
@@ -5570,7 +5787,7 @@ function receive(m){
   stamp=state?Date.now():0;snapshot=m.snapshot||'';readingError=false
   note(state?'网卡配置读取完成':'默认接口读取失败',state?'通过':'警告')
   if(state)note(which()>=0?'当前网关与 DNS 匹配「'+path()+'」':'当前配置尚未匹配已保存方案')
-  if(m.info){note(m.info,'警告');toast(m.info)}
+  if(m.info){note(m.info,liveFull()&&state?'信息':'警告');if(!liveFull())toast(m.info)}
   if(m.saved)toast('方案已保存，未改动网络')
   draw();break
  }
@@ -5599,7 +5816,7 @@ document.addEventListener('keydown',e=>{
  if($('modal').open)return
  if(e.ctrlKey&&e.key.toLowerCase()==='r'){e.preventDefault();act('refresh')}
  if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();act('probe')}
- if(e.altKey&&['1','2'].includes(e.key)){
+ if(!liveFull()&&e.altKey&&['1','2'].includes(e.key)){
   e.preventDefault()
   let i=Number(e.key)-1
   if(state&&!loading){if(match(plans[i]))toast('此方案已与当前配置一致');else if(problem)toast(problem);else act(plans[i]?'preview'+i:'edit'+i)}

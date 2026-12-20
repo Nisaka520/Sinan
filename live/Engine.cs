@@ -62,7 +62,8 @@ public sealed class State {
             s.connected&&s.hardware&&s.manual&&registration==s.registration;
     }
     public bool V6Same(State s){
-        return v6Dns.SequenceEqual(s.v6Dns)&&v6Gateway.SequenceEqual(s.v6Gateway);
+        // IPv6 resolvers are observed only. IPv6 route changes still fence every write.
+        return v6Gateway.SequenceEqual(s.v6Gateway);
     }
     public bool Same(State s){
         return Bound(s)&&s.Problem()==null&&V6Same(s)&&active[0].metric==s.active[0].metric&&Current().Same(s.Current());

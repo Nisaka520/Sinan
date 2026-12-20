@@ -26,9 +26,18 @@ function Get-NetAdapter {[pscustomobject]@{ifIndex=7;InterfaceGuid='fixture';Sta
 function Get-NetRoute {
     $metric=if(($stage -eq 'Armed' -and $case -ne 'unchanged') -or $case -eq 'drift'){2}else{1}
     [pscustomobject]@{DestinationPrefix='0.0.0.0/0';NextHop='fixture';RouteMetric=$metric}
+    $gateway=if($case -eq 'v6-route'){'fe80::2'}else{'fe80::1'}
+    [pscustomobject]@{DestinationPrefix='::/0';NextHop=$gateway;RouteMetric=1}
 }
 function Get-NetIPAddress {}
-function Get-DnsClientServerAddress {}
+function Get-DnsClientServerAddress($InterfaceIndex,$AddressFamily){
+    $v4=if($case -eq 'v4-order'){'192.0.2.2','192.0.2.1'}else{'192.0.2.1','192.0.2.2'}
+    [pscustomobject]@{AddressFamily=2;ServerAddresses=$v4}
+    if($AddressFamily -ne 'IPv4'){
+        $v6=if($case -eq 'v6-dns'){'2001:db8::2'}else{'2001:db8::1'}
+        [pscustomobject]@{AddressFamily=23;ServerAddresses=@($v6)}
+    }
+}
 function Get-NetIPInterface {}
 function Get-NetAdapterBinding {@{Enabled=$true}}
 function Get-Item($LiteralPath){
@@ -67,6 +76,9 @@ try{
     }
     Check-Phase Armed ready 0
     Check-Phase After restored 0
+    Check-Phase After v6-dns 0
+    Check-Phase After v4-order 2
+    Check-Phase After v6-route 2
     foreach($case in 'original','missing','wrong-id','other-run','same-boot','old-created','old-modified','drift','task','machine','user'){
         Check-Phase After $case 2
     }

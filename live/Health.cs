@@ -124,9 +124,9 @@ internal sealed class SafetyInfo:ScreenBase {
         LabelAt("断网保护",25,17,336,36,16,White,true);
         LabelAt(BuildPolicy.CanChange?"受保护的实机切换":"开发保护已锁定  /  禁止网络写入",362,19,321,32,10,Amber,true);
         LabelAt("01    切换前",25,76,150,31,11,White,true);
-        LabelAt("确认快照已保存，www.baidu.com 可达。失败即停止。",170,76,514,31,10,Dim);
+        LabelAt("核对快照，默认检测国内 HTTPS。应急直连可跳过切前外网检测。",170,76,514,31,10,Dim);
         LabelAt("02    切换后",25,119,150,31,11,White,true);
-        LabelAt("回读配置后计时 20 秒。连续两次通过才可保留，两次失败即回退。",170,119,515,31,10,Dim);
+        LabelAt("回读后保护 20 秒。连续两次通过才可保留，连续两次失败即回退。",170,119,515,31,10,Dim);
         LabelAt("03    失去连接",25,162,150,31,11,White,true);
         LabelAt("超时或退出时回退。意外重启会由临时系统任务核对未确认的变更。",170,162,515,31,10,Dim);
         LabelAt("分流后额外检查的入口",25,222,355,27,10,White,true);

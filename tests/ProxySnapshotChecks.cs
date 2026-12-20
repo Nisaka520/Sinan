@@ -19,9 +19,23 @@ internal sealed partial class ConsoleHost {
             result.nodes[0].type=="hysteria2"&&result.nodes[0].delay==66&&result.nodes[0].age==29&&result.nodes[0].alive==true&&
             result.nodes[1].delay==null&&result.nodes[1].age==10&&result.nodes[1].alive==false&&
             result.nodes[2].alive==null&&result.nodes[3].alive==true&&result.nodes[3].delay==null,"historical delay and alive flags");
+        ParseLabels(result,"labels=57uELTAt8J-nrQ,,,,,|-");
+        RequireTest(result.groups[0].label=="组-0-🧭"&&result.nodes[0].active==null,"UTF-8 names across Unicode versions");
+        ParseLabels(result,"labels=R3JvdXAtU2FtcGxlLUEmQg,,SlAtTm9kZS1PJ0JyaWVuICYgQg,,,|8,3,0,0");
+        RequireTest(result.groups[0].label=="Group-Sample-A&B"&&result.nodes[0].label=="JP-Node-O'Brien & B","ampersand and apostrophe labels");
+        var hidden=new JavaScriptSerializer().Serialize(result);
+        RequireTest(!hidden.Contains("Group-Sample")&&!hidden.Contains("JP-Node")&&!hidden.Contains("label"),"names with punctuation stay out of JSON");
+        ParseLabels(result,"labels=UFJPWFk,QVVUTw,SlAtTm9kZS1B,SlAtTm9kZS1C,,|8,3,0,0");
+        RequireTest(result.groups[0].label=="PROXY"&&result.groups[1].label=="AUTO"&&result.nodes[0].label=="JP-Node-A"&&
+            result.nodes[1].label=="JP-Node-B"&&result.nodes[1].active==3,"display-only names and counts");
+        foreach(var bad in new[]{"_w","QQ=","QQ!","QR","Cg","PGI-","Ig","Pg",new String('A',66)})
+            Reject(()=>ParseLabels(result,"labels="+bad+",,,,,|8,3,0,0"));
+        foreach(var bad in new[]{"labels=,|-","labels=,,,,,|1","labels=,,,,,|1,2,0,-1","labels=,,,,,|9999999,0,0,0"})
+            Reject(()=>ParseLabels(result,bad));
         string json=new JavaScriptSerializer().Serialize(result);
         RequireTest(json.Contains("\"totalGroups\":2")&&json.Contains("\"now\":\"g2\"")&&json.Contains("\"delay\":null"),"public anonymous JSON schema");
 
+        RequireTest(!json.Contains("JP-Node")&&!json.Contains("PROXY")&&!json.Contains("label"),"default serialization strips names");
         var cappedGroups=Enumerable.Repeat("selector,,0",12);
         var cappedNodes=Enumerable.Repeat("gostrelay,1,65534,2147483647",48);
         var cap=ParseProxySnapshot("proxy=800,900|"+String.Join(";",cappedGroups)+"|"+String.Join(";",cappedNodes));

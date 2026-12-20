@@ -57,9 +57,11 @@ static class BootChecks {
         new SwitchTransaction(job,initial).Apply();
         var after=Data.Encode(initial.value);
         var reboot=new Fake{value=Data.Decode<State>(after)};
+        reboot.value.v6Dns=new string[0];
         Check(Restore(opened,reboot)==BootResult.Restored&&job.before.Same(reboot.value),"boot-only cold restore");
+        reboot.value.v6Dns=new[]{"2001:db8::2"};
         Check(Restore(opened,reboot)==BootResult.Original,"repeat is not restore evidence");
-        Console.WriteLine("PASS boot-only handshake exit, cold restore and original classification");
+        Console.WriteLine("PASS boot-only handshake exit, v6Dns drift cold restore and original classification");
         int oldIndex=opened.change.before.index;
         string stamp=Recovery.Stamp(opened.change);
         var moved=new Fake{value=Data.Decode<State>(after)};
@@ -91,15 +93,16 @@ static class BootChecks {
         opened.created=DateTime.UtcNow.AddDays(-2).Ticks;
         Check(Restore(opened,keep)==BootResult.Expired&&keep.writes==0,"expired snapshot");
         opened.created=now;
-        foreach(var conflict in new[]{"dns","v6","gateway","metric","adapter"}){
+        var conflicts=Fake.Conflicts();
+        conflicts.Add("reordered DNS",s=>s.dns=s.dns.Reverse().ToArray());
+        conflicts.Add("partial DNS",s=>s.dns=s.dns.Take(1).ToArray());
+        foreach(var conflict in conflicts){
             var link=new Fake{value=Data.Decode<State>(after)};
-            if(conflict=="dns")link.value.dns=new[]{"192.0.2.221"};
-            if(conflict=="v6")link.value.v6Gateway=new[]{"fe80::abc"};
-            if(conflict=="gateway")link.value.active[0].gateway="192.0.2.222";
-            if(conflict=="metric")link.value.active[0].metric++;
-            if(conflict=="adapter")link.value.guid=Guid.NewGuid().ToString();
-            Check(Restore(opened,link)==BootResult.Conflict&&link.writes==0,"external change: "+conflict);
+            link.value.v6Dns=new[]{"2001:db8::66"};
+            conflict.Value(link.value);
+            Check(Restore(opened,link)==BootResult.Conflict&&link.writes==0,"external change: "+conflict.Key);
         }
+        Console.WriteLine("PASS cold recovery refused "+conflicts.Count+" protected changes despite v6Dns drift");
         var late=new Fake{value=Data.Decode<State>(after)};
         var settling=new Fake{value=Data.Decode<State>(after)};
         settling.value.staticDns=false;
@@ -132,20 +135,24 @@ static class BootChecks {
         }finally{File.Delete(file);}
         Console.WriteLine("PASS sealed boot snapshot, cold process, interrupted routes, stale state, disarm, late adapter and external changes");
     }
-    internal static bool Confirm(Change job,bool accept,bool emergency=false){
-        using(var form=new Confirmation(job)){
+    internal static bool Confirm(Change job,bool accept,bool emergency=false,bool trusted=false,bool autoKeep=false){
+        using(var form=new Confirmation(job,null,trusted,autoKeep)){
             form.ShowInTaskbar=false;form.Opacity=0;
             var submit=form.Controls.OfType<Button>().Single(b=>b.Text=="确认应用");
             var cancel=form.Controls.OfType<Button>().Single(b=>b.Text=="取消");
             var boxes=form.Controls.OfType<CheckBox>();
-            var box=boxes.Single(b=>b.Name!="offlineDirect");
+            var box=boxes.SingleOrDefault(b=>b.Name!="offlineDirect");
+            Check((box==null)==trusted,"mandatory checkbox scope");
+            Check(form.Controls.OfType<Label>().Any(l=>l.Text.Contains("已核对为已保存方案"))==trusted,"trusted indicator");
+            Check(form.Controls.OfType<Label>().Any(l=>l.Text.Contains("已开启自动保留"))==(trusted&&autoKeep),"automatic notice");
             var option=boxes.SingleOrDefault(b=>b.Name=="offlineDirect");
             Check((option!=null)==job.direct&&!job.allowOfflineDirect&&(option==null||!option.Checked),"emergency must be opt-in");
             form.Shown+=delegate{
                 form.BeginInvoke((Action)delegate{
-                    if(submit.Enabled||box.Checked){form.DialogResult=DialogResult.Abort;return;}
+                    if(form.ActiveControl!=cancel||submit.Enabled!=trusted||(!trusted&&box.Checked)){form.DialogResult=DialogResult.Abort;return;}
                     if(!accept){cancel.PerformClick();return;}
                     if(emergency)option.Checked=true;
+                    if(trusted){submit.PerformClick();return;}
                     if(submit.Enabled){form.DialogResult=DialogResult.Abort;return;}
                     box.Checked=true;
                     if(!submit.Enabled){form.DialogResult=DialogResult.Abort;return;}

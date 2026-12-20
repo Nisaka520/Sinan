@@ -9,6 +9,12 @@ internal sealed partial class ConsoleHost {
         RequireTest(GatewayResult(sys+report,3,1,"012").apps[2].missing==1,"wire classification");
         RequireTest(GatewayResult(sys+"audit=empty\nproxy=0,0||\napps=",0,1,"").proxy!=null,"no TCP with proxy state");
         RequireTest(GatewayResult(sys+"audit=missing\nproxy=-\napps=",1,1,"1").apps==null,"missing Python");
+        var legacy=sys+report+"|1,1,0\nbytes=2048,4194304;0,8192;-\nudp=1,2,0,1";
+        RequireTest(GatewayResult(legacy,3,1,"012").proxy.nodes[0].active==null,"legacy 12 lines");
+        var named=GatewayResult(legacy+"\nlabels=UFJPWFk,SlAtTm9kZS1B|4",3,1,"012");
+        RequireTest(DisplayLabels(named)[1]=="JP-Node-A"&&named.proxy.nodes[0].active==4,"extended protocol");
+        foreach(var bad in new[]{"labels=,|4\nextra","labels=U,|4","labels=,,|4",new string('X',8192)})
+            Reject(()=>GatewayResult(legacy+"\n"+bad,3,1,"012"));
         var linked=GatewayResult(sys+report+"|1,1,0",3,1,"002").apps;
         RequireTest(linked[0].groupRoutes[0].proxy==2&&linked[0].linked==2&&linked[2].linked==0,"group evidence");
         var nested=ParseAppRoutes("000012","apps=PDruPm|3,2,1,3,0,0",new[]{2,1,1,1,1,3,0,0,2,1},null,2);
@@ -31,6 +37,7 @@ internal sealed partial class ConsoleHost {
             await Expect("gatewayReady() && page===12");
             await core.ExecuteScriptAsync("act('gateway')");
             await Expect("proxyView.current?.proxy?.groups[0].now==='n1' && proxyView.history.length===1 && document.querySelectorAll('[data-member]').length===2");
+            await Expect("nodeLabels.get('n1')==='JP-Node-A' && proxyView.current.proxy.nodes[0].active===8 && !JSON.stringify(gatewaySample).includes('JP-Node')");
             await Expect("document.querySelector('.groupUsage').innerText.includes('本组关联 · 2 条 TCP') && !('groupRoutes' in proxyView.history[0].apps[0])");
             await core.ExecuteScriptAsync("act('lineReview:g1:n2')");
             await Expect("modalKind==='lineReview' && $('modal').innerText.includes('111 ms') && $('modal').innerText.includes('32 ms')");

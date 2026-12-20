@@ -113,7 +113,18 @@ internal sealed partial class ConsoleHost {
         tray.Text=primary==null?(active?"司南 · 正在采样":Text):"司南 · "+primary.title;
         try{tray.Icon=active||primary!=null?WatchIcon(primary==null?"idle":primary.level):Icon;}
         catch{tray.Icon=Icon;}
+#if SWITCH
+        if(primary==null&&!active){
+            int slot=state==null||state.Problem()!=null?-1:Array.FindIndex(plans,p=>p!=null&&p.Same(state.Current()));
+            tray.Text="司南 · "+(hasPending?"待核对快照":slot==0?"主路由直连":slot==1?"小主机分流":"网络管理中心");
+            tray.Icon=WatchIcon(hasPending?"bad":slot==0?"ok":slot==1?"warn":"idle");
+        }
+#if !DECKTEST
+        tray.Visible=true;
+#endif
+#else
         tray.Visible=minimize||active||primary!=null;
+#endif
     }
     bool ShouldNotify(string source,WatchFinding previous,WatchFinding current,long now){
         if(!notifyWatch||current==null||!current.Alert||previous!=null&&previous.code==current.code)return false;
@@ -147,8 +158,11 @@ internal sealed partial class ConsoleHost {
             }catch{ /* The in-app event stays visible if the OS blocks notifications. */ }
 #endif
         }
-        Emit(new{kind="watch",source,stage,revision,interval=local?localPeriod:gatewayPeriod,
-            notify=notifyWatch,when,finding,sample});
+        Emit(WatchMessage(source,stage,revision,local?localPeriod:gatewayPeriod,notifyWatch,when,finding,sample));
+    }
+    static object WatchMessage(string source,string stage,int revision,int interval,bool notify,long when,WatchFinding finding,object sample){
+        if(source=="gateway")sample=sample as GatewayReadingData;
+        return new{kind="watch",source,stage,revision,interval,notify,when,finding,sample,labels=DisplayLabels(sample)};
     }
     void OnGatewayWatch(string stage,object result){
         if(watchDisposed)return;

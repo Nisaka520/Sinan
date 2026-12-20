@@ -21,6 +21,8 @@ internal sealed class LocalDb:IDisposable {
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport(Lib,ExactSpelling=true,CharSet=CharSet.Unicode)] static extern int sqlite3_open16(string path,out IntPtr db);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport(Lib,ExactSpelling=true)] static extern int sqlite3_open_v2(byte[] path,out IntPtr db,int flags,IntPtr vfs);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport(Lib,ExactSpelling=true)] static extern int sqlite3_close(IntPtr db);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport(Lib,ExactSpelling=true)] static extern int sqlite3_busy_timeout(IntPtr db,int ms);
@@ -40,9 +42,16 @@ internal sealed class LocalDb:IDisposable {
     static void Ok(int code){
         if(code!=0)throw new IOException("SQLite "+code);
     }
-    internal LocalDb(string path){
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
+    internal LocalDb(string path,bool readOnly=false){
         try{
+            if(readOnly){
+                const int SQLITE_OPEN_READONLY=1;
+                Ok(sqlite3_open_v2(Encoding.UTF8.GetBytes(path+"\0"),out handle,SQLITE_OPEN_READONLY,IntPtr.Zero));
+                Run("PRAGMA trusted_schema=OFF");
+                if(Run("PRAGMA user_version")[0][0]!="1")throw new InventoryIssue("设备库版本不兼容。");
+                return;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             Ok(sqlite3_open16(path,out handle));
             Ok(sqlite3_busy_timeout(handle,1400));
             Run("PRAGMA trusted_schema=OFF");
@@ -107,6 +116,20 @@ internal sealed partial class Catalog:IDisposable {
     static readonly Regex dnsName=new Regex(@"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex secrets=new Regex(@"PRIVATE KEY-----|(?:password|passwd|secret|token|api[_-]?key|密码|私钥)\s*[:=：]|://|Bearer\s+[\w-]{8,}",RegexOptions.IgnoreCase);
     internal Catalog(string path){db=new LocalDb(path);}
+    Catalog(LocalDb reader){db=reader;}
+    internal static LinuxProfile GatewayIdentity(string path,string gateway){
+        if(!File.Exists(path))return null;
+        using(var catalog=new Catalog(new LocalDb(path,true))){
+            // Keep the asset, binding and identity in the same read transaction.
+            catalog.db.Run("BEGIN");
+            try{
+                var b=catalog.Load();
+                var matches=b.records.Values.Where(a=>!a.archived&&a.host==gateway).ToArray();
+                if(matches.Length!=1||!b.credentials.Contains(matches[0].id))return null;
+                return catalog.Identity(matches[0]);
+            }finally{catalog.db.Run("ROLLBACK");}
+        }
+    }
     internal static void Check(bool ok,string why){if(!ok)throw new InventoryIssue(why);}
     internal static bool IsId(string id){Guid g;return Guid.TryParseExact(id,"N",out g)&&g.ToString("N")==id;}
     internal static string Address(string value){

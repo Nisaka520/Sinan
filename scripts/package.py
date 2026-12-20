@@ -10,17 +10,17 @@ import sys
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.36.1'
+out=dist/'release'/'0.38.0'
 out.mkdir(exist_ok=True,parents=True)
 demo='Sinan-0.3.0-Offline-x64.zip'
-live='Sinan-Developer-0.6.0-x64.zip'
-rescue='Sinan-Rescue-0.6.0-x64.zip'
+live='Sinan-Developer-0.38.0-x64.zip'
+rescue='Sinan-Rescue-0.38.0-x64.zip'
 linux='Sinan-Linux-Guard-0.5.0.zip'
-source='Sinan-0.36.1-Source.zip'
-console='Sinan-Console-0.36.1-x64.zip'
-preview='Sinan-0.36.1.html'
+source='Sinan-0.38.0-Source.zip'
+console='Sinan-Console-0.38.0-x64.zip'
+preview='Sinan-0.38.0.html'
 page='Sinan-0.3.0.html'
-switch='Sinan-Switch-0.36.1-x64.zip'
+switch='Sinan-Switch-0.38.0-x64.zip'
 with_switcher='--with-switcher' in sys.argv
 if not with_switcher and (out/switch).exists():
     raise RuntimeError('Existing switch bundle in this directory, rebuild with --with-switcher or move that bundle first')
@@ -53,9 +53,19 @@ demos=['RouteDeck.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2
 archive(demo,[(dist/'Windows'/f,f) for f in demos]+[('desktop/演练说明.md','演练说明.md')])
 developer=dist/'Live'/'RouteDeck.Live.exe'
 emergency=dist/'Rescue'/'RouteDeck.Rescue.exe'
+def check_console(path,integrated):
+    raw=path.read_bytes().lower()
+    prohibited=['netsh','runas','--commit','--repair','--recover']
+    commands=['--switch-direct','--switch-split','--switch-restore']
+    if not integrated:prohibited+=commands+['Sinan.Switch.exe']
+    if any(s.lower().encode(enc) in raw for s in prohibited for enc in ('ascii','utf-16-le')):
+        raise RuntimeError('Unexpected privileged command in '+str(path))
+    if integrated and not all(s.encode('utf-16-le') in raw for s in commands):
+        raise RuntimeError('Incomplete fixed action set')
 def literal(path,pattern):
     return pattern.encode('utf-16-le') in path.read_bytes()
 exe=dist/'Console'/'RouteDeck.Console.exe'
+check_console(exe,False)
 embedded=Path('work/console.html').read_bytes()
 fixture=(dist/'RouteDeck-Console.html').read_bytes()
 if embedded not in exe.read_bytes() or b'192.0.2.' in embedded or b'window.sampleDeck=(()' in embedded or b'window.assetSample=' in embedded or b'window.sampleProxy=' in embedded or b'window.coverageExample=' in embedded or b'window.insightExample=' in embedded:
@@ -73,7 +83,7 @@ runtime=[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]
 template=Path('scripts/Setup.ps1').read_text(encoding='utf-8-sig')
 hashes=','.join("'"+sha256(p.read_bytes()).hexdigest()+"'" for p,_ in runtime)
 setup=Path('work/Setup.ps1')
-assert "$release='0.36.1'" in template and template.count('@() # PACKAGE_HASHES')==1
+assert "$release='0.38.0'" in template and template.count('@() # PACKAGE_HASHES')==1
 setup.write_text(template.replace('@() # PACKAGE_HASHES','@('+hashes+')'),encoding='utf-8-sig')
 archive(console,runtime+[(setup,'Setup.ps1')]+
         [(f,f) for f in lab]+
@@ -94,20 +104,21 @@ if with_switcher:
     folder=dist/'Switch'
     launcher=folder/'RouteDeck.Console.exe'
     helper=folder/'Sinan.Switch.exe'
+    check_console(launcher,True)
     digest=sha256(helper.read_bytes()).hexdigest().upper().encode()
     if digest not in launcher.read_bytes() or embedded not in launcher.read_bytes():
         raise RuntimeError('Switch companion or page does not match the host')
-    if not literal(launcher,'Sinan.Switch.exe') or any(literal(launcher,k) for k in ['runas','netsh.exe','--commit']):
+    if not literal(launcher,'Sinan.Switch.exe') or any(literal(launcher,k) for k in ['runas','netsh.exe','--commit','--repair','--recover']):
         raise RuntimeError('Unexpected switch host privileges')
-    if not all(literal(helper,k) for k in ('netsh.exe','--commit','--repair','/flushdns','--review-direct','--review-split')):
+    if not all(literal(helper,k) for k in ('netsh.exe','--commit','--repair','/flushdns','--switch-direct','--switch-split','--switch-restore')):
         raise RuntimeError('Wrong switch companion')
     if (Path('work')/'Sinan.Recovery.exe').read_bytes() not in helper.read_bytes():raise RuntimeError('Recovery resource mismatch')
     if (folder/'Sinan.Switch.exe.config').read_bytes()!=Path('scripts/acceptance.exe.config').read_bytes():
         raise RuntimeError('Switch runtime config mismatch')
     archive(switch,[(launcher,launcher.name),(helper,helper.name),(folder/'Sinan.Switch.exe.config','Sinan.Switch.exe.config'),(emergency,emergency.name)]+
             [(folder/f,f) for f in demos[1:]]+
-            [('live/切换版.md','先读我-网络切换器.md'),('断网自救.md','断网自救.md')])
-include=['scripts/boot-evidence.ps1','tests/boot-evidence.ps1','live/BootRecovery.cs','tests/BootChecks.cs','tests/LocalAcceptance.cs','scripts/acceptance.exe.config','scripts/accept-local.ps1','scripts/build-acceptance.ps1','scripts/实机验收说明.md','live/SwitchTools.cs','live/切换版.md','console/SwitchLauncher.cs','tests/switch.ps1','tests/switch_ui.py','README.md','docs/console.png','项目进度.md','验收记录.md','package.json','.gitignore','.gitattributes',
+            [('live/切换版.md','先读我-司南网络管理中心.md'),('断网自救.md','断网自救.md')])
+include=['tests/SwitchConsoleChecks.cs','live/DirectSwitch.cs','scripts/boot-evidence.ps1','tests/boot-evidence.ps1','live/BootRecovery.cs','live/SwitchPrefs.cs','live/SwitchHistory.cs','tests/BootChecks.cs','tests/LocalAcceptance.cs','scripts/acceptance.exe.config','scripts/accept-local.ps1','scripts/build-acceptance.ps1','scripts/实机验收说明.md','live/SwitchTools.cs','live/切换版.md','console/SwitchLauncher.cs','tests/switch.ps1','tests/switch_ui.py','README.md','docs/console.png','项目进度.md','验收记录.md','package.json','.gitignore','.gitattributes',
  'assets/mark.svg','assets/preview.ico','desktop/RouteDeck.cs','desktop/Guard.cs','desktop/演练说明.md',
  'live/Engine.cs','live/Inspect.ps1','live/Main.cs','live/Monitor.cs','live/Vault.cs','live/WindowsLink.cs',
  'live/Worker.cs','live/Preview.cs','live/Status.sh','live/HostProbe.cs','live/LinuxStatus.cs','live/使用说明.md','scripts/bundle.ps1','scripts/desktop.ps1','scripts/icon.py',

@@ -163,7 +163,7 @@ const lineTypeLabels={
 }
 const lineTypeLabel=type=>Object.hasOwn(lineTypeLabels,type)?lineTypeLabels[type]:lineProxyTypes.has(type)?type.toUpperCase():'待核实'
 function lineReviewCard(title,selection){
- const alias=id=>esc(id?proxyAlias(id):'未读取')
+ const alias=id=>id?proxyAlias(id):'未读取'
  const measured=selection.delay===null?'未读取':selection.delay+' ms'
  const elapsed=selection.age===null?'时间未知':Math.floor(selection.age)+' 秒前'
  const health=selection.alive===false?'快照标记为失活':selection.alive!==true?'状态待核实':
@@ -251,28 +251,29 @@ function openLineReview(groupId,candidateId){
   return choice.age!=null&&choice.age<=lineAgeLimit&&node?.delay?sample.at+(lineAgeLimit-node.age)*1000+1:Infinity
  }))
  const safety=lineSafetyRows(evidence)
- lineReview={...evidence,sample,groupId,candidateId,expiry,masked:hide,safety}
+ const reviewOnly=typeof liveFull==='function'&&liveFull()
+ lineReview={reviewOnly,...evidence,sample,groupId,candidateId,expiry,masked:hide,safety}
  const tone=plan.blocked?'red':plan.review?'amber':'teal'
- const groups=preflight.dependents.map(id=>esc(proxyAlias(id))).join('、')
+ const groups=preflight.dependents.map(proxyAlias).join('、')
  const guard=preflight.reasons.some(x=>['interface','path','pending'].includes(x.code))
  const list=items=>`<ul>${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`
  const reasons=preflight.reasons.slice().sort((a,b)=>Number(b.level==='blocked')-Number(a.level==='blocked')).map(r=>r.text)
- if(!plan.original)reasons.unshift('当前选择未知，无法模拟回退。')
+ if(!plan.original)reasons.unshift(reviewOnly?'当前选择未知，请重新读取线路。':'当前选择未知，无法模拟回退。')
  if(core.observedBlocked)reasons.unshift('核心应用已观察到直连或拒绝。')
  if(core.draftBlocked)reasons.unshift(draft?'草稿未保护全部核心应用，请先在策略验证中核对。':'草稿不可读，无法核实代理要求。')
  const policy=draft&&!hide&&core.draftBlocked?button('lineReview:policy','策略验证','branch','textBtn'):''
- dialog('lineReview','线路切换风险预检',`<div class="lineReview">
-  <div class="lineReviewHead"><div><strong>${esc(proxyAlias(groupId))}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
-   ${tag(plan.blocked?'演练预检未通过':plan.review?'需人工复核':'可离线演练',tone)}</div>
-  ${lineSafetyDetails(safety)}
+ dialog('lineReview',reviewOnly?'线路变更前核对':'线路切换风险预检',`<div class="lineReview">
+  <div class="lineReviewHead"><div><strong>${proxyAlias(groupId)}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
+   ${tag(plan.blocked?(reviewOnly?'核对未通过':'演练预检未通过'):plan.review?'需人工复核':reviewOnly?'核对通过':'可离线演练',tone)}</div>
+  ${lineSafetyDetails(safety,reviewOnly)}
   <div class="lineReviewCompare">${lineReviewCard('当前选择',preflight.current)}${lineReviewCard('候选选择',preflight.candidate)}</div>
   ${groups?`<section><h3>可能受影响的策略组</h3><p>${groups}</p></section>`:''}
   ${lineGroupPanel(sample,groupId,evidence.context.stale)}
   ${lineCoreTable(evidence)}
   ${reasons.length?`<section><h3>预检依据</h3>${list(reasons)}</section>`:''}
-  <p class="lineReviewNote">只读内存快照。演练仅模拟选择和 20 秒回退。${preflight.unverified.map(esc).join('')}</p></div>`,
+  <p class="lineReviewNote">只读内存快照。${reviewOnly?'此处不会更改策略组。':'演练仅模拟选择和 20 秒回退。'}${preflight.unverified.map(esc).join('')}</p></div>`,
   button(guard?'lineReview:guard':'lineReview:health',guard?'查看断网保护':'前往健康中心',guard?'shield':'pulse','textBtn')+
-  policy+button('lineReview:start',plan.blocked?'演练已阻止':'开始离线演练','clock','primary',plan.blocked),button('dismiss','关闭'))
+  policy+(reviewOnly?'':button('lineReview:start',plan.blocked?'演练已阻止':'开始离线演练','clock','primary',plan.blocked)),button('dismiss','关闭'))
  lineReview.timer=setInterval(checkLineReview,500)
 }
 function checkLineReview(){
@@ -323,7 +324,7 @@ function lineReviewAction(key){
    if(currentProfile()!==draft)pickProfile(profiles.list.indexOf(draft))
    go(10);return
   }
-  if(key!=='lineReview:start'||plan.blocked)return
+  if(lineReview.reviewOnly||key!=='lineReview:start'||plan.blocked)return
  }else if(plan.phase!=='waiting'||!['lineReview:confirm','lineReview:cancel','lineReview:simulate'].includes(key))return
  advanceLine(key.slice('lineReview:'.length))
  renderLineDrill()

@@ -22,3 +22,25 @@ try{
     if(!$denied){throw 'Changed companion accepted'}
 }finally{if(Test-Path -LiteralPath $copy){Remove-Item -LiteralPath $copy}}
 Write-Output "PASS portable host version $version, companion digest and tampered copy refusal"
+# Only the isolated test build is executed. It has no native launcher or registry store.
+$native=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($helper))
+if($native.GetType('RouteDeckLive.Dashboard') -or !$native.GetType('RouteDeckLive.NativeSwitchSession')){throw 'Unexpected helper surface'}
+$fixture=(Resolve-Path 'work/Console-Test/IntegratedChecks.exe').Path
+$testAssembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($fixture))
+if($testAssembly.GetType('RouteDeckLive.RunKeyStore') -or !$testAssembly.GetType('RouteDeckLive.ConsoleHost+TestStartup')){throw 'Startup tests are not isolated'}
+$si=New-Object Diagnostics.ProcessStartInfo
+$si.FileName=$fixture
+$si.Arguments='--tray'
+$si.WorkingDirectory=$PWD.Path
+$si.UseShellExecute=$false
+$si.CreateNoWindow=$true
+$proc=[Diagnostics.Process]::Start($si)
+try{
+    if(!$proc.WaitForExit(45000)){
+        if(!$proc.HasExited){$proc.Kill()}
+        throw 'Silent mock host timed out'
+    }
+    if($proc.ExitCode -ne 0){throw "Silent mock host failed $($proc.ExitCode)"}
+    Get-Content -LiteralPath 'work/integrated.log'
+    'PASS silent host disposed and message loop stopped'
+}finally{$proc.Dispose()}

@@ -14,7 +14,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace RouteDeckLive {
 // Only selected fields from the read-only probe and profile store may enter the document.
-// No administrative adapter or elevated worker runs inside WebView. SWITCH can open a verified sibling UI.
+// No administrative adapter or elevated worker runs inside WebView. SWITCH can request one fixed action from the verified sibling.
 internal sealed partial class ConsoleHost:Form {
     readonly WebView2 view=new WebView2();
     readonly NotifyIcon tray=new NotifyIcon();
@@ -30,9 +30,12 @@ internal sealed partial class ConsoleHost:Form {
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr p,int m,IntPtr w,IntPtr l);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
-    ConsoleHost(){
+    readonly bool silent;
+    ApplicationContext hiddenLoop;
+    ConsoleHost(bool silent=false){
+        this.silent=silent;
 #if SWITCH
-        Text="司南 Sinan · 网络切换版";
+        Text="司南网络管理中心";
 #else
         Text="司南 Sinan · 开发保护";
 #endif
@@ -55,20 +58,38 @@ internal sealed partial class ConsoleHost:Form {
         tray.DoubleClick+=delegate{RestoreWindow();};
         menu.Items.Add("打开控制台",null,delegate{RestoreWindow();});
 #if SWITCH
-        menu.Items.Add("网络切换器…",null,async delegate{await OpenSwitcher(-1);});
-        menu.Items.Add("主路由直连…",null,async delegate{await OpenSwitcher(0);});
-        menu.Items.Add("小主机分流…",null,async delegate{await OpenSwitcher(1);});
+        menu.Items.Add("恢复上次配置…",null,async delegate{await RunSwitch(2);});
+        menu.Items.Add("主路由直连…",null,async delegate{await RunSwitch(0);});
+        menu.Items.Add("小主机分流…",null,async delegate{await RunSwitch(1);});
 #endif
         SetUpWatchTray(menu);
-        menu.Items.Add("完全退出",null,delegate{if(!inDialog){exiting=true;Close();}});
+        menu.Items.Add("完全退出",null,delegate{
+            if(inDialog)return;
+            exiting=true;
+            try{Close();}finally{if(silent&&!IsDisposed)Dispose();}
+        });
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
+#if SWITCH
+            if(switching&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;return;}
+#endif
             if(!exiting&&minimize&&e.CloseReason==CloseReason.UserClosing){
                 e.Cancel=true;
                 Emit(new{kind="windowHidden"});
                 Hide();
             }
         };
-        FormClosed+=delegate{timer.Dispose();DisposeWatch();tray.Visible=false;tray.Dispose();menu.Dispose();};
+        // Close() and the outer using scope can both dispose this form.
+        bool cleanedUp=false;
+        Disposed+=delegate{
+            if(cleanedUp)return;
+            cleanedUp=true;
+            try{
+#if SWITCH
+                CancelExitQuery();
+#endif
+                timer.Dispose();DisposeWatch();tray.Visible=false;tray.Dispose();menu.Dispose();
+            }finally{if(hiddenLoop!=null)hiddenLoop.ExitThread();}
+        };
         timer.Tick+=async delegate{await WatchTick();};
         timer.Tick+=async delegate{await Sample();};
 #if DECKTEST
@@ -82,8 +103,24 @@ internal sealed partial class ConsoleHost:Form {
             if(File.Exists(ReferenceFile))File.Delete(ReferenceFile);
         };
         ShowInTaskbar=false;Opacity=0;
+#if SWITCH
+        VisibleChanged+=delegate{wasVisible|=Visible;};
 #endif
-        Shown+=async delegate{try{await Initialize();}catch{Fail("无法加载 WebView2。请完整解压并检查运行时。");}};
+#endif
+        if(!silent)Shown+=async delegate{await LoadView();};
+    }
+    async Task LoadView(){
+        try{await Initialize();}catch{if(!IsDisposed)Fail("无法加载 WebView2。请完整解压并检查运行时。");}
+    }
+    void RunWindow(){
+        if(!silent){Application.Run(this);return;}
+#if !DECKTEST
+        tray.Visible=true;
+#endif
+        var handle=Handle;
+        var webHandle=view.Handle;
+        BeginInvoke((Action)(async delegate{await LoadView();}));
+        using(hiddenLoop=new ApplicationContext())Application.Run(hiddenLoop);
     }
     void RestoreWindow(){
         Show();if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
@@ -112,7 +149,9 @@ internal sealed partial class ConsoleHost:Form {
         var profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RouteDeck","Console","WebView2");
 #endif
         var env=await CoreWebView2Environment.CreateAsync(null,profile);
+        if(IsDisposed)return;
         await view.EnsureCoreWebView2Async(env);
+        if(IsDisposed)return;
         var core=view.CoreWebView2;
         core.Settings.AreDevToolsEnabled=false;
         core.Settings.AreDefaultContextMenusEnabled=false;
@@ -143,7 +182,13 @@ internal sealed partial class ConsoleHost:Form {
             BeginInvoke((Action)(async delegate{try{await Dispatch(cmd);}catch{Error("未能完成操作，请刷新后重试。");}}));
         };
 #if DECKTEST
-        core.NavigationCompleted+=async delegate{try{await TestHost();}catch(Exception e){Fail("selftest "+e.Message);}};
+        core.NavigationCompleted+=async delegate{try{
+#if SWITCH
+            await TestIntegrated();
+#else
+            await TestHost();
+#endif
+            }catch(Exception e){Fail("selftest "+e.Message);}};
 #endif
         using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("console.html")))
             core.NavigateToString(reader.ReadToEnd());
@@ -153,7 +198,7 @@ internal sealed partial class ConsoleHost:Form {
             view.CoreWebView2.PostWebMessageAsJson(json.Serialize(data));
     }
     void Error(string message){Emit(new{kind="error",text=message});}
-    void Config(bool saved,string info){
+    void Config(bool saved,string info,bool keepWatches=false,bool hasProfiles=true){
         var s=state;
         var current=s==null?null:new{s.name,s.index,s.ip,s.prefix,s.guid,s.manual,s.connected,s.hardware,s.dns,s.v6Gateway,s.v6Dns,s.active};
 #if DECKTEST
@@ -164,22 +209,31 @@ internal sealed partial class ConsoleHost:Form {
         var reference=PathReference.Inspect(ReferenceFile,s,plans);
         Emit(new{kind="config",
 #if SWITCH
-            canSwitch=true,
+            canSwitch=true,keepWatches,hasProfiles,
 #endif
             revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot,reference});
+#if SWITCH
+        hasPending=snapshot=="pending";
+        SwitchStatus();
+#endif
     }
-    async Task RefreshData(){
+    async Task RefreshData(bool afterSwitch=false){
         if(loading||probing){Error("当前操作还未完成。");return;}
-        StopAllWatches();
+        State prior=state;
+#if SWITCH
+        CancelExitQuery();
+#endif
+        if(!afterSwitch)StopAllWatches();
         loading=true;
         last=null;samples.Clear();
-        revision++;
+        if(!afterSwitch)revision++;
         string info="";
+        bool hasProfiles=false;
         state=null;plans=new Plan[2];
         try{
 #if DECKTEST && !DECKREAD
             await Task.Delay(20);
-            state=Fake.Fixture();state.name="以太网 2";
+            state=Fake.Fixture();state.name="以太网 2";hasProfiles=true;
             plans=new[]{state.Current(),Plan.Parse("192.0.2.50","192.0.2.50 192.0.2.1")};
 #else
             state=await Task.Run(()=>ReadOnlyProbe.Read(0));
@@ -188,6 +242,7 @@ internal sealed partial class ConsoleHost:Form {
                 if(profile!=null&&profile.adapter==state.guid){
                     state.Verify(profile.direct);state.Verify(profile.split);
                     plans=new[]{profile.direct,profile.split};
+                    hasProfiles=!profile.direct.Same(profile.split);
                 }
 #if SWITCH
                 else if(profile==null&&state.Problem()==null&&!Vault.Exists("pending")){
@@ -197,7 +252,7 @@ internal sealed partial class ConsoleHost:Form {
                             var legacy=SwitchTools.Legacy(state,old);
                             plans=new[]{legacy.direct,legacy.split};
                             info="已识别旧版两条路径，仅供本次核对，尚未保存。";
-                        }catch{info="旧版配置未通过核对，请在切换器中检查两条方案。";}
+                        }catch{info="旧版配置未通过核对，请在本机路径中管理方案。";}
                     }
                 }
 #endif
@@ -205,7 +260,12 @@ internal sealed partial class ConsoleHost:Form {
 #endif
         }catch{info="系统读取失败，未保留上一网卡的状态。";}
         finally{loading=false;}
-        Config(false,info);
+        if(IsDisposed)return;
+        // A gateway monitoring session is pinned to the original route and revision.
+        bool keep=afterSwitch&&prior!=null&&state!=null&&prior.Problem()==null&&prior.Same(state)
+            &&((localPeriod==0&&gatewayPeriod==0)||PathReference.Inspect(ReferenceFile,state,plans)[0]=="match");
+        if(afterSwitch&&!keep){StopAllWatches();revision++;}
+        Config(false,info,keep,hasProfiles);
         if(state!=null&&!IsDisposed){timer.Start();await Sample();}
     }
     static long Ms(DateTime date){return (date.ToUniversalTime().Ticks-621355968000000000L)/10000;}
@@ -260,6 +320,9 @@ internal sealed partial class ConsoleHost:Form {
         Vault.Save("profiles",next);
 #endif
         StopAllWatches();
+#if SWITCH
+        CancelExitQuery();
+#endif
         plans=new[]{next.direct,next.split};revision++;
         Config(true,"");
     }
@@ -271,7 +334,7 @@ internal sealed partial class ConsoleHost:Form {
         }
         if(!ready)return;
 #if SWITCH
-        if(command=="openSwitcher"){await OpenSwitcher(-1);return;}
+        if(command.StartsWith("switch|",StringComparison.Ordinal)){await SwitchDispatch(command);return;}
 #endif
         if(command.StartsWith("watch|",StringComparison.Ordinal)){await WatchDispatch(command);return;}
         if(command=="observe"){await Observe();return;}
@@ -391,17 +454,26 @@ internal sealed partial class ConsoleHost:Form {
         }
     }
     [STAThread] static int Main(string[] args){
-        if(args.Length!=0)return 1;
+        bool silent=false;
+#if SWITCH
+        silent=SwitchTools.IsTray(args);
+#endif
+        if(!silent&&args.Length!=0)return 1;
         try{SetProcessDpiAwarenessContext((IntPtr)(-4));}catch(EntryPointNotFoundException){}
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
 #if DECKTEST
         Environment.ExitCode=3;
-        Application.Run(new ConsoleHost());
+        using(var host=new ConsoleHost(silent)){
+            host.RunWindow();
+#if SWITCH
+            if(!silent||!host.IsDisposed||Application.MessageLoop||host.wasVisible)return 4;
+#endif
+        }
 #else
         bool created;
         using(var m=new System.Threading.Mutex(true,@"Local\RouteDeck.Console.v05",out created)){
-            if(!created){MessageBox.Show("控制台已运行，请查看已有窗口或系统托盘。","司南");return 1;}
-            Application.Run(new ConsoleHost());
+            if(!created){if(silent)return 0;MessageBox.Show("控制台已运行，请查看已有窗口或系统托盘。","司南");return 1;}
+            using(var host=new ConsoleHost(silent))host.RunWindow();
         }
 #endif
         return Environment.ExitCode;

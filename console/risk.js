@@ -3,6 +3,43 @@ let reference=['unset','unset','unset'],riskTab=0
 const pinText={match:'与保护基准一致',gateway:'偏离保护网关',dns:'DNS 顺序偏离基准',adapter:'默认网卡已变化',unknown:'无法核实当前路径',unreadable:'保护基准不可读',unset:'暂未记录保护路径'}
 const noDirect=()=>!demo&&reference[0]!=='unset'
 const currentRoute=()=>state?.active.length===1?{gateway:state.active[0].gateway,dns:state.dns}:null
+// All input is already local. State.Problem() in the host checks the full route,
+// adapter, static IPv4 and ordered DNS invariants. Never probe or relax a guard.
+function pathIssue(){
+ if(!state)return '未能读取默认网卡'
+ if(state.connected===false)return '网卡已断开'
+ if(problem)return problem
+ if(state.manual===false||state.hardware===false)return '仅支持静态 IPv4 物理网卡'
+ if(state.active.length!==1||!state.active[0].gateway)return '请核对 IPv4 默认路由'
+ if(!state.dns.length||new Set(state.dns).size!==state.dns.length)return '请核对 IPv4 DNS'
+ return ''
+}
+function systemCheck(){
+ const status=(value,sub,tone='muted',action='page5',alert='')=>({value,sub,tone,action,alert})
+ if(snapshot==='pending')return status('快照待核对','请先核对原配置','red','rescue','存在待核对的恢复快照，请先核对原配置。')
+ if(loading||switchBusy)return status('正在核对',switchBusy?'等待切换结果':'正在读取网卡')
+ if(!state)return status('读取失败','请检查默认网卡','red','refresh','未能读取默认网卡，请检查连接和默认路由。')
+ if(state.connected===false)return status('网卡已断开','请检查连接后刷新','red','refresh','网卡已断开，请检查连接后刷新。')
+ if(pathIssue())return status('暂不可切换','核对网卡、路由与 DNS','amber','adapter')
+ const strict=switchData.quietPath===false,pin=reference[0]
+ if(strict&&['adapter','gateway','dns','unreadable'].includes(pin))
+  return status('路径待核对',pinText[pin],'amber','page5',pinText[pin]+'，请核对保护基准。')
+ const level=watchStatus()
+ if(level==='red'||(strict&&level==='amber'))return status('监测异常','查看健康中心',level,'page11')
+ if(!hasProfiles||!plans.every(Boolean))return status('尚未保存方案','请先核对两条路径','muted','edit')
+ if(which()<0)return status('当前为其他路径','网关或 DNS 与方案不同','muted','page5')
+ return status('状态正常','无待处理快照 · 可随时切换','teal')
+}
+function checkSignal(){
+ const c=systemCheck()
+ return ['shield','系统自检',c.value,c.sub,c.tone,c.action]
+}
+function checkBanner(){
+ const c=systemCheck()
+ if(!c.alert)return ''
+ const label={rescue:'查看救援',refresh:'重新读取',page5:'核对路径'}[c.action]
+ return `<div class="warning pathAlert${c.tone==='amber'?' soft':''}" role="alert">${icon('alert')}${esc(c.alert)}${button(c.action,label,'right','plain')}</div>`
+}
 function riskRows(index){
  const rows=[],p=index?plans[index-1]:currentRoute(),pin=reference[index]
  const add=(id,title,status,detail)=>rows.push({id,title,status,detail})
@@ -49,7 +86,7 @@ function riskLabel(rows){
 function riskDialog(index){
  riskTab=index
  const p=index?plans[index-1]:currentRoute(),rows=riskRows(index)
- const test=!!(index&&p&&state&&!loading&&!problem&&!match(p))
+ const test=!liveFull()&&!!(index&&p&&state&&!loading&&!problem&&!match(p))
  const save=!demo&&reference[0]==='unset'&&!index
  dialog('gatewayRisk','路径风险评估',`<div class="riskTabs">${seg(['当前路径',...names],'risk:tab:',index)}${riskLabel(rows)}</div>
  <div class="riskLine"><span>IPv4 网关　${ip(p?.gateway)}</span><span>DNS　${p?list(p.dns):'—'}</span></div>
@@ -68,8 +105,8 @@ function riskAction(action){
 }
 function protectionPanel(){
  const status=reference[0]
- return `<section class="panel content">${panelHead('工作路径保护',button('risk:open','风险评估','shield'))}
- ${kv('IPv4 基准',tag(pinText[status],status==='match'?'teal':status==='unset'?'muted':'red'))}
+ return `<section class="panel content">${panelHead('工作路径保护',button('risk:open',liveFull()?'核对路径与基准':'风险评估','shield'))}
+ ${kv('IPv4 基准',tag(pinText[status],status==='match'?'teal':status==='unset'||(liveFull()&&switchData.quietPath!==false)?'muted':'red'))}
  ${kv('IPv6 默认路由',!state?'未读取':state.v6Gateway.length?tag('另有路径 · 需核对','amber'):'此接口未发现')}
  <p>启动和刷新配置时核对网卡、网关和 DNS 顺序。只提供偏离提示，不能强制系统或应用选择代理。</p></section>`
 }

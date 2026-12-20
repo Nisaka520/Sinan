@@ -23,7 +23,7 @@ function updateWatchAge(){
  if(!changed)return
  if(modalKind==='watchCases')renderCases()
  nav()
- if(page===11&&!modalKind)draw()
+ if((page===11||page===0&&liveFull())&&!modalKind)draw()
  else if(page===9)insightChanged()
  else if(modalKind)watch.dirty=true
 }
@@ -75,7 +75,7 @@ function watchMessage(m){
   }
   if(!local&&sample){
    gatewaySample={...sample,at:when}
-   proxyUpdate(gatewaySample)
+   proxyUpdate(gatewaySample,false,m.labels)
    recordHealth(sample,when)
    coverageRecord(1,sample,when)
   }
@@ -98,7 +98,7 @@ function watchMessage(m){
  }
  if(modalKind==='watchCases')renderCases()
  if(page===9){insightChanged();return}
- const changed=page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
+ const changed=page===0&&liveFull()||page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
  else{
   if(changed)watch.dirty=true

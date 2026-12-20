@@ -89,9 +89,9 @@ function lineSafetyList(rows){
   <span>${r.changed?`<strong>固定时为「${lineSafetyLabels[r.previous]}」</strong>`:''}${esc(r.detail)}</span></div>`).join('')||
   '<div class="blank">当前筛选下没有变化。</div>'
 }
-function lineSafetyDetails(rows){
+function lineSafetyDetails(rows,reviewOnly=false){
  return `<details class="lineSafetyDetails"><summary><b>变更前核对</b>${lineSafetySummary(rows)}<span>实际变更已锁定</span></summary>
-  <p>以下条件用于核对真实变更风险。离线演练只改变模拟值。</p>
+  <p>以下条件用于核对真实变更风险。${reviewOnly?'':'离线演练只改变模拟值。'}</p>
   ${lineSafetyList(rows)}</details>`
 }
 function resetLineSafety(){
