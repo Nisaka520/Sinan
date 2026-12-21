@@ -154,6 +154,7 @@ internal sealed partial class ConsoleHost {
                     }
                 }
                 EmitInventory(catalog.Read(),message,id);
+                GatewayCapability();
             }
         }catch(InventoryIssue issue){Emit(new{kind="inventoryError",initial,text=issue.Message});}
          catch(Exception){Emit(new{kind="inventoryError",initial,text="设备库读写失败。请核对当前 Windows 用户、数据库文件和系统 SQLite 组件。"});}

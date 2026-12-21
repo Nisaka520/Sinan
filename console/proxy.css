@@ -111,3 +111,12 @@
 
 .proxyGroup b,.proxyNode>span:first-child,.proxyFlow span,.proxyIdentity b,.proxyJump,.lineReview strong{overflow-wrap:anywhere;white-space:normal}
 .proxyGroup>span,.proxyIdentity>span,.proxyFlow span,.serviceTrail span{min-width:0}
+
+.lineBadge,.serviceTrail>.lineBadge:last-child{color:var(--accent);display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border-radius:6px;background:color-mix(in srgb,currentColor 9%,transparent);font-size:12px;font-weight:600}
+.serviceTrail>.lineBadge.red:last-child{color:var(--red,#ff8383)}
+.serviceTrail>.lineBadge.amber:last-child{color:var(--amber,#ebae57)}
+.serviceTrail>.lineBadge.muted:last-child{color:var(--text-muted)}
+.lineTrend{grid-column:1/-1;color:var(--text-secondary);font-size:12px;font-variant-numeric:tabular-nums}
+.proxyNode:has(.lineTrend),.proxyMember:has(.lineTrend){padding-block:9px;row-gap:4px}
+.lineWarning{font-size:12px;color:var(--accent)}
+.lineBadge.muted{color:var(--text-muted)}

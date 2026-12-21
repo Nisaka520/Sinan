@@ -9,6 +9,83 @@ using System.Windows.Forms;
 
 namespace RouteDeckLive {
 internal sealed partial class ConsoleHost {
+    async System.Threading.Tasks.Task TestQuickGateway(){
+        int count=0,calls=0;
+        Action<bool,string> check=(ok,name)=>{RequireTest(ok,name);count++;};
+        var original=state;
+        var plain=GatewayApi.Default(state);
+        var token=Guid.NewGuid().ToString("N");
+        var api=plain.Edit("65535",token,false);
+        var encrypted=Data.Encode(api);
+        var saved=GatewayApi.Read(state,k=>Data.Decode<GatewayApi>(encrypted));
+        check(!encrypted.Contains(token)&&saved.secret==token&&saved.port==65535,"DPAPI round trip");
+        check(saved.Edit("65535","",false).secret==token&&saved.Edit("65535","",true).secret=="","keep / remove");
+        check(saved.Edit("65535",new string('字',85)+"a",false).secret.Length==86,"256 bytes");
+        foreach(string value in new[]{"1","9090","65535"})check(plain.Edit(value,"",false).port==Int32.Parse(value),"port");
+        foreach(string value in new[]{"0","65536","-1","1\n","not-a-port"}){Reject(()=>plain.Edit(value,"",false));count++;}
+        foreach(string value in new[]{"\r","\n","\t","\0","\u2028","\u007f","\ud800",new string('字',86),new string('A',257)}){
+            Reject(()=>plain.Edit("9090",value,false));count++;
+        }
+        Reject(()=>saved.Edit("9090","",false));count++;
+        api.gateway="192.0.2.250";
+        check(GatewayApi.Read(state,k=>api).secret=="","foreign gateway");
+        api.gateway=plain.gateway;api.adapter=Guid.NewGuid().ToString("N");
+        check(GatewayApi.Read(state,k=>api).secret=="","foreign adapter");
+        check(GatewayApi.Read(state,k=>{throw new IOException();}).port==9090,"unreadable");
+        int size;
+        var script=GatewayScript("",out size,saved);
+        check(!script.Contains(token)&&script.Contains(Convert.ToBase64String(Encoding.UTF8.GetBytes(token)))&&
+            !script.Contains("__RD_API_")&&script.Length<32768,"encoded in stdin only");
+        var login=new LinuxProfile{address=plain.gateway,port=22347,user="operator",identity=""};
+        using(var window=new GatewayWindow(state,"",login)){
+            var boxes=window.Controls.OfType<TextBox>().ToDictionary(x=>x.AccessibleName);
+            boxes["控制口密钥"].Text=token;
+            window.ShowInTaskbar=false;window.Opacity=0;window.Show();window.Update();
+            using(var image=new System.Drawing.Bitmap(window.Width,window.Height)){
+                window.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,window.Width,window.Height));
+                image.Save(Path.Combine("work","GatewayWindow-api.png"),System.Drawing.Imaging.ImageFormat.Png);
+            }
+            window.Hide();
+            check(boxes["控制口密钥"].UseSystemPasswordChar&&boxes["控制口密钥"].MaxLength==256,"masked and bounded");
+            window.MockQuery=(p,password)=>new GatewayReadingData{status="empty"};
+            await window.Submit();
+            check(boxes["控制口密钥"].TextLength==0&&window.Controls.OfType<Label>().Any(l=>l.Text.Contains("已配置密钥")&&!l.Text.Contains(token)),"no token echo");
+        }
+        MockLogin=()=>login;
+        bool safe=false;
+        MockQuick=(route,path,p,pw)=>{
+            calls++;safe=route==original&&path==ReferenceFile&&p.user==login.user&&pw==""&&GatewayReading;
+            return new GatewayReadingData{status="empty"};
+        };
+        const string cmd="gateway|quick";
+        check(CanQuickGateway(),"matched");
+        foreach(string extra in new[]{"|","|192.0.2.2","|operator|22","|password","\n"}){await Dispatch(cmd+extra);check(calls==0,"closed command");}
+        MockLogin=()=>null;
+        await Dispatch(cmd);
+        check(!CanQuickGateway()&&calls==0&&!GatewayReading,"manual fallback");
+        MockLogin=()=>login;
+        state=Fake.Fixture();state.dns=new[]{"192.0.2.250"};
+        await Dispatch(cmd);check(calls==0&&!CanQuickGateway(),"wrong path");state=original;
+        loading=true;await Dispatch(cmd);loading=false;
+        observing=true;await Dispatch(cmd);observing=false;
+        probing=true;await Dispatch(cmd);probing=false;
+        inDialog=true;await Dispatch(cmd);inDialog=false;
+        GatewayReading=true;await Dispatch(cmd);GatewayReading=false;
+        using(gatewayWatch=new GatewayWatchSession(state,login,revision,120,new char[0],0)){
+            await Dispatch(cmd);
+        }
+        gatewayWatch=null;
+        check(calls==0,"all busy and watch paths blocked");
+        await Dispatch(cmd);
+        check(calls==1&&safe&&!GatewayReading,"one public-key query");
+        MockQuick=(route,path,p,pw)=>{throw new InvalidOperationException(token);};
+        await Dispatch(cmd);
+        await Expect("!gatewayBusy&&gatewayError.includes('联查设置')&&!gatewaySample");
+        check(!GatewayReading&&!(await view.CoreWebView2.ExecuteScriptAsync("gatewayError")).Contains(token),"fixed error only");
+        MockLogin=null;MockQuick=null;
+        GatewayCapability();
+        File.WriteAllText(Path.Combine("work","gateway-quick.log"),"PASS "+count+" quick and controller checks");
+    }
     static void TestGatewayWatch(){
         TestSavedGatewayLogin();
         const string row="kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45";

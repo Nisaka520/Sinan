@@ -70,11 +70,11 @@ function watchMessage(m){
   channel.finding=finding;channel.sample=sample
   if(finding&&(stage==='started'||expired||prior?.code!==finding.code))watchLog(source,finding,when)
   if(local&&finding){
-   observation=sample?{...sample,at:when}:{error:true}
+   observation=sample?withSlots({...sample,at:when},m.appNames):{error:true}
    coverageRecord(0,observation,when)
   }
   if(!local&&sample){
-   gatewaySample={...sample,at:when}
+   gatewayError='';gatewaySample=withSlots({...sample,at:when},m.appNames)
    proxyUpdate(gatewaySample,false,m.labels)
    recordHealth(sample,when)
    coverageRecord(1,sample,when)
@@ -97,6 +97,7 @@ function watchMessage(m){
   invalidateLineReview('path')
  }
  if(modalKind==='watchCases')renderCases()
+ if(compact){draw();return}
  if(page===9){insightChanged();return}
  const changed=page===0&&liveFull()||page===2&&coverage.tab||page===11||page===3||page===12&&proxyView.tab===4||((page===4||page===12)&&(!local||localChange))||(page===5&&local)
  if(changed&&!modalKind)draw()
@@ -162,7 +163,7 @@ function watchChannel(key){
  const ready=reference[0]==='match'&&!!state&&!loading&&!observing&&!gatewayBusy&&!probing&&(local||!hide)
  const secondary=!ready&&reference[0]!=='match'?'先在风险评估中核对保护基准':!local&&hide?'先关闭地址遮罩，以便核实登录目标':
    local?'核对网卡、网关、DNS 和应用 TCP 路径':'通过 SSH 读取 Mihomo 出口与主机资源'
- const title=f?f.title:c.active||c.pending?'正在等待采样':local?'GPT 连接路径':'代理与资源'
+ const title=f?f.title:c.active||c.pending?'正在等待采样':local?'应用连接路径':'代理与资源'
  const level=old?'已过期':c.active?'监测中':c.pending?'等待确认':f?'已中止':'未开启'
  let detail=secondary
  if(g&&local)detail=`保护网关 ${g.counts[0]}　其他 IPv4 ${g.counts[1]}　IPv6 ${g.counts[2]}　未核实 ${g.counts[3]+g.counts[4]+g.more}`

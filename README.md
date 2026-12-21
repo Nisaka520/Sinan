@@ -2,19 +2,19 @@
 
 司南是 Windows 上的个人网络管理工具。你可以在主路由直连与小主机分流之间切换，也可以只查看网络拓扑、应用连接和代理路径。
 
-## [0.38.1 正式版下载](https://github.com/Nisaka520/Sinan/releases/tag/v0.38.1)
+## [0.39.0 正式版下载](https://github.com/Nisaka520/Sinan/releases/tag/v0.39.0)
 
 | 下载 | 适用场景 | 打开方式 |
 | --- | --- | --- |
-| [**一体化管理中心（推荐）**](https://github.com/Nisaka520/Sinan/releases/download/v0.38.1/Sinan-Switch-0.38.1-x64.zip) | 日常切换静态 IPv4 网关与有序 DNS，支持极简小窗口、默认后台托盘与断网应急直连 | 完整解压，普通权限启动 `RouteDeck.Console.exe` |
-| [只读控制台](https://github.com/Nisaka520/Sinan/releases/download/v0.38.1/Sinan-Console-0.38.1-x64.zip) | 查看拓扑、流量、代理分流和应用路径，不修改网关和 DNS | 完整解压，启动 `RouteDeck.Console.exe` |
-| [离线体验 HTML](https://github.com/Nisaka520/Sinan/releases/download/v0.38.1/Sinan-0.38.1.html) | 使用内置样本体验界面和故障演练 | 浏览器直接打开，刷新后重置 |
-| [独立救援](https://github.com/Nisaka520/Sinan/releases/download/v0.38.1/Sinan-Rescue-0.38.1-x64.zip) | 断网后核对原网卡与现有快照，经确认可尝试恢复 | 用原 Windows 用户运行 `RouteDeck.Rescue.exe` |
-| [源码包](https://github.com/Nisaka520/Sinan/releases/download/v0.38.1/Sinan-0.38.1-Source.zip) | 审查与本地编译 0.38.1 | 解压后从包内 README 的构建章节开始 |
+| [**一体化管理中心（推荐）**](https://github.com/Nisaka520/Sinan/releases/download/v0.39.0/Sinan-Switch-0.39.0-x64.zip) | 日常切换静态 IPv4 网关与有序 DNS，支持一键静默联查、线路健康评分、自定义关注应用、极简小窗口与默认后台托盘 | 完整解压，普通权限启动 `RouteDeck.Console.exe` |
+| [只读控制台](https://github.com/Nisaka520/Sinan/releases/download/v0.39.0/Sinan-Console-0.39.0-x64.zip) | 查看拓扑、流量、代理分流和应用路径，不修改网关和 DNS | 完整解压，启动 `RouteDeck.Console.exe` |
+| [离线体验 HTML](https://github.com/Nisaka520/Sinan/releases/download/v0.39.0/Sinan-0.39.0.html) | 使用内置样本体验界面和故障演练 | 浏览器直接打开，刷新后重置 |
+| [独立救援](https://github.com/Nisaka520/Sinan/releases/download/v0.39.0/Sinan-Rescue-0.39.0-x64.zip) | 断网后核对原网卡与现有快照，经确认可尝试恢复 | 用原 Windows 用户运行 `RouteDeck.Rescue.exe` |
+| [源码包](https://github.com/Nisaka520/Sinan/releases/download/v0.39.0/Sinan-0.39.0-Source.zip) | 审查与本地编译 0.39.0 | 解压后从包内 README 的构建章节开始 |
 
 Windows x64 程序需要 .NET Framework 4.8，控制台还需 Microsoft Edge WebView2 Runtime。一体化版执行切换时会创建临时恢复任务，切换过程中可能中断代理连接。请预先保留旧工具与[断网自救说明](断网自救.md)。
 
-[SHA-256 清单](https://github.com/Nisaka520/Sinan/releases/download/v0.38.1/SHA256SUMS.txt) · [GitHub 数字签名与验签](https://github.com/Nisaka520/Sinan/blob/main/docs/verification.md) · [全部版本](https://github.com/Nisaka520/Sinan/releases) · [控制台说明](console/使用说明.md)
+[SHA-256 清单](https://github.com/Nisaka520/Sinan/releases/download/v0.39.0/SHA256SUMS.txt) · [GitHub 数字签名与验签](https://github.com/Nisaka520/Sinan/blob/main/docs/verification.md) · [全部版本](https://github.com/Nisaka520/Sinan/releases) · [控制台说明](console/使用说明.md)
 
 ## 一体化版快速上手
 
@@ -22,9 +22,11 @@ Windows x64 程序需要 .NET Framework 4.8，控制台还需 Microsoft Edge Web
 
 联查小主机后，「当前服务节点」沿策略组的当前选择查看落地节点。多组并存时优先显示顶层手动选择或故障转移链路。延迟取自内核已有记录。旁边另列同一来源地址的 TCP 和 UDP 活跃连接，长连接可能仍由上一个节点承载。共享地址、缺失链路或快照截断会影响统计。点击「隐藏网络地址」可遮住地址、组名和节点名，同时保留地区和运营商。名称只用于当前快照的内存展示，历史与报告不保存名称。
 
-单次和定时网关联查会在原生窗口预填与当前网关匹配的 SSH 身份。优先使用当前网卡保存的身份，其次查找资产库中唯一匹配的在用设备。密码不预填，修改用户名、端口或输入临时密码后不会沿用旧密钥路径。
+单次和定时网关联查会在原生窗口预填与当前网关匹配的 SSH 身份。优先使用当前网卡保存的身份，其次查找资产库中唯一匹配的在用设备。密码不预填，修改用户名、端口或输入临时密码后不会沿用旧密钥路径。存在匹配免密身份时，可直接点击「一键联查」免重复弹窗；如需更换账户或配置可选的本机 Mihomo 控制口端口与 DPAPI 加密 Bearer Secret（仅限 `127.0.0.1`），点击「联查设置…」。
 
-**唯一主入口是「司南网络管理中心」 `RouteDeck.Console.exe`。** 完整解压一体化包 `Sinan-Switch-0.38.1-x64.zip`，保留全部同目录文件。点击右上角「小窗口」即可在同一个管理中心里使用 380 × 216 的极简双按钮视图（「主路由直连」与「小主机分流」），点击展开图标返回完整面板。一体化版默认关闭收进系统托盘后台常驻，左键单击托盘图标即可唤回当前窗口。进入「总览与切换 → 本机路径 → 管理方案」保存两条路径，随后可从卡片、小窗口或控制台托盘直接切换。控制台始终保留，切换过程中只需在独立的管理员确认窗和保护窗中操作。
+「代理线路」提供 0–100 线路健康评分与会话内延迟趋势（纯只读观测，仅保存在本机内存，绝不自动改网）。「实时流量 → 应用流量」与「代理线路 → 分流记录」在 3 个固定核心应用之外支持最多 7 个自定义关注应用，并可一键扫描本机活跃 TCP 进程前 12 名点选添加。进程名仅留在 Windows 本机，不发往小主机，开启隐私遮罩时自动显示为「自定义应用 1–7」。
+
+**唯一主入口是「司南网络管理中心」 `RouteDeck.Console.exe`。** 完整解压一体化包 `Sinan-Switch-0.39.0-x64.zip`，保留全部同目录文件。点击右上角「小窗口」即可在同一个管理中心里使用 380 × 216 的极简双按钮视图（「主路由直连」与「小主机分流」），底部状态条联动显示当前落地节点、延迟与「测节点」入口，点击展开图标返回完整面板。一体化版默认关闭收进系统托盘后台常驻，左键单击托盘图标即可唤回当前窗口。进入「总览与切换 → 本机路径 → 管理方案」保存两条路径，随后可从卡片、小窗口或控制台托盘直接切换。控制台始终保留，切换过程中只需在独立的管理员确认窗和保护窗中操作。
 
 - 同目录的 `Sinan.Switch.exe` 是受 SHA-256 校验的后台执行组件，没有独立主窗或托盘，日常无需打开。WebView2 只提出固定动作，执行组件自行读取本机方案和快照。
 - `RouteDeck.Rescue.exe` 是独立离线急救工具。在控制台无法正常恢复时，用原 Windows 用户核对快照。
@@ -33,15 +35,15 @@ Windows x64 程序需要 .NET Framework 4.8，控制台还需 Microsoft Edge Web
 
 [一体化操作说明](live/切换版.md) · [控制台说明](console/使用说明.md) · [验收记录](验收记录.md)
 
-0.38.1 已通过全量离线回归、源码独立自举和本机桌面试用。0.36.1 已通过实机双向切换与 Windows 正常重启后的恢复验收。0.38.1 未重复该套跨重启实测，物理断电未测。
+0.39.0 已通过全量离线回归与源码独立自举。0.36.1 已通过实机双向切换与 Windows 正常重启后的恢复验收。0.39.0 未重复该套跨重启实测，物理断电未测。
 
 ![司南控制台离线样本](docs/console.png)
 
 ## English
 
-[Sinan 0.38.1](https://github.com/Nisaka520/Sinan/releases/tag/v0.38.1) brings protected route switching, a compact two-button window mode, default close-to-tray background residency, on-demand exit location and active proxy node details into one Windows dashboard. Extract the entire Switch archive and open `RouteDeck.Console.exe` as a regular user. Keep the verified companion alongside it. Switching can change the IPv4 gateway and DNS and create a temporary recovery task. Choose the read-only Console ZIP or the offline HTML demo to explore without switching.
+[Sinan 0.39.0](https://github.com/Nisaka520/Sinan/releases/tag/v0.39.0) adds one-click silent gateway checks for saved SSH identities, optional DPAPI-encrypted local Mihomo controller port and Bearer secret settings (strictly bound to `127.0.0.1`), active node readout with quick refresh inside the compact two-button window, read-only 0–100 line health scoring with in-session latency trends, and customizable application connection tracking (3 pinned core apps plus up to 7 user-selected apps with Top 12 active TCP process scanning kept strictly on Windows). Extract the entire Switch archive and open `RouteDeck.Console.exe` as a regular user. Keep the verified companion alongside it. Switching can change the IPv4 gateway and DNS and create a temporary recovery task. Choose the read-only Console ZIP or the offline HTML demo to explore without switching.
 
-This release passed the full offline suite, clean source rebuild and local desktop trials. The two-way GUI switch and recovery after a normal Windows restart were tested on 0.36.1. Physical power loss remains untested. See [signature verification](https://github.com/Nisaka520/Sinan/blob/main/docs/verification.md) for GitHub attestations. Windows Authenticode signing is pending.
+This release passed the full offline suite and clean source rebuild. The two-way GUI switch and recovery after a normal Windows restart were tested on 0.36.1. Physical power loss remains untested. See [signature verification](https://github.com/Nisaka520/Sinan/blob/main/docs/verification.md) for GitHub attestations. Windows Authenticode signing is pending.
 
 ## 版本与许可
 
@@ -120,7 +122,7 @@ Windows x64，.NET Framework 4.8 和系统 C# 编译器。新版控制台和桌�
 
 一体化控制台与[本机验收脚本](scripts/实机验收说明.md)共用出口查询逻辑。国内侧优先使用 [IPIP](https://www.ipip.net/myip.html) 的 IPv4 入口，失败再请求 4.ipw.cn。国际侧依次尝试 IP.SB 定位、IPWho 定位、[ipify](https://www.ipify.org/) 和 checkip.amazonaws.com。两侧同时查询，单侧成功后不再访问其备用站。返回地址仅用于本次比较，验收报告记录站点与结果。相同或不同只能反映这两个请求的实际出口。
 
-## 本地构建 0.38.1 候选版
+## 本地构建 0.39.0
 
 在仓库根目录运行下列命令。构建不启动网络管理中心，不改动网卡。仅需要只读版时省略 -WithSwitcher，打包时也省略 --with-switcher。
 
@@ -164,7 +166,7 @@ python scripts/package.py
 - 内核实验室的 matrix.py 可批量检查 Mihomo 与 sing-box 的六份合成策略，并逐项输出结果。使用方法见 [代理内核离线校验](lab/使用说明.md)。
 - 内核实验室的 traffic_lab.py 可在 Linux 隔离环境验证实际 TCP 与 UDP 分流、DNS 解析，以及上游故障和恢复。
 - 源码包的 lab/guard_lab.py 核对磁盘快照和回退。lab/systemd_lab.sh 在独立 systemd 实例中验证正式计时器、服务重启和跨启动恢复。traffic_lab.py 同时支持 Windows 原生回环及 Linux 隔离环境。
-- 打包按白名单取文件。dist/release/0.38.1 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
+- 打包按白名单取文件。dist/release/0.39.0 中生成新版控制台、开发版、救援版、Linux 保护包、演练版、单文件 HTML、源码包和 SHA256SUMS.txt。不会打包 work、用户目录、旧源码、个人配置或测试记录中的网卡地址。
 
 - 0.34 将监测过期提示、事件中心、详细版诊断报告、安装升级和拓扑关系核对合并交付。用 tests/ops34_ui.py 检查离线交互。打包后执行 tests/setup.ps1，在 work 子目录模拟安装、升级、回退与卸载。使用方法见[控制台指南](console/使用说明.md)。
 

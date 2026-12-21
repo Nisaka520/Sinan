@@ -18,6 +18,105 @@ def prepare(page):
         plans:[{gateway:'192.0.2.1',dns:['192.0.2.1']},{gateway:'192.0.2.50',dns:['192.0.2.50']}]};
         receive(conf);act('sw:split');act('sw:keep');act('sw:restore')}""")
 
+def app_slots(page):
+    prepare(page)
+    def click(key):
+        page.locator('[data-act="'+key+'"]:visible').first.click()
+    def shot(suffix):
+        page.mouse.move(1,1)
+        page.evaluate("document.getElementById('toast').hidden=true")
+        page.wait_for_timeout(160)
+        assert page.evaluate("""()=>[...document.querySelectorAll('main,.proxyRecord,.covApp,.covNet,.panelHead,dialog,.activeApp')]
+            .every(el=>!el.clientWidth||el.scrollWidth<=el.clientWidth+1)""")
+        page.screenshot(path='work/sinan-apps-'+suffix+'.png')
+    page.evaluate(Path('console/proxy-fixture.js').read_text(encoding='utf-8-sig'))
+    page.evaluate("""()=>{receive({...conf,canSwitch:true,hasProfiles:true,canQuickGateway:true})
+      window.pickNames=['ChatGPT','Codex','codex-app-server','chrome','Code','Telegram','msedge','editor','music','reader']
+      window.feedApps=(names)=>{
+        const s={...sampleProxy('once'),status:'ok',size:12,skipped:1,counts:[10,0,0,1,1,9,8,11,9,0],stats:[1,0,28,4,38,41],states:['运行中']}
+        for(let app=3;app<names.length;app++){
+          const count=[8,5,3,2,2,1,1][app-3]
+          s.size+=count;s.counts[0]+=count
+          s.apps.push({app,proxy:count,direct:0,reject:0,unknown:0,missing:0,related:0,relatedProxy:0,relatedDirect:0,
+            upload:Math.round(3187000/(app-2)),download:Math.round(98560000/(app-2)),measured:count,
+            linked:count,groupRoutes:s.proxy.groups.map((_,i)=>({proxy:i?0:count,direct:0,reject:0,unknown:0}))})
+        }
+        receive({kind:'gateway',revision:2,result:s,appNames:names})
+        receive({kind:'connections',revision:2,appNames:names,summary:{counts:[2,0,0,0,0],more:0,peer:'none',ipv6:[0,0,0,0,0],
+          apps:names.map((_,app)=>({app,via:app+1,other:0,loop:0,unknown:0,v6:0,v6Other:0,udp4:app%3,udp6:0}))}})
+      }
+      window.scanSlots=()=>receive({kind:'appsScan',rows:pickNames.slice(3).concat(['browser','meeting','sync','player','updater'])
+          .map((name,i)=>({name,count:[42,24,16,13,10,8,7,6,5,4,3,2][i]}))})
+      act('page2');act('cover:tab:1');feedApps(pickNames.slice(0,3))}""")
+    assert page.locator('[data-volume]').count()==3
+    click('apps:open')
+    assert page.locator('.appChip.pinned').count()==3 and not page.locator('.appChip.pinned button').count()
+    for value in ('code|bad','CoDeX.exe','a,b','A'*49):
+        page.fill('#appInput',value)
+        click('apps:add')
+        assert page.locator('#feedback').inner_text() and page.locator('.appChip').count()==3
+    page.fill('#appInput',' chrome.EXE ')
+    click('apps:add')
+    click('apps:scan')
+    assert page.evaluate("messages.at(-1)==='apps|scan'")
+    page.evaluate('scanSlots()')
+    click('apps:pick:1')
+    click('apps:pick:2')
+    assert page.locator('.activeApp').count()==12 and page.locator('.activeApp:disabled').count()==3
+    shot('modal')
+    click('apps:save')
+    assert page.evaluate("messages.at(-1)==='apps|save|chrome,Code,Telegram'")
+    page.evaluate("receive({kind:'apps',appNames:pickNames.slice(0,6),saved:true})")
+    assert page.locator('[data-volume]').count()==3
+    page.evaluate('feedApps(pickNames.slice(0,6))')
+    assert page.locator('[data-volume]').count()==6 and 'Telegram' in page.inner_text('main')
+    shot('traffic')
+    click('cover:records')
+    assert page.locator('#appFilter option').count()==7
+    assert page.locator('.proxyRecordList [data-app]').count()==9
+    shot('records')
+    click('hide')
+    assert '自定义应用 3' in page.inner_text('main')
+    assert all(name not in page.inner_html('main') for name in ['chrome','>Code<','Telegram'])
+    shot('masked')
+    click('apps:open')
+    assert not page.locator('dialog').is_visible()
+    click('hide')
+    click('apps:open')
+    click('apps:remove:0')
+    click('apps:scan')
+    page.evaluate('scanSlots()')
+    for i in [3,4,5,6,0]:
+        click('apps:pick:'+str(i))
+    assert page.locator('.activeApp:disabled').count()==12
+    click('apps:save')
+    page.evaluate("""()=>{const names=[...coverageNames,...watched.draft]
+      receive({kind:'apps',appNames:names,saved:true})}""")
+    assert page.locator('[data-app="3"] b').inner_text()=='chrome'
+    page.evaluate('feedApps(watched.names)')
+    assert page.locator('#appFilter option').count()==11
+    page.select_option('#appFilter','4')
+    assert page.locator('[data-app] b').all_inner_texts()==['Code','Code']
+    page.evaluate("act('proxy:tab:3')")
+    assert page.locator('[data-compare]').count()==3
+    page.evaluate("act('proxy:tab:0')")
+    assert page.locator('[data-usage]').count()==3
+    page.evaluate("act('page2');act('cover:tab:2')")
+    assert page.locator('[data-path]').count()==10
+    click('hide')
+    assert '自定义应用 7' in page.inner_text('main') and 'Telegram' not in page.inner_html('main')
+    click('cover:tab:1')
+    assert page.locator('[data-volume]').count()==10 and '自定义应用 7' in page.inner_text('main')
+    assert page.evaluate("""()=>[buildDiagnostic().base,buildDiagnostic().detail,inspectLocal().report,
+        currentTrial().sample,currentTrial().wire,watch.history,watch.events,proxyView.history,gatewaySample,observation,log]
+        .every(o=>!/(Telegram|msedge|chrome|appNames|"Code")/.test(JSON.stringify(o)))""")
+    click('hide')
+    click('apps:open')
+    page.evaluate("act('hide');scanSlots()")
+    assert page.evaluate("!watched.scan&&!watched.draft.length&&!$('modal').innerHTML")
+    print('PASS 3/6/10 slots, Top 12, manual entry, removal, filter after reorder, masked DOM, 11 anonymous projections')
+
+
 def compact_layout(page, scale):
     prepare(page)
     def dispatch(mode):
@@ -63,6 +162,30 @@ def compact_layout(page, scale):
     assert page.locator('.quickStatus').inner_text()=='配置已保留'
     page.evaluate('receive(splitConfig)')
     check(1)
+    page.evaluate(Path('console/proxy-fixture.js').read_text(encoding='utf-8-sig'))
+    page.evaluate("""()=>{receive({...splitConfig,canQuickGateway:true})
+        window.testNode=()=>receive({kind:'gateway',revision:2,labels:serviceLabels,
+          result:{...sampleProxy('service'),status:'ok',skipped:0,size:12,counts:[10,0,0,0,0,0,0,0,0,0],stats:[1,0,28,4,38,41],states:['运行中']}})
+        testNode()}""")
+    status=page.locator('.quickStatus')
+    for masked in (False,True):
+        page.evaluate("v=>{hide=v;draw()}",masked)
+        assert ('节点 01' if masked else 'JP-Node-A') in status.inner_text() and '46 ms' in status.inner_text()
+        assert not masked or 'JP-Node' not in page.locator('main').inner_html()
+        assert page.locator('.quickRoute').count()==2 and page.locator('.quickStatus .dot.teal').count()==1
+        assert page.evaluate("""()=>[document.documentElement,...document.querySelectorAll('main,main *')]
+            .filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1&&n.getBoundingClientRect().bottom<=216)""")
+        page.mouse.move(1,1)
+        page.screenshot(path='work/compact-'+('masked-' if masked else 'split-node-')+str(int(scale*100))+'.png')
+    route('测节点').click()
+    assert last()=='gateway|quick' and '联查中' in status.inner_text()
+    page.evaluate("act('gateway');testNode();hide=false;nodeLabels.set('n1','W'.repeat(48));draw()")
+    assert status.evaluate("s=>s.scrollWidth<=s.clientWidth&&getComputedStyle(s.querySelector('.quickName')).textOverflow==='ellipsis'")
+    page.evaluate("proxyView.current.at-=301000;draw()")
+    assert page.locator('.quickName').count()==0
+    page.evaluate("receive({...splitConfig,canQuickGateway:true,snapshot:'pending'});testNode()")
+    assert '快照待核对' in status.inner_text() and page.locator('.quickMeasure').count()==0
+    page.evaluate("receive(splitConfig)")
     route('主路由直连').click()
     assert last()=='switch|direct'
     page.evaluate("receive({kind:'switchBusy'});receive(actual);receive({kind:'switchResult',ok:false,text:'已撤销'})")
@@ -94,6 +217,9 @@ def compact_layout(page, scale):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='msedge', headless=True)
+    slots=browser.new_page(viewport={'width':1440,'height':900}, offline=True)
+    app_slots(slots)
+    slots.close()
     for width, height in [(800,560),(1024,640),(1280,800),(1440,900)]:
         page = browser.new_page(viewport={'width':width,'height':height}, offline=True)
         prepare(page)
@@ -133,7 +259,7 @@ with sync_playwright() as pw:
         assert not page.evaluate("messages.includes('switch|locate')")
         page.evaluate(Path('console/fixture.js').read_text(encoding='utf-8-sig').split('window.sampleDeck=')[0])
         page.evaluate(Path('console/proxy-fixture.js').read_text(encoding='utf-8-sig'))
-        page.evaluate("""()=>{const keep=samples;receive({...conf,canSwitch:true,hasProfiles:true,state:{...conf.state,active:[{gateway:conf.plans[1].gateway,metric:1}],dns:conf.plans[1].dns}})
+        page.evaluate("""()=>{const keep=samples;receive({...conf,canSwitch:true,canQuickGateway:true,hasProfiles:true,state:{...conf.state,active:[{gateway:conf.plans[1].gateway,metric:1}],dns:conf.plans[1].dns}})
           receive({kind:'meter',revision:2,samples:keep})
           receive({kind:'gateway',revision:2,labels:serviceLabels,result:{...sampleProxy('service'),status:'ok',
              skipped:0,size:12,counts:[10,0,0,0,0,0,0,0,0,0],stats:[1,0,28,4,38,41],states:['运行中']}})}""")
@@ -146,16 +272,42 @@ with sync_playwright() as pw:
         assert all(x in panel.inner_text() for x in ['192.0.2.86','192.0.2.122','双出口不同','PROXY','AUTO','JP-Node-A','46 ms','JP-Node-B','8 条','3 条']),panel.inner_text()
         assert action('compact').is_visible()
         assert page.evaluate("document.querySelector('#environment').getBoundingClientRect().right<=document.querySelector('#win').getBoundingClientRect().left")
+        assert '100 优' in panel.inner_text() and action('gatewayQuick').inner_text().strip()=='一键联查'
         shot('overview')
         action('hide').click()
         assert all(x in panel.inner_text() for x in ['日本 · 东京','示例宽带','中国 · 上海','Example Transit','策略组 01','节点 02'])
         assert all(x not in page.locator('#main').inner_html() for x in ['192.0.2.86','192.0.2.122','JP-Node-','PROXY','AUTO'])
+        assert action('gateway').is_disabled() and action('gatewayQuick').is_enabled()
         shot('masked')
         page.evaluate("act('page12')")
         assert 'JP-Node' not in page.locator('#main').inner_html() and '节点 01' in page.locator('#main').inner_text()
         action('hide').click()
         assert 'JP-Node-B' in page.locator('.serviceLoads').inner_text()
         shot('proxy')
+        page.evaluate("""()=>{for(const ms of [48,45,51]){
+          const result=structuredClone(gatewaySample)
+          result.proxy.nodes[0].delay=ms
+          receive({kind:'gateway',revision:2,labels:serviceLabels,result})
+        }}""")
+        assert page.locator('.proxyMember .lineTrend').count()>0
+        action('proxy:tab:1').click()
+        action('proxy:healthSort').click()
+        assert '46 → 48 → 45 → 51 ms' in page.locator('.proxyNodeList').inner_text()
+        assert page.locator('.proxyNodeList .lineBadge').first.inner_text()=='100 优'
+        shot('proxy-health')
+        action('proxy:sort').click()
+        assert page.locator('[data-node]').first.get_attribute('data-node')=='n6'
+        page.evaluate("""()=>{act('page4');act('gatewayQuick')}""")
+        assert page.evaluate("messages.at(-1)==='gateway|quick'")
+        page.evaluate("receive({kind:'gateway',revision:2,fallback:true,error:'请手动联查'})")
+        assert page.evaluate("messages.at(-1)==='gateway' && !canQuickGateway")
+        page.evaluate("""()=>{act('page0');const result={...sampleProxy('service'),status:'ok',
+            skipped:0,size:12,counts:[10,0,0,0,0,0,0,0,0,0],stats:[1,0,28,4,38,41],states:['运行中']}
+          result.proxy.nodes[0].alive=false
+          receive({kind:'gateway',revision:2,labels:serviceLabels,result})}""")
+        assert '0 异常' in panel.inner_text() and page.evaluate("messages.at(-1)==='gateway'")
+        panel.get_by_text('切回主路由直连').click()
+        assert page.evaluate("messages.at(-1)==='switch|direct'")
         page.evaluate("""()=>{act('page0');const a=sampleExits().domestic
           receive({kind:'switchExits',revision:2,domestic:a,international:a})}""")
         assert '双出口一致' in panel.inner_text()

@@ -1,9 +1,28 @@
-# Fixed, local-only route lookups. Never send addresses or process identifiers back to WebView2.
+# Fixed, local-only route lookups. Scan returns only names and counts. Route reads never return PIDs or addresses.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Import-Module NetTCPIP,NetAdapter,DnsClient -ErrorAction Stop
 $fields=[Console]::In.ReadLine().Split('|')
-if ($fields.Length -ne 6 -or $fields[5] -notin 'summary','pairs') {throw 'invalid expectation'}
+$pattern='\A[A-Za-z0-9._-]{1,48}\z'
+if ($fields.Length -eq 1 -and $fields[0] -ceq 'scan') {
+    # Only process names and established connection counts leave this branch.
+    $byId=@{}
+    foreach ($p in (Get-Process -ErrorAction SilentlyContinue)) {
+        $label=[string]$p.ProcessName
+        if ($label -cmatch $pattern -and $label -notin 'Idle','System' -and $label -notmatch '\.exe\z') {
+            $byId[[int]$p.Id]=$label
+        }
+    }
+    $counts=@{}
+    foreach ($c in (Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue)) {
+        $label=$byId[[int]$c.OwningProcess]
+        if ($label -and $c.State -eq 'Established') {$counts[$label]++}
+    }
+    $counts.GetEnumerator() | Sort-Object @{Expression='Value';Descending=$true},Key | Select-Object -First 12 |
+        ForEach-Object {[Console]::Out.WriteLine(([string]$_.Key+'|'+$_.Value))}
+    return
+}
+if ($fields.Length -notin 6,7 -or $fields[5] -notin 'summary','pairs') {throw 'invalid expectation'}
 $idx=[int]$fields[0]
 $expected=[guid]$fields[1]
 $gateway=[ipaddress]$fields[2]
@@ -20,8 +39,18 @@ function Assert-ReferencePath {
 }
 Assert-ReferencePath
 $codes=@{'ChatGPT'=0;'Codex'=1;'codex-app-server'=2}
+$names=@('ChatGPT','Codex','codex-app-server')
+if ($fields.Length -eq 7 -and $fields[6].Length) {
+    foreach ($label in $fields[6].Split(',')) {
+        if ($label -cnotmatch $pattern -or $label -match '\.exe\z' -or $codes.ContainsKey($label) -or $names.Count -ge 10) {
+            throw 'invalid slot'
+        }
+        $codes[$label]=$names.Count
+        $names+=$label
+    }
+}
 $apps=@{}
-foreach ($process in (Get-Process -Name 'ChatGPT','Codex','codex-app-server' -ErrorAction SilentlyContinue)) {
+foreach ($process in (Get-Process -Name $names -ErrorAction SilentlyContinue)) {
     if ($codes.ContainsKey([string]$process.ProcessName)) {$apps[[int]$process.Id]=$codes[$process.ProcessName]}
 }
 $open=@()
@@ -29,6 +58,11 @@ if ($apps.Count) {
     $open=@(Get-NetTCPConnection | Where-Object State -eq Established)
 }
 $selected=@($open | Where-Object {$apps.ContainsKey([int]$_.OwningProcess)})
+# Preserve the core applications' place in both bounded sampling windows.
+if ($names.Count -gt 3) {
+    $selected=@($selected | Where-Object {$apps[[int]$_.OwningProcess] -lt 3})+
+              @($selected | Where-Object {$apps[[int]$_.OwningProcess] -ge 3})
+}
 if ($fields[5] -eq 'pairs') {
     # Skip ambiguous local signatures even when another process owns the duplicate.
     $seen=@{}
@@ -39,6 +73,9 @@ if ($fields[5] -eq 'pairs') {
         $seen[$key]++
         $owner=[int]$row.OwningProcess
         if ($apps.ContainsKey($owner)) {$pairs+=@{Key=$key;Owner=$apps[$owner]}}
+    }
+    if ($names.Count -gt 3) {
+        $pairs=@($pairs | Where-Object Owner -lt 3)+@($pairs | Where-Object Owner -ge 3)
     }
     $unique=@($pairs | Where-Object {$seen[$_.Key] -eq 1} | Select-Object -First 64)
     $keys=($unique | ForEach-Object {$_.Key}) -join ','
@@ -71,7 +108,7 @@ foreach ($target in ($destinations | Select-Object -First 32)) {
     $totals[$kind]++
     $byTarget[$target]=@{Kind=$kind;V6Other=$v6Other}
 }
-$appStats=@(0..2 | ForEach-Object {
+$appStats=@(0..($names.Count-1) | ForEach-Object {
     @{App=$_;via=0;other=0;v6=0;loop=0;unknown=0;udp4=0;udp6=0;V6Other=0}
 })
 foreach ($row in $selected) {

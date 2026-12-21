@@ -16,7 +16,57 @@ function proxyName(id){
  if(!hide&&nodeLabels.has(id))return nodeLabels.get(id)
  return (id[0]==='g'?'策略组 ':'节点 ')+id.slice(1).padStart(2,'0')
 }
-function proxyUpdate(sample,reset=false,labels=null){
+// Anonymous IDs are snapshot-local. Only unique, validated names within the same
+// protocol can join successive samples. No score or label is added to the wire model.
+let lineSeries=new Map(),lineSamples=new WeakMap()
+function collectLineSamples(data){
+ const nodes=data?.nodes||[],next=new Map()
+ lineSamples=new WeakMap()
+ for(const node of nodes){
+  if(!lineProxyTypes.has(node.type))continue
+  const name=nodeLabels.get(node.id)
+  const key=name&&nodes.filter(n=>nodeLabels.get(n.id)===name).length===1?node.type+'|'+name:null
+  const rows=key&&lineSeries.get(key)||[]
+  const current={alive:node.alive,delay:node.delay||null}
+  const series=[...rows.slice(-11),current]
+  lineSamples.set(node,series)
+  if(key)next.set(key,series)
+ }
+ lineSeries=next
+}
+function delayPoints(ms){
+ if(!ms||ms>800)return 0
+ if(ms<=80)return 40
+ if(ms<=180)return 40-(ms-80)/10
+ if(ms<=350)return 30-(ms-180)*15/170
+ return 15-(ms-350)*11/450
+}
+function lineHealth(node){
+ if(!node||!lineProxyTypes.has(node.type))return null
+ const rows=lineSamples.get(node)||[node]
+ const known=rows.filter(r=>typeof r.alive==='boolean')
+ const times=rows.map(r=>r.delay).filter(d=>d>0)
+ if(node.alive==null&&!node.delay)return {score:null,label:'待采样',tone:'muted',times}
+ const alive=node.alive===true?40*known.filter(r=>r.alive).length/known.length:0
+ const age=proxyMeasurementAge(node)
+ const fresh=!node.delay||age==null?0:age<=300?20:age<=900?12:4
+ const range=times.length<2?0:Math.max(...times)-Math.min(...times)
+ const stability=fresh*Math.max(0,1-Math.max(0,range-20)/200)
+ const score=node.alive===false?0:Math.round(alive+delayPoints(node.delay)+stability)
+ const [label,tone]=score>=85?['优','teal']:score>=65?['良','teal']:score>=40?['波动','amber']:['异常','red']
+ return {score,label,tone,times}
+}
+function lineBadge(node){
+ const h=lineHealth(node)
+ if(!h)return ''
+ const text=h.score==null?h.label:h.score+' '+h.label+(!node.delay?' · 未测速':'')
+ return `<span class="lineBadge ${h.tone}" title="存活率 40 · 延迟 40 · 时效与稳定性 20">${text}</span>`
+}
+function lineTrend(node){
+ const times=lineHealth(node)?.times.slice(-4)
+ return times?.length>1?`<small class="lineTrend">最近 ${times.length} 次 · ${times.join(' → ')} ms</small>`:''
+}
+function proxyUpdate(sample,reset=false,labels=null,pending=false){
  nodeLabels.clear()
  if(sample?.proxy&&Array.isArray(labels)){
   const entries=[...sample.proxy.groups,...sample.proxy.nodes]
@@ -25,17 +75,20 @@ function proxyUpdate(sample,reset=false,labels=null){
    if(typeof name==='string'&&name.trim()&&new TextEncoder().encode(name).length<=48&&!/[\p{C}\p{Zl}\p{Zp}<>"]/u.test(name))nodeLabels.set(id,name)
   })
  }
+ if(reset)lineSeries.clear()
+ if(!pending)collectLineSamples(sample?.proxy)
  clearTimeout(proxyView.timer)
  invalidateLineReview(sample||reset?'refresh':'failed')
  if(reset)resetLineSafety()
  if(reset)Object.assign(proxyView,{history:[],tab:0,app:0,previous:false,draft:null})
  const v=proxyView
+ if(sample&&v.current?.appNames?.join(',')!==sample.appNames?.join(','))v.app=0
  v.current=sample||null
  v.group=sample?.proxy?.groups[0]?.id||''
  v.filter=0;v.sort=false
  if(!sample)return
  v.previous=true
- v.history.unshift({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps?.map(({groupRoutes,linked,...counts})=>counts)||null})
+ v.history.unshift(withSlots({at:sample.at,status:sample.status,skipped:sample.skipped,size:sample.size,apps:sample.apps?.map(({groupRoutes,linked,...counts})=>counts)||null},sample.appNames))
  v.history.length=Math.min(60,v.history.length)
  if((!sample.proxy&&!sample.apps)||proxyStale())return
  // Re-evaluate freshness as each existing reading crosses the limit. Never poll the controller.
@@ -48,7 +101,7 @@ function proxyUpdate(sample,reset=false,labels=null){
   v.timer=setTimeout(()=>{
    if(v.current!==sample)return
    if(modalKind==='lineReview'&&(proxyStale()||lineReviewExpired()))invalidateLineReview('expired')
-   if(page===0&&liveFull()&&!modalKind)draw()
+   if(compact||page===0&&liveFull()&&!modalKind)draw()
    if(page===12){
     if(modalKind)watch.dirty=true
     else if(!document.hidden)proxyRedraw()
@@ -76,7 +129,7 @@ function proxyMeasurementAge(node){
  return node?.age==null?null:node.age+Math.max(0,lineReviewContext(proxyView.current).age)
 }
 function proxyActions(){
- return button('page11','健康中心','pulse')+button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'读取中…':demo?'读取示例':'读取线路…','reload','primary',!gatewayReady())
+ return button('page11','健康中心','pulse')+gatewayButtons('读取示例')
 }
 function proxyEmpty(){
  const failed={auth:'Mihomo 接口需要认证',missing:'小主机缺少 Python 3',partial:'代理表不可读',invalid:'代理响应不完整',unavailable:'本机代理接口不可达'}
@@ -152,9 +205,8 @@ function routeTrail(route){
 function proxyChain(data,group){return routeTrail(serviceRoute(data,group))}
 function serviceSummary(compact=false){
  const sample=proxyView.current,data=sample?.proxy
- const ready=gatewayReady()&&!switchBusy
  const action=reference[0]!=='match'?button('page5','核对基准','shield','textBtn'):
-  button('gateway',gatewayBusy?'联查中…':watch.gateway.active?'监测中':'联查小主机','reload','textBtn',!ready)
+  gatewayButtons('联查小主机','textBtn')
  if(!data)return compact?`<div class="serviceBox">${panelHead('当前服务节点',action,'未联查')}</div>`:''
  const route=serviceRoute(data),node=route.node,stale=proxyStale()
  const active=data.nodes.filter(n=>n.active>0).sort((a,b)=>b.active-a.active)
@@ -166,8 +218,11 @@ function serviceSummary(compact=false){
  const chips=active.map(n=>`<span>${proxyAlias(n.id)} <b>${n.active} 条</b></span>`)
  const count=compact?chips.slice(0,2):chips
  if(count.length<chips.length)count.push(button('page12','另 '+(chips.length-count.length)+' 个','right','textBtn'))
+ const bad=!stale&&lineHealth(node)?.tone==='red'
+ const back=liveFull()&&which()===1&&!compactIssue()?button('sw:direct','切回主路由直连','','textBtn',switchBusy||gatewayBusy):''
+ const warning=bad?`<div class="lineWarning amber">当前节点异常，请核对线路。${back}</div>`:''
  return `<div class="serviceBox">${panelHead(title,compact?action:'',when)}
- <div class="serviceInfo"><div><div class="serviceTrail">${routeTrail(route)}</div><small>${details}</small></div>
+ <div class="serviceInfo"><div><div class="serviceTrail">${routeTrail(route)}${lineBadge(node)}</div><small>${details}</small>${warning}</div>
  <div class="serviceLoads"><small>本机活跃连接 · TCP + UDP${data.nodes.length<data.totalNodes?' · 部分节点':''}</small>
  <div>${count.join('')||(measured?'未见可归属的代理连接':'无承载统计')}</div></div></div></div>`
 }
@@ -182,7 +237,7 @@ function proxyMember(data,g,id,inputs){
  return `<div class="proxyMember ${live?'isCurrent':''}" data-member="${id}" data-level="${level}">
   <span class="proxyIdentity">${icon(group?'branch':'port',17)}<span><b>${proxyAlias(id)}</b><small>${proxyType(n.type)}</small></span></span>
   ${group?`<span class="proxyNoDelay">${n.total} 个候选</span>`:proxyLatency(n)}
-  <span>${status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[level]):''}${text}</span>
+  <span>${group?status:lineBadge(n)||status}</span><span class="proxyReview">${!live?dot({blocked:'red',review:'amber',ok:'teal'}[level]):''}${text}</span>${group?'':lineTrend(n)}
  </div>`
 }
 function proxyGroupSignal(id,stale){
@@ -205,7 +260,7 @@ function proxyGroups(data){
   <section class="panel proxyMembers">
    <div class="proxyFlow"><small>当前选择</small>${proxyChain(data,g)}</div>
    ${lineGroupPanel(proxyView.current,g.id,inputs.context.stale)}
-   <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>上报状态</span><span>切换预检</span></div>
+   <div class="proxyMember proxyColumns"><span>候选 · ${g.members.length} / ${g.total}</span><span>最近延迟</span><span>线路健康</span><span>切换预检</span></div>
    <div class="proxyMemberList">${g.members.map(id=>proxyMember(data,g,id,inputs)).join('')||'<div class="blank">未取得候选记录</div>'}</div>
    <div class="proxyKey">${g.members.length<g.total?tag('候选已截断','amber'):''}${dot('teal')}未见阻断 ${dot('amber')}待核对 ${dot('red')}有阻断项<span class="flex"></span>${icon('lock',13)}${liveFull()?'仅核对，不修改线路':'仅离线演练'}</div>
   </section>
@@ -214,19 +269,26 @@ function proxyGroups(data){
 function proxyNodes(data){
  const v=proxyView
  let items=data.nodes.filter(n=>[true,n.delay!=null,n.alive===false,n.delay==null][v.filter])
- if(v.sort)items.sort((a,b)=>(a.delay??Infinity)-(b.delay??Infinity))
+ if(v.sort==='health')items.sort((a,b)=>(lineHealth(b)?.score??-1)-(lineHealth(a)?.score??-1))
+ else if(v.sort)items.sort((a,b)=>(a.delay??Infinity)-(b.delay??Infinity))
  return `<section class="panel proxyNodes">${panelHead('节点与出口',seg(['全部','有延迟','异常','无延迟'],'proxy:filter:',v.filter),'显示 '+items.length+' / '+data.totalNodes)}
- <div class="proxyNode proxyColumns"><span>${!hide&&nodeLabels.size?'节点':'编号'}</span><span>类型</span>${button('proxy:sort',v.sort?'恢复原序':'延迟升序','chart','textBtn')}<span>上报状态</span></div>
- <div class="proxyNodeList">${items.map(n=>`<div class="proxyNode" data-node="${n.id}"><span>${proxyAlias(n.id)}</span><span class="number">${proxyType(n.type)}</span>${proxyLatency(n)}<span>${proxyFlag(n)}</span></div>`).join('')||'<div class="blank">此条件下没有节点。</div>'}</div></section>`
+ <div class="proxyNode proxyColumns"><span>${!hide&&nodeLabels.size?'节点':'编号'}</span><span>类型</span>${button('proxy:sort',v.sort===true?'恢复原序':'延迟升序','chart','textBtn')}${button('proxy:healthSort',v.sort==='health'?'健康 ↓':'健康降序','','textBtn')}</div>
+ <div class="proxyNodeList">${items.map(n=>`<div class="proxyNode" data-node="${n.id}"><span>${proxyAlias(n.id)}</span><span class="number">${proxyType(n.type)}</span>${proxyLatency(n)}<span>${lineBadge(n)||proxyFlag(n)}</span>${lineTrend(n)}</div>`).join('')||'<div class="blank">此条件下没有节点。</div>'}</div></section>`
 }
 function proxyRecords(){
  const rows=proxyView.history
- const select=proxyView.app
- const visible=rows.flatMap(row=>(row.apps||[]).filter(a=>(!select||select===a.app+1)&&a.proxy+a.direct+a.reject+a.unknown+a.missing>0).map(a=>({at:row.at,...a})))
- return `<section class="panel proxyRecords">${panelHead('应用分流记录',seg(['全部',...proxyApps],'proxy:app:',select),'最近 '+rows.length+' 次采样')}
+ const slots=proxyView.current?.appNames||watched.names
+ const names=slots.map((_,i)=>appCaption({appNames:slots},i))
+ const select=proxyView.app<=slots.length?proxyView.app:0
+ const visible=rows.flatMap(row=>(row.apps||[]).filter(a=>(!select||slots[select-1].toLowerCase()===appCaption(row,a.app,false).toLowerCase())&&
+  a.proxy+a.direct+a.reject+a.unknown+a.missing>0).map(a=>({at:row.at,caption:appCaption(row,a.app),...a})))
+ const choices=['全部',...names].map(esc)
+ const filter=names.length===3?seg(choices,'proxy:app:',select):
+  `<select id="appFilter" aria-label="筛选关注应用">${choices.map((name,i)=>`<option value="${i}" ${i===select?'selected':''}>${name}</option>`).join('')}</select>`
+ return `<section class="panel proxyRecords">${panelHead('应用分流记录',appManagerButton()+filter,'最近 '+rows.length+' 次采样')}
  <div class="proxyRecord proxyColumns">${['采样时间','应用','代理','直连','拒绝','待核实','未匹配','相关域名'].map(x=>`<span>${x}</span>`).join('')}</div>
  <div class="proxyRecordList">${visible.map(a=>`<div class="proxyRecord" data-app="${a.app}">
- <time>${date(a.at)}</time><b>${proxyApps[a.app]}</b><span>${a.proxy}</span><span class="${a.direct?'red':''}">${a.direct}</span>
+ <time>${date(a.at)}</time><b>${esc(a.caption)}</b><span>${a.proxy}</span><span class="${a.direct?'red':''}">${a.direct}</span>
  <span class="${a.reject?'red':''}">${a.reject}</span><span>${a.unknown}</span><span>${a.missing}</span>
  <span title="相关域名中代理 ${a.relatedProxy} 条，直连 ${a.relatedDirect} 条">${a.related}${a.relatedDirect?tag('直连 '+a.relatedDirect,'red'):''}</span></div>`).join('')||'<div class="blank">还没有此应用的连接记录。请在应用连接时读取线路。</div>'}</div>
  <div class="proxyNote">${rows[0]?`最近一次选取 ${rows[0].size} 条，另有 ${rows[0].skipped} 条未纳入。${rows[0].apps?'':'该次没有应用明细。'}`:''}保留最近 60 次联查。各次可能包含同一连接，不能累加为独立请求数。</div></section>
@@ -287,6 +349,7 @@ function proxyCompare(){
  </section><div class="hint">${icon('info',15)}<span>试算依据本地进程名规则。样本相符不能证明草稿已下发或实际命中。红色出口数字表示观察到直连或拒绝，即使符合草稿也请核对。</span></div>`
 }
 document.addEventListener('change',event=>{
+ if(page===12&&event.target.id==='appFilter')return proxyAction('app:'+event.target.value)
  if(page!==12||event.target.id!=='proxyDraft')return
  proxyView.draft=profiles.list[Number(event.target.value)]||null
  draw()
@@ -316,8 +379,9 @@ function proxyAction(key){
  else if(what==='tab'&&/^[01234]$/.test(arg))v.tab=+arg
  else if(['pin','unpin','safety'].includes(what))return lineSafetyAction(what,arg)
  else if(what==='filter'&&/^[0-3]$/.test(arg))v.filter=+arg
- else if(what==='sort')v.sort=!v.sort
- else if(what==='app'&&/^[0-3]$/.test(arg))v.app=+arg
+ else if(what==='sort')v.sort=v.sort!==true
+ else if(what==='healthSort')v.sort=v.sort==='health'?false:'health'
+ else if(what==='app'&&/^(?:[0-9]|10)$/.test(arg))v.app=+arg
  else return
  draw()
 }

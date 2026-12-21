@@ -37,7 +37,39 @@ window.sampleDeck=(()=>{
   return {forward,back,count:steps.length}
  }
  const valid=x=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(x)&&x.split('.').every(v=>Number(v)<256)&&x!==state.ip&&/^192\.0\.2\./.test(x)&&!/\.(0|255)$/.test(x)
- return {receive(cmd,emit){
+ let extra=[]
+ function simulate(sample,local){
+  if(!sample?.apps||!extra.length)return sample
+  for(const [i] of extra.entries()){
+   const app=i+3,count=[8,5,3,2,2,1,1][i]
+   if(local)sample.apps.push({app,via:count,other:0,v6:0,loop:0,unknown:0,udp4:i%3,udp6:0,v6Other:0})
+   else{
+    sample.size+=count;sample.counts[0]+=count
+    sample.apps.push({app,proxy:count,direct:0,reject:0,unknown:0,missing:0,related:0,relatedProxy:0,relatedDirect:0,
+     linked:count,groupRoutes:sample.proxy.groups.map((_,index)=>({proxy:index?0:count,direct:0,reject:0,unknown:0})),
+     measured:count,download:Math.round(86678432/(i+1)),upload:Math.round(3678043/(i+1))})
+   }
+  }
+  return sample
+ }
+ return {receive(cmd,deliver){
+  const emit=m=>{
+   if(extra.length&&['connections','gateway','watch'].includes(m.kind)){
+    m.appNames=[...coverageNames,...extra]
+    simulate(m.summary||m.result||m.sample,m.kind==='connections'||m.source==='local')
+   }
+   deliver(m)
+  }
+  if(cmd==='apps|scan')return emit({kind:'appsScan',rows:['chrome','Code','Telegram','msedge','browser','meeting','music','sync','editor','player','reader','updater'].map((name,i)=>({name,count:[42,24,16,13,10,8,7,6,5,4,3,2][i]}))})
+  if(cmd==='apps|read'||cmd.startsWith('apps|save|')){
+   const saved=cmd!=='apps|read'
+   if(saved){
+    const next=cmd.slice(10)?cmd.slice(10).split(','):[]
+    if(!validSlots([...coverageNames,...next]))return emit({kind:'appsError',text:'关注列表格式无效。'})
+    extra=next
+   }
+   return emit({kind:'apps',appNames:[...coverageNames,...extra],saved})
+  }
   if(cmd==='presence')return window.assetSample(cmd,emit,revision)
   if(cmd.startsWith('watch|'))return window.sampleWatch(cmd,emit,revision)
   if(cmd.startsWith('prefs|'))return emit({kind:'preferences',value:cmd.slice(6),locked:false,initial:false})

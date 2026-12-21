@@ -127,6 +127,6 @@ function connectionPanel(){
   ${kv('IPv6 邻居缓存',tag(peerText[peer],peer==='different'?'amber':'muted'))}
   ${ipv6Evidence(observation)}`
  }
- return `<section id="connectionSummary" class="panel content">${panelHead('GPT 连接路径',button('risk:observe',observing?'核对中…':demo?'查看示例':'检查现有连接','radar','',!ready||observing),subtitle)}
- ${body}<p>仅比对 ChatGPT、Codex 和 codex-app-server 现有 TCP 连接的目标地址，去重后最多核对 32 个。只读本机路由和邻居缓存，不发起探测。下一跳一致也不能证明代理规则命中。</p>${button('page4','到小主机核对分流','right','textBtn')}${button('cover:open','查看 IPv6 与 UDP','traffic','textBtn')}</section>`
+ return `<section id="connectionSummary" class="panel content">${panelHead('应用连接路径',button('risk:observe',observing?'核对中…':demo?'查看示例':'检查现有连接','radar','',!ready||observing),subtitle)}
+ ${body}<p>比对核心应用与自定义关注应用现有 TCP 连接的目标地址，去重后最多核对 32 个。只读本机路由和邻居缓存，不发起探测。下一跳一致也不能证明代理规则命中。</p>${button('page4','到小主机核对分流','right','textBtn')}${button('cover:open','查看 IPv6 与 UDP','traffic','textBtn')}</section>`
 }

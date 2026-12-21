@@ -22,7 +22,7 @@ function lineGroupUsage(sample,groupId,stale){
  const groups=sample?.proxy?.groups
  const index=groups?.findIndex(g=>g.id===groupId)??-1
  const unavailable={note:'本次未取得完整的应用与策略组记录'}
- if(index<0||sample.status!=='ok'||sample.apps?.length!==3)return unavailable
+ if(index<0||sample.status!=='ok'||!Array.isArray(sample.apps)||sample.apps.length<3||sample.apps.length>10)return unavailable
  let total=0,unlinked=0
  const rows=[]
  for(let i=0;i<3;i++){

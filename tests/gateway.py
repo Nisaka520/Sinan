@@ -1,4 +1,4 @@
-"""Isolated gateway classifier, controller and session tests. No real SSH or HTTP."""
+"""Isolated gateway classifier, controller and session tests. No SSH, loopback HTTP only."""
 import contextlib
 from datetime import datetime, timezone
 import io
@@ -17,6 +17,62 @@ def module(name):
     return mod
 
 
+def check_native_template():
+    import base64
+    import secrets
+    import subprocess
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    expected = secrets.token_urlsafe(24) + "'&"
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            authorized = self.headers.get('Authorization') == 'Bearer ' + expected
+            seen.append((self.path, authorized))
+            self.send_response(200 if authorized else 401)
+            self.end_headers()
+            self.wfile.write(b'{}')
+
+    # Build the actual C# heredoc through pipes. No credentials in argv or files.
+    command = r"""
+$ErrorActionPreference='Stop'
+$a=[Reflection.Assembly]::LoadFrom((Resolve-Path 'work/Console-Test/ConsoleChecks.exe').Path)
+$api=[Activator]::CreateInstance($a.GetType('RouteDeckLive.GatewayApi'),$true)
+$api.port=[int][Console]::ReadLine()
+$api.secret=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))
+$m=$a.GetType('RouteDeckLive.ConsoleHost').GetMethod('GatewayScript',[Reflection.BindingFlags]'Static,NonPublic')
+$s=$m.Invoke($null,[object[]]@('',0,$api))
+[Console]::Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($s)))
+"""
+    with HTTPServer(('127.0.0.1', 0), Handler) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            for secret in ('', expected):
+                stdin = str(server.server_port).encode() + b'\n' + base64.b64encode(secret.encode()) + b'\n'
+                proc = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],
+                                      input=stdin, capture_output=True, timeout=15, check=True)
+                body = base64.b64decode(proc.stdout).decode()
+                code = body.split("<<'RD_COLLECT'\n", 1)[1].split('\nRD_COLLECT', 1)[0]
+                assert expected not in body and code.count("HTTPConnection('127.0.0.1', API_PORT, timeout=2)")==1
+                env = {'__name__':'probe_test'}
+                exec(code, env)
+                try:
+                    assert env['get_json']('/proxies') == {} and secret
+                except PermissionError:
+                    assert not secret
+        finally:
+            server.shutdown()
+            worker.join(2)
+    assert seen == [('/proxies',False),('/proxies',True)]
+    print('PASS native stdin template, loopback only, unauthorized 401 and authenticated 200')
+
+
+check_native_template()
 c = module('ProbeGateway')
 client = '192.0.2.57'
 c.PAIRS = ','.join('%d:443' % i for i in range(1, 10))

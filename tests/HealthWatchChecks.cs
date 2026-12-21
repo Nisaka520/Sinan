@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace RouteDeckLive {
@@ -11,10 +12,27 @@ internal sealed partial class ConsoleHost {
         RequireTest(DisplayWatch(fresh,true,1,300001)==fresh&&DisplayWatch(fresh,true,1,300002).level=="idle"&&
             DisplayWatch(fresh,true,20,10).level=="idle"&&DisplayWatch(null,true,0,10).level=="idle","tray age");
         RequireTest(!File.Exists(WatchFile),"archive initially off");
+        await Dispatch("apps|save|SlotMarker.exe,Editor");
+        await Expect("watched.names.length===5&&watched.names[3]==='SlotMarker'");
+        await Dispatch("apps|scan|unexpected");
+        await Expect("!watched.scan");
+        await Dispatch("apps|save|SlotMarker|extra");
+        await Dispatch("apps|read");
+        RequireTest(extraApps.SequenceEqual(new[]{"SlotMarker","Editor"}),"closed watch-list bridge");
+        await core.ExecuteScriptAsync("if(hide)act('hide');act('apps:open')");
+        await Dispatch("apps|scan");
+        await Expect("watched.scan?.length===3 && watched.scan[0].name==='chrome'");
+        await core.ExecuteScriptAsync("act('dismiss')");
         SetWatchArchive(true);
         RecordWatch("gateway","domain","bad",10000);
         RecordWatch("gateway","proxy","ok",20000);
         RequireTest(File.Exists(WatchFile)&&transitions.Count==2,"archive enabled");
+        var raw=System.Security.Cryptography.ProtectedData.Unprotect(File.ReadAllBytes(WatchFile),WatchPurpose,
+            System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        RequireTest(raw.Length==80&&!System.Text.Encoding.UTF8.GetString(raw).Contains("SlotMarker"),"only numeric watch transitions");
+        await Dispatch("apps|save|");
+        await Expect("watched.names.length===3");
+        File.Delete(WatchedFile);
         transitions.Clear();OpenWatchArchive();
         RequireTest(transitions.Count==2&&transitions[1][1]==20000&&!archiveLocked,"archive roundtrip");
         SetWatchArchive(false);

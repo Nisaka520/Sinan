@@ -91,7 +91,24 @@ with sync_playwright() as pw:
         assert '—' in t.inner_text('.covTop') and '没有可用' in t.inner_text('.covFoot')
         click('cover:records')
         assert t.evaluate('page===12 && proxyView.tab===2')
+        check('records')
+        click('apps:open')
+        click('apps:scan')
+        assert t.locator('.activeApp').count()==12
+        for i in range(3):click('apps:pick:'+str(i))
+        click('apps:save')
+        click('gateway')
+        assert t.locator('#appFilter option').count()==7
+        click('page2')
+        click('cover:tab:1')
+        assert t.locator('[data-volume]').count()==6
+        check('custom')
+        click('cover:tab:2')
+        click('risk:observe')
+        assert t.locator('[data-path]').count()==6
+        click('hide')
+        assert '自定义应用 1' in t.inner_text('main') and 'Telegram' not in t.inner_html('main')
         assert not errors,errors
         t.close()
     b.close()
-print('PASS application counters, dual-source coverage, IPv6, UDP, gaps, trend keyboard controls, history limits, six offline layouts')
+print('PASS 3 to 6 watched applications, simulated scan and masked names, application counters, dual-source coverage, IPv6, UDP, gaps, trend keyboard controls, history limits, six offline layouts')

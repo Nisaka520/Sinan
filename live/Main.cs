@@ -19,7 +19,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("司南 Sinan Live")]
 [assembly: AssemblyProduct("Sinan Live")]
 #endif
-[assembly: AssemblyVersion("0.38.1.0")]
+[assembly: AssemblyVersion("0.39.0.0")]
 
 namespace RouteDeckLive {
 internal sealed class DesktopButton:Button {
@@ -105,11 +105,11 @@ internal sealed class Dashboard : ScreenBase {
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
     bool busy;
     string loaded;
-    public Dashboard(bool demo=false,int reviewSlot=-1,bool silent=false):base(BuildPolicy.CanChange||demo?"司南 Sinan    /    网络切换器 0.38.1":"司南 Sinan Live    /    Windows 实机版",886,BuildPolicy.CanChange||demo?680:625){
+    public Dashboard(bool demo=false,int reviewSlot=-1,bool silent=false):base(BuildPolicy.CanChange||demo?"司南 Sinan    /    网络切换器 0.39.0":"司南 Sinan Live    /    Windows 实机版",886,BuildPolicy.CanChange||demo?680:625){
         fixture=demo;
         prefs=demo||!BuildPolicy.CanChange?new SwitchPrefs():SwitchPrefs.Load();
         binding=true;
-        LabelAt(BuildPolicy.CanChange||demo?"司南   网络切换器   0.38.1":"司南   Sinan Live",26,16,340,38,17,White,true);
+        LabelAt(BuildPolicy.CanChange||demo?"司南   网络切换器   0.39.0":"司南   Sinan Live",26,16,340,38,17,White,true);
         LabelAt(demo?"受保护的实机切换 · 离线样本":BuildPolicy.CanChange?"受保护的实机切换":"开发保护已锁定  /  禁止改网",373,20,246,32,10,Amber,true);
         var safety=ActionAt("断网保护",625,19,111,34,PanelColor);
         safety.Click+=delegate{

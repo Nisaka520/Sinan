@@ -274,7 +274,7 @@ internal sealed partial class ConsoleHost:Form {
             string cmd;
             try{cmd=e.TryGetWebMessageAsString();}catch{return;}
             if(String.IsNullOrEmpty(cmd)||cmd.Length>54006)return;
-            int limit=cmd.StartsWith("inv:",StringComparison.Ordinal)?8192:cmd.StartsWith("report|",StringComparison.Ordinal)?1024:
+            int limit=cmd.StartsWith("apps|save|",StringComparison.Ordinal)?522:cmd.StartsWith("inv:",StringComparison.Ordinal)?8192:cmd.StartsWith("report|",StringComparison.Ordinal)?1024:
                       cmd.StartsWith("trialcase|",StringComparison.Ordinal)?1024:cmd.StartsWith("batch|",StringComparison.Ordinal)?16000:cmd.StartsWith("draft|",StringComparison.Ordinal)?54006:256;
             if(cmd.Length>limit)return;
             // Dispatch after the WebView callback returns. Native modal dialogs require a free message loop.
@@ -316,7 +316,7 @@ internal sealed partial class ConsoleHost:Form {
 #if SWITCH
             canSwitch=true,keepWatches,hasProfiles,
 #endif
-            revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot,reference});
+            canQuickGateway=CanQuickGateway(),revision,state=current,problem=s==null?"":s.Problem(),plans,saved,info,snapshot,reference});
 #if SWITCH
         hasPending=snapshot=="pending";
         SwitchStatus();
@@ -442,7 +442,7 @@ internal sealed partial class ConsoleHost:Form {
 #else
                 LoadPreferences();
 #endif
-                OpenWatchArchive();Inventory("inv:read");ReadRules();await RefreshData();}
+                PublishApps();OpenWatchArchive();Inventory("inv:read");ReadRules();await RefreshData();}
             return;
         }
         if(!ready)return;
@@ -452,7 +452,9 @@ internal sealed partial class ConsoleHost:Form {
         if(command.StartsWith("switch|",StringComparison.Ordinal)){await SwitchDispatch(command);return;}
 #endif
         if(command.StartsWith("watch|",StringComparison.Ordinal)){await WatchDispatch(command);return;}
+        if(command.StartsWith("apps|",StringComparison.Ordinal)){await AppCommand(command);return;}
         if(command=="observe"){await Observe();return;}
+        if(command=="gateway|quick"){await QuickGateway();return;}
         if(command=="gateway"){
             if(GatewayWatching||GatewayReading)Emit(new{kind="gateway",revision,result=(object)null});
             else OpenGateway();
@@ -543,6 +545,7 @@ internal sealed partial class ConsoleHost:Form {
             }else if(command=="linux"){
                 using(var f=new LinuxStatus(state,plans[1]==null?"":plans[1].gateway,false)){
                     f.ShowDialog(this);
+                    GatewayCapability();
                     var value=f.LastResult;
                     Emit(new{kind="linux",value=value==null?null:new{value.kernel,value.seconds,time=Ms(f.CheckedAt),
                         states=value.states.Select(k=>LinuxSnapshot.States[k]).ToArray()}});

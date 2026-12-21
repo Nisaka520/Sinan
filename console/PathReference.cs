@@ -75,7 +75,7 @@ internal sealed partial class ConsoleHost {
             await Task.Yield();
 #endif
             PathReference.Capture(ReferenceFile,state);
-            Emit(new{kind="pathSaved",reference=PathReference.Inspect(ReferenceFile,state,plans)});
+            Emit(new{kind="pathSaved",canQuickGateway=CanQuickGateway(),reference=PathReference.Inspect(ReferenceFile,state,plans)});
         }catch(InventoryIssue e){Error(e.Message);}
          catch{Error("未能记录路径基准，请刷新并核对本机目录。");}
         finally{inDialog=false;}

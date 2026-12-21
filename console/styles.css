@@ -417,3 +417,9 @@ button.quickRoute[aria-pressed=false]:disabled{opacity:.58}
  body:not(.compact) #win:has([data-act="compact"]){gap:1px}
  body:not(.compact):has(#win [data-act="compact"]) #environment{left:40%}
 }
+
+.quickReading{min-width:0;display:flex;align-items:center;gap:5px}
+.quickName{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.quickStatus .quickMeasure{margin-left:10px;flex:none;padding:0 7px;min-height:24px;font-size:12px;background:transparent;border:0;color:#54caba}
+.quickMeasure .icon{width:13px;height:13px}
+.quickReading .dot{flex:none}

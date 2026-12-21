@@ -1,5 +1,4 @@
 """Run the embedded Windows classifier with simulated process and connection tables."""
-from base64 import b64encode
 import os
 from pathlib import Path
 import re
@@ -28,6 +27,16 @@ function Get-DnsClientServerAddress {
 }
 function Get-Process {
     param($Name)
+    if ($variant -eq 'scan') {
+        foreach ($i in (1..14)) {[pscustomobject]@{Id=$i;ProcessName=('App'+$i)}}
+        foreach ($i in (15..19)) {[pscustomobject]@{Id=$i;ProcessName=@('System','idle','','bad|name','APP14')[$i-15]}}
+        return
+    }
+    if ($variant -like 'custom*') {
+        if (($Name -join ',') -cne 'ChatGPT,Codex,codex-app-server,chrome,Code,Telegram,editor,player,music,reader') {throw 'invalid names'}
+        foreach ($i in (0..9)) {[pscustomobject]@{Id=($i+1);ProcessName=$Name[$i]}}
+        return
+    }
     if (($Name -join ',') -cne 'ChatGPT,Codex,codex-app-server') {throw 'Unexpected process filter'}
     if ($variant -eq 'none') {return}
     [pscustomobject]@{Id=101;ProcessName='ChatGPT'}
@@ -40,6 +49,16 @@ function Mock-Connection($port,$owner,$local='192.0.2.57',$state='Established',$
         RemoteAddress=$remote;State=$state}
 }
 function Get-NetTCPConnection {
+    param($State)
+    if ($variant -eq 'scan') {
+        if ($State -ne 'Established') {throw 'wrong state'}
+        foreach ($i in (1..19)) {foreach ($j in (1..$i)) {Mock-Connection (5000+$j) $i}}
+        return
+    }
+    if ($variant -like 'custom*') {
+        foreach ($i in (10..1)) {Mock-Connection (6000+$i) $i}
+        return
+    }
     if ($variant -eq 'none') {throw 'Unexpected connection enumeration'}
     if ($variant -eq 'limit') {
         for ($i=0;$i -lt 70;$i++) {Mock-Connection (6000+$i) (101+$i%3)}
@@ -71,7 +90,7 @@ function Get-NetTCPConnection {
 }
 function Find-NetRoute {
     param($RemoteIPAddress)
-    if ($variant -notin 'summary','coverage') {throw 'Unexpected route lookup'}
+    if ($variant -notin 'summary','coverage','custom-summary') {throw 'Unexpected route lookup'}
     if (!$script:routeTargets) {$script:routeTargets=@{}}
     $script:routeTargets[$RemoteIPAddress]++
     if ($RemoteIPAddress -in '2001:db8::2','2001:db8::3') {throw 'No route'}
@@ -99,8 +118,16 @@ def run():
     assert '"' not in script  # The existing native launcher embeds the script in a quoted command argument.
     powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
     source = '8|8a4c2b10-9f11-4e2a-9b01-000000008f3a|192.0.2.50|192.0.2.50,192.0.2.1|192.0.2.57|'
-    for variant in ('pairs', 'none', 'limit', 'changed', 'summary', 'coverage'):
+    extra='chrome,Code,Telegram,editor,player,music,reader'
+    invalid=['a,b,c,d,e,f,g,h','foo|bar','ChatGPT','Code,CODE','bad name','bad;name','A'*49,'a/b','a.exe','a,','*']
+    for variant in ('pairs', 'none', 'limit', 'changed', 'summary', 'coverage','scan','custom-summary','custom-pairs',*invalid):
         mode = 'summary' if variant in ('summary', 'coverage') else 'pairs'
+        data=source+mode
+        if variant=='scan':data='scan'
+        if variant.startswith('custom-'):data=source+variant.split('-')[1]+'|'+extra
+        if variant in invalid:
+            data+='|'+variant
+            variant='reject'
         payload = f"$variant='{variant}'\n" + MOCKS + script
         if variant == 'coverage':
             payload += """
@@ -108,14 +135,24 @@ if ($routeTargets.Count -ne 31 -or ($routeTargets.Values | Where-Object {$_ -ne 
     throw 'Expected one lookup per in-window nonloopback destination'
 }
 """
-        encoded = b64encode(payload.encode('utf-16le')).decode('ascii')
-        result = subprocess.run([powershell, '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-                                input=source + mode + '\n', text=True, capture_output=True, timeout=10)
-        if variant == 'changed':
+        result = subprocess.run([powershell, '-NoProfile', '-NonInteractive', '-Command', '& {\n'+payload+'\n}'],
+                                input=data + '\n', text=True, capture_output=True, timeout=10)
+        if variant in ('changed','reject'):
             assert result.returncode != 0 and not result.stdout, result
             continue
         assert result.returncode == 0, result.stderr
         output = result.stdout.strip()
+        if variant=='scan':
+            rows=output.splitlines()
+            assert len(rows)==12 and rows[0].lower()=='app14|33' and rows[-1]=='App3|3',rows
+            assert all(re.fullmatch(r'App\d+\|\d+',r,re.I) for r in rows)
+            continue
+        if variant=='custom-pairs':
+            assert output.split('|')[-1]=='2109876543',output
+            continue
+        if variant=='custom-summary':
+            assert output.split('|')[-1].split(';')==[f'{i},1,0,0,0,0,-,-,0' for i in range(10)],output
+            continue
         if variant == 'summary':
             assert output == '1|0|0|0|0|0|none|0|0|0|0|0|0,3,0,0,0,0,-,-,0;1,2,0,0,0,0,-,-,0;2,3,0,0,0,0,-,-,0', output
             continue
@@ -136,4 +173,4 @@ if ($routeTargets.Count -ne 31 -or ($routeTargets.Values | Where-Object {$_ -ne 
 
 if __name__ == '__main__':
     run()
-    print('PASS fixed app owner scope, TCP filters, ambiguity, window limit, binding recheck and per-app TCP/UDP coverage')
+    print('PASS 3/10 slots, 11 invalid lists, top 12 scan, core priority, TCP filters, ambiguity, window limit, binding recheck and per-app TCP/UDP coverage')

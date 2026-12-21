@@ -164,7 +164,10 @@ internal sealed partial class ConsoleHost {
     }
     static object WatchMessage(string source,string stage,int revision,int interval,bool notify,long when,WatchFinding finding,object sample){
         if(source=="gateway")sample=sample as GatewayReadingData;
-        return new{kind="watch",source,stage,revision,interval,notify,when,finding,sample,labels=DisplayLabels(sample)};
+        var local=sample as RouteSample;
+        var gateway=sample as GatewayReadingData;
+        var appNames=local!=null?local.AppNames:gateway!=null?gateway.AppNames:null;
+        return new{kind="watch",source,stage,revision,interval,notify,when,finding,sample,appNames,labels=DisplayLabels(sample)};
     }
     void OnGatewayWatch(string stage,object result){
         if(watchDisposed)return;
@@ -254,10 +257,11 @@ internal sealed partial class ConsoleHost {
             await Task.Delay(12);
             data=ParseSummary("3|0|0|0|0|0|different|1|0|0|0|0");
 #else
+            var extra=extraApps;
             data=await Task.Run(()=>{
                 var now=ReadOnlyProbe.Read(0);
                 if(current==null||!current.Same(now)||PathReference.Inspect(file,now,new Plan[2])[0]!="match")return null;
-                return ReadConnections(now);
+                return ReadConnections(now,extra);
             });
 #endif
             flag=data==null?new WatchFinding("drift","bad","接口或路径配置已变化"):WatchFinding.Local(data);

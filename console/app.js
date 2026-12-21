@@ -81,7 +81,15 @@ function drawCompact(){
   return `<button type="button" class="quickRoute ${i?'split':'direct'}" data-act="sw:${i?'split':'direct'}" aria-label="${title}" aria-pressed="${current}" ${busy||issue||current?'disabled':''}>
    ${current?'<small>当前</small>':''}${icon(i?'linux':'router',34)}<strong>${title}</strong></button>`
  }).join('')
- $('main').innerHTML=`<div class="quickRoutes">${routes}</div><div class="quickStatus" role="status">${issue?button('compactIssue',esc(message),'','quickAlert'):esc(message)}</div>`
+ const split=active===1&&!issue&&!switchBusy&&!loading&&!modeWarning
+ const proxy=split&&proxyView.current?.proxy
+ const node=proxy&&!proxyStale()?serviceRoute(proxy).node:null
+ const measure=split&&canQuickGateway&&!watch.gateway.active&&!watch.gateway.pending
+ const status=issue?button('compactIssue',esc(message),'','quickAlert'):
+  node?`${dot(lineHealth(node)?.tone||'muted')}<span class="quickName">${proxyAlias(node.id)}</span>${node.delay?' · '+node.delay+' ms':''}`:
+  esc(split&&gatewayError?'联查失败 · 请展开核对设置':message)
+ const refresh=measure?button('gatewayQuick',gatewayBusy?'联查中…':'测节点','reload','quickMeasure',!gatewayReady(true)):''
+ $('main').innerHTML=`<div class="quickRoutes">${routes}</div><div class="quickStatus" role="status"><span class="quickReading">${status}</span>${refresh}</div>`
 }
 function header(){
  if(compact){
@@ -101,7 +109,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.38.1</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.39.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(canSwitch?switchActions():noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -375,6 +383,9 @@ function close(){
   stopDrill()
  }
  if($('modal').open)$('modal').close()
+ if(modalKind==='apps'){
+  watched.draft=[];watched.scan=null;$('modal').replaceChildren()
+ }
  if(modalKind==='lineReview')$('modal').replaceChildren()
  modalKind=''
  if(watch.dirty){watch.dirty=false;if([2,3,4,5,9,11,12].includes(page)||page===0&&liveFull())draw()}
@@ -440,12 +451,13 @@ function act(k){
   send(k==='compact'?'compact|1':'compact|0')
   return
  }
- if(compact&&!['min','close','sw:direct','sw:split'].includes(k))return
+ if(compact&&!['min','close','sw:direct','sw:split','gatewayQuick'].includes(k))return
  if(liveFull()&&(/^(drill|startDrill|keepDrill|undoDrill|preview)/.test(k)))return
  if(k.startsWith('sw:'))return switchAction(k.slice(3))
  if(switchBusy&&!k.startsWith('page')&&!['min','max','close','drag','dismiss'].includes(k))return
  if(k.startsWith('policy:'))return trialPanelAction(k.slice(7))
  if(k.startsWith('insight:'))return insightAction(k.slice(8))
+ if(k.startsWith('apps:'))return appAction(k.slice(5))
  if(k.startsWith('cover:'))return coverageAction(k.slice(6))
  if(k.startsWith('proxy:'))return proxyAction(k.slice(6))
  if(k.startsWith('lineReview:')){
@@ -483,7 +495,7 @@ function act(k){
  case 'min':case 'max':case 'close':send(k);break
  case 'refresh':if(!loading&&!probing&&!observing&&!gatewayBusy){loading=true;exitPair=null;invalidatePresence();coverageReset();proxyUpdate(null,true);gatewaySample=null;observation=null;health=null;draw();send('refresh')}break
  case 'tray':send(tray?'tray0':'tray1');break
- case 'hide':hide=!hide;assetReset();header();draw();break
+ case 'hide':if(modalKind==='apps')close();hide=!hide;proxyView.app=0;assetReset();header();draw();break
  case 'revealEdit':hide=false;close();header();draw();edit();break
  case 'adapter':adapter();break
  case 'rescue':rescue();break
@@ -491,7 +503,15 @@ function act(k){
  case 'dismiss':close();break
  case 'save':save();break
  case 'import':if(hide){toast('请先关闭地址遮罩再导入');break}send('import');break
- case 'gateway':if(gatewayReady()){gatewayBusy=true;gatewaySample=null;proxyUpdate(null);draw();send('gateway')}break
+ case 'gatewayQuick':
+ case 'gateway':{
+  const quick=k==='gatewayQuick'
+  if((!quick||canQuickGateway)&&gatewayReady(quick)){
+   gatewayBusy=true;gatewayError='';gatewaySample=null;proxyUpdate(null,false,null,true)
+   draw();send(quick?'gateway|quick':'gateway')
+  }
+  break
+ }
  case 'ssh':if(!hide)send('linux');break
  case 'probe':
   if(noDirect())return toast('已记录保护路径，不执行直连检测。')
@@ -506,6 +526,7 @@ function act(k){
 }
 function receive(m){
  switch(m.kind){
+ case 'apps':case 'appsScan':case 'appsError':receiveApps(m);break
  case 'windowMode':windowMode(m);break
  case 'switchBusy':if(canSwitch){switchBusy=true;exitPair=null;exitBusy=false;draw();toast('等待管理员确认及保护复核…')}break
  case 'switchStatus':if(canSwitch){switchData=m;if(compact||[0,3,6].includes(page))draw()}break
@@ -517,10 +538,22 @@ function receive(m){
  case 'watch':case 'watchArchive':case 'watchAge':case 'watchNotify':case 'watchOpen':watchMessage(m);break
  case 'presence':receivePresence(m);break
  case 'cloudStatus':cloudMessage(m);break
- case 'pathSaved':reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break
+ case 'gatewayCapability':canQuickGateway=!demo&&m.canQuickGateway===true;draw();break
+ case 'pathSaved':canQuickGateway=!demo&&m.canQuickGateway===true;gatewaySample=null;proxyUpdate(null,true);reference=m.reference;health=null;close();draw();toast('路径基准已加密记录，网络未改变');break
  case 'gateway':
+  if(m.revision!==revision){
+   gatewaySample=null;gatewayError='';proxyUpdate(null)
+   if(!modalKind)draw()
+   break
+  }
   gatewayBusy=false
-  gatewaySample=m.revision===revision&&m.result&&reference[0]==='match'?{...m.result,at:Date.now()}:null
+  gatewayError=m.error||''
+  if(m.fallback){
+   canQuickGateway=false
+   if(!compact&&!hide&&gatewayReady()){act('gateway');break}
+  }
+  if(gatewayError&&!compact)toast(gatewayError)
+  gatewaySample=m.result&&reference[0]==='match'?withSlots({...m.result,at:Date.now()},m.appNames||m.result.appNames):null
   proxyUpdate(gatewaySample,false,m.labels)
   if(gatewaySample){
    recordHealth(gatewaySample,gatewaySample.at)
@@ -532,7 +565,7 @@ function receive(m){
   break
  case 'connections':
   observing=false
-  observation=m.revision!==revision?null:m.summary?{...m.summary,at:Date.now()}:{error:true}
+  observation=m.revision!==revision?null:m.summary?withSlots({...m.summary,at:Date.now()},m.appNames||m.summary.appNames):{error:true}
   if(observation)coverageRecord(0,observation,observation.at||Date.now())
   invalidateLineReview('path')
   if(compact||page===5||page===12||page===2&&coverage.tab)draw()
@@ -547,6 +580,7 @@ function receive(m){
  case 'fileSaved':if(['assetFiles','report','insightReport','ruleBatch','ruleCase','ruleTrialSample','drillReport'].includes(modalKind))close();toast(m.text);note(m.text,'通过');break
  case 'inventory':case 'inventoryError':case 'deviceStatus':assetMessage(m);break
  case 'config':{
+  canQuickGateway=!demo&&m.canQuickGateway===true;gatewayError=''
   canSwitch=!demo&&m.canSwitch===true;hasProfiles=m.hasProfiles??m.plans?.every(Boolean);exitPair=null;exitBusy=false;switchMessage='';header()
   resetInsights()
   observation=null;gatewaySample=null;gatewayBusy=false;if(!m.keepWatches)watchReset();coverageReset();proxyUpdate(null,true);invalidatePresence()

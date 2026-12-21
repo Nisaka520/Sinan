@@ -70,7 +70,7 @@ internal static class LocalAcceptance {
         }
         Directory.CreateDirectory(Root);
         report=Path.Combine(Root,DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+mode+".txt");
-        File.WriteAllText(report,"Sinan 0.38.1  /  "+mode+Environment.NewLine,Encoding.UTF8);
+        File.WriteAllText(report,"Sinan 0.39.0  /  "+mode+Environment.NewLine,Encoding.UTF8);
         Note("本轮报告仅记录状态，不写入地址和凭据。");
     }
     static Change Prepare(State s,Profiles p){

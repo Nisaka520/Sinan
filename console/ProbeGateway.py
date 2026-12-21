@@ -10,6 +10,13 @@ import shutil
 import time
 
 PAIRS = '__RD_PAIRS__'
+PORT_TEXT = '__RD_API_PORT__'
+TOKEN_TEXT = '__RD_API_TOKEN__'
+API_PORT = 9090 if PORT_TEXT.startswith('_') else int(PORT_TEXT)
+API_TOKEN = b'' if TOKEN_TEXT.startswith('_') else base64.b64decode(TOKEN_TEXT, validate=True)
+if not 1 <= API_PORT <= 65535 or len(API_TOKEN) > 256 or any(
+        unicodedata.category(ch) in ('Cc', 'Zl', 'Zp') for ch in API_TOKEN.decode('utf8')):
+    raise ValueError()
 DOMAINS = ('chatgpt.com', 'openai.com', 'oaistatic.com', 'oaiusercontent.com')
 PROXY = frozenset('hysteria2 hysteria tuic shadowsocks shadowsocksr snell vless vmess trojan socks5 http wireguard ssh anytls'.split())
 GROUP_TYPES = frozenset('selector urltest fallback loadbalance relay'.split())
@@ -21,9 +28,12 @@ MAX_SAFE_BYTES = 2**53 - 1
 
 def get_json(path):
     limit = 4 * 1024 * 1024
-    client = http.client.HTTPConnection('127.0.0.1', 9090, timeout=2)
+    client = http.client.HTTPConnection('127.0.0.1', API_PORT, timeout=2)
     try:
-        client.request('GET', path, headers={'Connection': 'close'})
+        headers = {'Connection': 'close'}
+        if API_TOKEN:
+            headers['Authorization'] = b'Bearer ' + API_TOKEN
+        client.request('GET', path, headers=headers)
         response = client.getresponse()
         if response.status in (401, 403):
             raise PermissionError()

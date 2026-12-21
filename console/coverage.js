@@ -2,6 +2,95 @@
 // Router and Windows reads have separate clocks, scopes and denominators.
 const coverage={tab:0,source:0,range:24,pick:-1,rows:[[],[]],timer:0,example:false}
 const coverageNames=['ChatGPT','Codex','codex-app-server']
+const watched={names:coverageNames,draft:[],scan:null,busy:false,damaged:false}
+function cleanAppName(raw){
+ if(typeof raw!=='string'||/[\x00-\x1f\x7f-\x9f]/.test(raw))return ''
+ const name=raw.trim().replace(/\.exe$/i,'')
+ return /^[A-Za-z0-9._-]{1,48}$/.test(name)&&!/\.exe$/i.test(name)?name:''
+}
+function validSlots(names){
+ return Array.isArray(names)&&names.length>=3&&names.length<=10&&coverageNames.every((n,i)=>names[i]===n)&&
+  names.every(n=>n&&cleanAppName(n)===n)&&new Set(names.map(n=>n.toLowerCase())).size===names.length
+}
+// Keep names beside the sample for display, outside enumeration, spreads and JSON.
+function withSlots(sample,names){
+ if(!sample)return sample
+ const valid=validSlots(names)&&(!sample.apps||sample.apps.length===names.length)
+ return Object.defineProperty(sample,'appNames',{value:Object.freeze((valid?names:coverageNames).slice()),enumerable:false})
+}
+function appCaption(sample,i,masked=hide){
+ if(i<3)return coverageNames[i]
+ const name=sample?.appNames?.[i]
+ return !masked&&name&&cleanAppName(name)===name?name:'自定义应用 '+(i-2)
+}
+function appManagerButton(){
+ return button('apps:open','关注应用…','plus','textBtn',false,hide?'请先关闭隐私遮罩再管理关注应用':'管理关注应用')
+}
+function renderAppManager(){
+ const v=watched,full=v.draft.length>=7
+ const chosen=[...coverageNames,...v.draft]
+ const selected=name=>chosen.some(x=>x.toLowerCase()===name.toLowerCase())
+ const card=(name,i)=>`<div class="appChip ${i<3?'pinned':''}">${i<3?icon('lock',13):''}
+  <span>${esc(name)}</span>${i<3?'':button('apps:remove:'+(i-3),'','close','iconOnly',false,'移除 '+name)}</div>`
+ const rows=v.scan?.map(({name,count},i)=>`<button class="activeApp" data-act="apps:pick:${i}" ${selected(name)||full?'disabled':''}>
+  <b>${esc(name)}</b><small>${count} 条</small>${icon(selected(name)?'check':'plus',15)}</button>`).join('')
+ const input=full?'':$('appInput')?.value||''
+ const body=`<div class="appManager">
+  <div class="appHeading"><strong>当前关注</strong>${tag('自定义 '+v.draft.length+' / 7','teal')}</div>
+  <div class="appChips">${chosen.map(card).join('')}</div>
+  <div class="appEntry"><input id="appInput" autocomplete="off" spellcheck="false" maxlength="64" aria-label="进程名" placeholder="输入进程名，可带 .exe" ${full?'disabled':''}>
+   ${button('apps:add','添加','plus','',full)}</div>
+  <div class="appHeading"><strong>活跃联网进程</strong><small>TCP 连接数前 12 名</small><span class="flex"></span>
+   ${button('apps:scan',v.busy?'扫描中…':'扫描活跃进程','reload','',v.busy)}</div>
+  ${rows?`<div class="activeApps">${rows}</div>`:`<p>${v.scan?'未发现符合条件的活跃进程。':demo?'离线演示仅提供模拟进程。':'只读取当前进程名和已建立的 TCP 连接数。'}</p>`}
+  <p>${demo?'仅本次演示有效。':'清单仅在本机加密保存。'}新清单从下次采样生效，已有记录保留采样时的名称。</p>
+ </div>`
+ dialog('apps','管理关注应用',body,button('apps:save','保存清单','check','primary',v.damaged))
+ $('appInput').value=input
+ $('appInput').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();appAction('add')}}
+ if(v.damaged)$('feedback').textContent='清单损坏，已保留原文件。当前仅使用核心应用。'
+}
+function appAction(key){
+ const v=watched
+ if(hide)return toast('请先关闭隐私遮罩再管理关注应用')
+ if(key==='open'&&!modalKind){
+  v.draft=v.names.slice(3);v.scan=null
+  renderAppManager();return
+ }
+ if(modalKind!=='apps')return
+ if(key==='scan'&&!v.busy){v.busy=true;renderAppManager();send('apps|scan');return}
+ if(key==='save'&&!v.damaged){
+  if($('appInput').value.trim()){ $('feedback').textContent='请先添加输入的进程名，或清空输入框。';return }
+  send('apps|save|'+v.draft.join(','));return
+ }
+ if(/^remove:[0-6]$/.test(key))v.draft.splice(+key.split(':')[1],1)
+ else if(key==='add'||/^pick:(?:[0-9]|1[01])$/.test(key)){
+  const name=cleanAppName(key==='add'?$('appInput').value:v.scan?.[+key.split(':')[1]]?.name)
+  const error=!name?'仅支持 1–48 个英文字母、数字、点、下划线或连字符':
+   [...coverageNames,...v.draft].some(x=>x.toLowerCase()===name.toLowerCase())?'此应用已在关注列表中':v.draft.length>=7?'最多添加 7 项':''
+  if(error){$('feedback').textContent=error;return}
+  v.draft.push(name)
+  if(key==='add'||v.draft.length===7)$('appInput').value=''
+ }else return
+ renderAppManager()
+}
+function receiveApps(m){
+ const v=watched
+ if(m.kind==='apps'){
+  if(!validSlots(m.appNames))return
+  v.names=m.appNames.slice();v.damaged=!!m.damaged
+  if(m.saved){
+   if(modalKind==='apps')close()
+   proxyView.app=0;draw();toast('已保存关注清单，下次采样生效')
+  }
+  return
+ }
+ v.busy=false
+ if(hide||modalKind!=='apps')return
+ if(m.kind==='appsError'){renderAppManager();$('feedback').textContent=m.text;return}
+ v.scan=m.rows.filter(x=>x.name&&cleanAppName(x.name)===x.name&&Number.isSafeInteger(x.count)&&x.count>0).slice(0,12)
+ renderAppManager()
+}
 const coverageKeys=[['其他 IPv4','IPv6 连接','路由未定'],['直连','拒绝','出口未定']]
 function coverageBytes(apps,key){
  let total=0,present=false
@@ -68,7 +157,7 @@ function covEmpty(local){
   !local&&gatewaySample?gatewayStatus(gatewaySample)[0]:local?'等待本机采样':'等待网关样本'
  const detail=needsPath?'请在断网保护中确认当前网卡、网关和 DNS 符合保护基准。':
   !local&&hide?'请先显示地址，在原生窗口核对保护网关。':
-  local?demo?'点击「本机示例」查看三款应用的本机路径与 UDP 绑定。':'选择「检查本机」读取现有连接和本机路由，不建立网络连接。':
+  local?demo?'点击「本机示例」查看关注应用的本机路径与 UDP 绑定。':'选择「检查本机」读取现有连接和本机路由，不建立网络连接。':
   gatewaySample?'本次未取得应用计数，详情见小主机页面。':
   demo?'点击「网关示例」查看已匹配连接的上下行字节数。':'选择「网关联查」并在原生窗口确认，或复用健康中心的定时联查结果。'
  return `<div class="covEmpty">${icon(local?'pc':'linux',25)}<b>${label}</b><span>${detail}</span>
@@ -76,7 +165,7 @@ function covEmpty(local){
 }
 function covApps(){
  const g=gatewaySample,apps=g?.apps
- if(!apps?.length)return `<section class="panel">${panelHead('应用流量',covStamp(g))}${covEmpty(false)}</section>`
+ if(!apps?.length)return `<section class="panel">${panelHead('应用流量',appManagerButton()+covStamp(g))}${covEmpty(false)}</section>`
  const measured=apps.reduce((n,a)=>n+(a.measured||0),0)
  const metric=(name,value,tone,ico)=>`<div class="${tone}"><small>${icon(ico,16)}${name}</small><b>${value}</b></div>`
  const values=['download','upload']
@@ -85,7 +174,7 @@ function covApps(){
  <b>${covFormat(a.measured?a[k]:null)}</b><span><i style="width:${a.measured&&a[k]?Math.max(1,100*a[k]/peak):0}%"></i></span></div>`
  const table=apps.map(a=>{
   const total=a.proxy+a.direct+a.reject+a.unknown+a.missing
-  return `<div class="covApp" data-volume="${a.app}"><b>${coverageNames[a.app]}</b>${values.map(k=>meter(a,k)).join('')}
+  return `<div class="covApp" data-volume="${a.app}"><b>${esc(appCaption(g,a.app))}</b>${values.map(k=>meter(a,k)).join('')}
   <span>${a.measured??'—'} / ${total}</span><span>${a.proxy}</span><span class="${a.direct?'red':''}">${a.direct}</span><span class="${a.reject?'red':''}">${a.reject}</span>
   <span class="${a.unknown+a.missing?'amber':''}">${a.unknown+a.missing}</span></div>`
  }).join('')
@@ -95,7 +184,7 @@ function covApps(){
   ${metric('有字节计数 / 已选 TCP',measured+' / '+g.size,'neutral','port')}
   ${metric('未纳入 TCP',g.skipped,g.skipped?'amber':'neutral','branch')}
  </section>
- <section class="panel">${panelHead('活动连接流量',covStamp(g),'Mihomo · IPv4 TCP')}
+ <section class="panel">${panelHead('活动连接流量',appManagerButton()+covStamp(g),'Mihomo · IPv4 TCP')}
  <div class="covApp covCols">${['应用','下载','上传','有计数 / 已选','代理','直连','拒绝','未定'].map(k=>`<span>${k}</span>`).join('')}</div>${table}
  <div class="covFoot">${measured===0?'本次没有可用的双向计数。':'仅统计两方向字节数都可用的唯一匹配记录。'}未定含待核实和未匹配的连接。
  <span class="flex"></span>${button('cover:records','查看分流记录','right','textBtn')}</div></section>
@@ -105,7 +194,7 @@ function covNetwork(){
  const o=observation,g=gatewaySample
  const val=(n,tone='')=>`<span class="${n?tone:''}">${n??'—'}</span>`
  const cols=['应用','保护网关','其他 IPv4','回环','路由未定','IPv6','IPv6 其他网卡','UDP v4','UDP v6']
- const rows=o?.apps?.map(a=>`<div class="covNet" data-path="${a.app}"><b>${coverageNames[a.app]}</b>
+ const rows=o?.apps?.map(a=>`<div class="covNet" data-path="${a.app}"><b>${esc(appCaption(o,a.app))}</b>
  ${val(a.via)}${val(a.other,'red')}${val(a.loop)}${val(a.unknown,'amber')}${val(a.v6,'amber')}${val(a.v6Other,'red')}${val(a.udp4)}${val(a.udp6)}</div>`).join('')
  const udp=g?.udp
  const summary=(name,n,tone='')=>`<div><small>${name}</small><b class="${n?tone:''}">${n??'—'}</b></div>`
@@ -219,4 +308,4 @@ function bindCoverage(){
  }
  pick(v.pick<0?rows.length-1:v.pick)
 }
-if(typeof module==='object'&&module.exports)module.exports={coveragePoint,coverageBytes,covFormat,coverageRecord,coverageReset,coverage}
+if(typeof module==='object'&&module.exports)module.exports={cleanAppName,validSlots,appCaption,withSlots,coveragePoint,coverageBytes,covFormat,coverageRecord,coverageReset,coverage}

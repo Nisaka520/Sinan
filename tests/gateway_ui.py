@@ -46,7 +46,10 @@ with sync_playwright() as pw:
             assert t.locator('.gwBar i').count()<=2
             check(status)
         t.evaluate("receive({kind:'gateway',revision:revision-1,result:gatewaySample})")
-        assert t.evaluate("!gatewaySample")
+        assert t.evaluate("!gatewaySample&&!proxyView.current&&!lineSeries.size")
+        t.evaluate("gatewayBusy=true;receive({kind:'gateway',revision:revision-1,fallback:true})")
+        assert t.evaluate("gatewayBusy")
+        t.evaluate("gatewayBusy=false")
         t.evaluate("reference[0]='dns';draw()")
         assert t.is_disabled('[data-act=gateway]')
         t.evaluate("reference[0]='match';draw()")

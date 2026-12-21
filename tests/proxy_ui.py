@@ -178,7 +178,7 @@ with sync_playwright() as pw:
         t.evaluate("act('hide')")
         for payload in ['buildDiagnostic().base','buildDiagnostic().detail','inspectLocal().report','currentTrial().sample','currentTrial().wire','proxyView.history','gatewaySample','log','watch.events||[]']:
             wire=t.evaluate('JSON.stringify('+payload+')')
-            assert wire and all(key not in wire for key in ['JP-Node','Group-Sample-','"label"']),payload
+            assert wire and all(key not in wire for key in ['JP-Node','Group-Sample-','"label"','"lineSeries"','"lineSamples"','"lineHealth"','"times":[46','"score":100,"label"']),payload
         assert t.evaluate("""()=>{const d=gatewaySample.proxy;d.groups[1].now='n2'
             if(serviceRoute(d).node.id!=='n2'||d.nodes[0].active!==8||d.nodes[1].active!==3)return false
             d.groups[1].now='g1';d.groups[1].members.push('g1')

@@ -46,3 +46,26 @@ test('source histories remain independent, bounded and reset together',()=>{
  coverageReset()
  assert.deepEqual(coverage.rows,[[],[]])
 })
+
+test('watched slots retain sample identities without serializing names',()=>{
+ const {cleanAppName,validSlots,appCaption,withSlots}=require('../console/coverage.js')
+ const base=['ChatGPT','Codex','codex-app-server']
+ const extras=['chrome','Code','Telegram','One','Two','Three','Four']
+ assert.equal(cleanAppName(' Code.EXE '),'Code')
+ for(const raw of ['not good','a|b','a,b','a;','*','bad\n','a'.repeat(49)])assert.equal(cleanAppName(raw),'')
+ for(const n of [3,6,7,8,9,10]){
+  const names=[...base,...extras.slice(0,n-3)]
+  assert.equal(validSlots(names),true)
+  const snap=withSlots({apps:names.map((_,app)=>({app}))},names)
+  const original=names.slice()
+  names.reverse()
+  for(let i=0;i<n;i++){
+   assert.equal(appCaption(snap,i,false),original[i])
+   assert.equal(appCaption(snap,i,true),i<3?base[i]:'自定义应用 '+(i-2))
+  }
+  assert.equal(JSON.stringify(snap),JSON.stringify({apps:snap.apps}))
+ }
+ assert.equal(validSlots([...base,...extras,'extra']),false)
+ assert.equal(validSlots([...base,'codex']),false)
+ assert.equal(appCaption({},3,false),'自定义应用 1')
+})

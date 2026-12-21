@@ -162,7 +162,8 @@ internal sealed partial class ConsoleHost {
             var data=GatewayResult("kernel=6.1\nuptime=1728\nmihomo=active\nsing-box=missing\nAdGuardHome=active\nhostapd=inactive\nmetrics=1|0|45|4|32|45|27\naudit=ok|2|0|0|0|1|1|2|2|1|0",3,1);
 #else
             string reference=ReferenceFile;
-            var data=await Task.Run(()=>QueryGateway(session.Route,reference,session.Login,null,session));
+            var extra=extraApps;
+            var data=await Task.Run(()=>QueryGateway(session.Route,reference,session.Login,null,session,null,extra));
 #endif
             if(session!=gatewayWatch||IsDisposed)return;
             if(session.Revision!=revision)throw new GatewayWatchError("path","联查期间网卡配置已刷新，结果已丢弃。");
@@ -191,7 +192,7 @@ internal sealed class GatewayWatchWindow:ScreenBase {
     GatewayWatchSession session;
 
     readonly GatewayLoginFields fields;
-    internal GatewayWatchWindow(State selected,int generation,int seconds,LinuxProfile saved=null):base("司南 Sinan    /    授权定时网关联查",658,453){
+    internal GatewayWatchWindow(State selected,int generation,int seconds,LinuxProfile saved=null):base("司南 Sinan    /    授权定时网关联查",658,496){
         route=selected;revision=generation;interval=seconds;
         StartPosition=FormStartPosition.CenterParent;
         LabelAt("授权保护网关    "+route.active[0].gateway,24,17,610,38,16,White,true);
@@ -206,9 +207,10 @@ internal sealed class GatewayWatchWindow:ScreenBase {
         LabelAt("授权后会自动使用已核实的 known_hosts 登录。密码模式需要系统 Python 和 Paramiko，"
             +"密码以 Windows DPAPI 保护保存在内存，不写入磁盘或网页。任何失败都会停止，刷新网卡或退出也会撤销授权。",
             24,248,610,65,10,Amber);
-        notice=LabelAt("",24,319,610,49,10,Amber);
-        var confirm=ActionAt("授权并启动",24,390,150,40,Amber);
-        var cancel=ActionAt("取消",501,390,133,40,PanelColor);
+        LabelAt("Mihomo 控制口    "+GatewayApi.Read(route).Summary()+"    ·    可在单次联查中修改",24,318,610,32,10,Green);
+        notice=LabelAt("",24,362,610,49,10,Amber);
+        var confirm=ActionAt("授权并启动",24,433,150,40,Amber);
+        var cancel=ActionAt("取消",501,433,133,40,PanelColor);
         cancel.DialogResult=DialogResult.Cancel;CancelButton=cancel;
         fields=new GatewayLoginFields(selected,saved,user,port,secret,notice,confirm,
             "已载入该网关保存的 SSH 身份，核对后点「授权并启动」即可。");

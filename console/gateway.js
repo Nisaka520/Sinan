@@ -1,6 +1,13 @@
 'use strict'
 let gatewaySample=null,gatewayBusy=false
-const gatewayReady=()=>reference[0]==='match'&&!!state&&!loading&&!observing&&!probing&&!hide&&!gatewayBusy&&!watch.gateway.active&&!watch.gateway.pending
+let canQuickGateway=false,gatewayError=''
+function gatewayButtons(example,style='primary'){
+ const quick=!demo&&canQuickGateway
+ const label=watch.gateway.active?'定时联查中':gatewayBusy?'联查中…':demo?example:quick?'一键联查':'联查小主机…'
+ return button(quick?'gatewayQuick':'gateway',label,'reload',style,!gatewayReady(quick))+
+  (quick?button('gateway','联查设置…','','textBtn',!gatewayReady(),hide?'取消隐藏后可切换账户':'手动联查 / 切换账户…'):'')
+}
+const gatewayReady=(quick=false)=>reference[0]==='match'&&!!state&&!loading&&!observing&&!probing&&(!hide||quick&&canQuickGateway)&&!switchBusy&&!gatewayBusy&&!watch.gateway.active&&!watch.gateway.pending
 function gatewayStatus(g){
  if(!g)return ['等待采样','muted']
  const failures={empty:'没有可比对的连接',auth:'接口需要认证',missing:'网关缺少 Python 3',invalid:'接口格式异常',unavailable:'接口不可达',partial:'出口类型不可读'}
@@ -63,7 +70,7 @@ function gatewayServices(s,title){
 function linux(){
  const g=gatewaySample
  return `<section class="panel content gwAudit" id="gatewayAudit">
- ${panelHead('Mihomo 分流核对',button('gateway',watch.gateway.active?'定时联查中':gatewayBusy?'查询中…':demo?'查看联查示例':'网关联查…','radar','primary',!gatewayReady()),tag(...gatewayStatus(g)))}
+ ${panelHead('Mihomo 分流核对',gatewayButtons('查看联查示例'),tag(...gatewayStatus(g)))}
  <div class="gwSource">${icon('linux',16)}<span>保护网关　<b class="number">${reference[0]==='match'?ip(state?.active[0]?.gateway):'—'}</b></span>${tag(pinText[reference[0]],reference[0]==='match'?'teal':'amber')}<span class="flex"></span>${demo?'内置示例':'SSH 只读'}${button('page12','代理线路','paths','textBtn')}</div>
  ${gatewayEvidence(g)}</section>
  <div class="gwGrid">${gatewayMetrics(g)}${gatewayServices(g,'网关服务')}</div>

@@ -279,6 +279,7 @@ internal sealed partial class ConsoleHost {
         await core.ExecuteScriptAsync("act('page5')");
         int count;
         TestGatewayWatch();
+        await TestQuickGateway();
         var script=GatewayScript("123:443,22:80",out count);
         RequireTest(count==2&&script.Contains("PAIRS = '123:443,22:80'")&&!script.Contains("__RD_PAIRS__")&&
             !script.Contains("\r")&&script.Length<32768,"fixed gateway template");
@@ -294,7 +295,7 @@ internal sealed partial class ConsoleHost {
             RequireTest(GatewayResult(baseRow+status,status=="empty"?0:3,1)!=null,"gateway status "+status);
         using(var window=new GatewayWindow(Fake.Fixture(),"")){
             var boxes=window.Controls.OfType<TextBox>().ToDictionary(x=>x.AccessibleName);
-            RequireTest(boxes.Count==3&&boxes["仅本次登录密码"].UseSystemPasswordChar&&boxes["仅本次登录密码"].Text==""&&
+            RequireTest(boxes.Count==5&&boxes["控制口端口"].Text=="9090"&&boxes["控制口密钥"].UseSystemPasswordChar&&boxes["仅本次登录密码"].UseSystemPasswordChar&&boxes["仅本次登录密码"].Text==""&&
                 boxes["普通账户"].Text==""&&boxes["SSH 端口"].Text=="22","blank native login, locked destination");
         }
         RequireTest(!Encoding.UTF8.GetString(File.ReadAllBytes(ReferenceFile)).Contains("192.0.2."),"protected path encryption");

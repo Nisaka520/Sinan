@@ -223,6 +223,9 @@ test('selected group shows only its observed exits, never inherited parent or un
  const s={status:'ok',apps,skipped:2,proxy:{groups:[{id:'g1'},{id:'g2'}]}}
  const one=lineGroupUsage(s,'g1',false)
  assert.equal(one.total,2)
+ const expanded={...s,apps:apps.concat(Array.from({length:7},(_,i)=>({app:i+3,...counts(3,1),missing:0,linked:4,groupRoutes:[counts(3,1),counts(0)]})))}
+ assert.deepEqual(lineGroupUsage(expanded,'g1',false),one)
+ assert.equal(lineGroupUsage({...s,apps:[...expanded.apps,{}]},'g1',false).rows,undefined)
  assert.equal(one.unlinked,2)
  assert.equal(one.skipped,2)
  assert.equal(one.rows[0].counts.direct,0)
@@ -332,4 +335,47 @@ test('pinned status excludes selector identifiers and details, missing evidence 
  assert.ok(changed.some(r=>r.id==='app1'&&r.previous==='ok'&&r.status==='unknown'))
  assert.ok(changed.every(r=>r.id!=='original'&&r.id!=='candidate'))
  assert.equal(pin.snapshot,'ok')
+})
+
+function healthContext(){
+ const sandbox={document:{addEventListener(){}},TextEncoder,clearTimeout(){},setTimeout(){},
+  resetLineSafety(){},invalidateLineReview(){},withSlots:require('../console/coverage.js').withSlots,lineAgeLimit:300,lineProxyTypes:new Set(['trojan']),lineReviewContext:()=>({age:0})}
+ vm.createContext(sandbox)
+ vm.runInContext(fs.readFileSync(require.resolve('../console/proxy.js'),'utf8')+`
+ this.points=delayPoints
+ this.reset=()=>proxyUpdate(null,true)
+ this.measure=(delay,age=0,alive=true,name='Sample-A',id='n1',type='trojan')=>{
+  const n={type,id,delay,age,alive}
+  proxyUpdate({at:Date.now(),proxy:{groups:[],nodes:[n]}},false,[name])
+  return lineHealth(n)
+ }`,sandbox)
+ return sandbox
+}
+test('line health: latency knots, age, unknown, unmeasured and excluded exits',()=>{
+ const h=healthContext()
+ for(const [ms,score] of [[1,40],[80,40],[130,35],[180,30],[265,22.5],[350,15],[575,9.5],[800,4],[801,0]])
+  assert.equal(h.points(ms),score)
+ for(const [age,score] of [[300,100],[301,92],[900,92],[901,84]]){
+  h.reset();assert.equal(h.measure(50,age).score,score)
+ }
+ assert.equal(h.measure(1,0,false).score,0)
+ assert.equal(h.measure(null,null,null).label,'待采样')
+ h.reset();assert.equal(h.measure(50,1,null).score,60)
+ h.reset();assert.equal(h.measure(null,null,true).score,40)
+ for(const type of ['direct','reject','rejectdrop'])assert.equal(h.measure(1,1,true,'Sample-B','n1',type),null)
+})
+test('line health: rolling jitter, survival, alias rotation and reset',()=>{
+ const h=healthContext()
+ h.measure(40)
+ assert.equal(h.measure(60).score,100)
+ assert.equal(h.measure(70).score,99)
+ assert.equal(h.measure(40,0,true,'Sample-A','n4').times.length,4)
+ assert.equal(h.measure(60,0,true,'Sample-B','n4').times.length,1)
+ h.reset();h.measure(40,1,false)
+ assert.equal(h.measure(40).score,80)
+ for(let i=0;i<16;i++)assert.ok(h.measure(55).times.length<=12)
+ assert.equal(h.measure(50,0,true,'').times.length,1)
+ assert.equal(h.measure(50,0,true,'').times.length,1)
+ h.reset();assert.equal(h.measure(260).times.length,1)
+ assert.equal(h.measure(40).score,80)
 })

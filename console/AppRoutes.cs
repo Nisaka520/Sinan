@@ -35,13 +35,13 @@ internal sealed partial class ConsoleHost {
         return count;
     }
 
-    internal static void ValidateAppRouteOwners(string owners,int size){
-        Catalog.Check(owners!=null&&size>=0&&size<=64&&owners.Length==size&&
-            owners.All(c=>c>='0'&&c<='2'),AppRouteError);
+    internal static void ValidateAppRouteOwners(string owners,int size,int appCount=3){
+        Catalog.Check(appCount>=3&&appCount<=10&&owners!=null&&size>=0&&size<=64&&owners.Length==size&&
+            owners.All(c=>c>='0'&&c<'0'+appCount),AppRouteError);
     }
 
-    internal static AppRoute[] ParseAppRoutes(string owners,string line,int[] totals,string traffic=null,int groupCount=-1){
-        ValidateAppRouteOwners(owners,owners==null?-1:owners.Length);
+    internal static AppRoute[] ParseAppRoutes(string owners,string line,int[] totals,string traffic=null,int groupCount=-1,int appCount=3){
+        ValidateAppRouteOwners(owners,owners==null?-1:owners.Length,appCount);
         if(line==null)return null;
         const string prefix="apps=";
         Catalog.Check(line.StartsWith(prefix,StringComparison.Ordinal),AppRouteError);
@@ -59,7 +59,7 @@ internal sealed partial class ConsoleHost {
         Catalog.Check(totals.Length==10&&line.Length==prefix.Length+owners.Length,AppRouteError);
         var counters=traffic==null?null:traffic.Substring(bytesPrefix.Length).Split(';');
         Catalog.Check(counters==null||counters.Length==owners.Length,AppRouteError);
-        var apps=new[]{new AppRoute{app=0},new AppRoute{app=1},new AppRoute{app=2}};
+        var apps=Enumerable.Range(0,appCount).Select(i=>new AppRoute{app=i}).ToArray();
         if(masks!=null)foreach(var item in apps)
             item.groupRoutes=Enumerable.Range(0,groupCount).Select(j=>new RouteCounts()).ToArray();
         for(int i=0;i<owners.Length;i++){
