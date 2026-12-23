@@ -135,7 +135,7 @@ internal sealed partial class ConsoleHost {
                 using(var reader=new StreamReader(stream,Encoding.ASCII)){
                     string header="",line;
                     while(!String.IsNullOrEmpty(line=await reader.ReadLineAsync()))header+=line+"\n";
-                    bool valid=header.StartsWith("GET / HTTP/")&&header.Contains("Sinan/1.0.0")&&header.Contains("application/vnd.github+json");
+                    bool valid=header.StartsWith("GET / HTTP/")&&header.Contains("Sinan/1.0.1")&&header.Contains("application/vnd.github+json");
                     var body=Encoding.UTF8.GetBytes(response);
                     var head=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+" Local\r\nContent-Type: application/json\r\nConnection: close\r\n"+
                         (status==302?"Location: /redirect\r\n":"")+(sized?"Content-Length: "+body.Length+"\r\n":"")+"\r\n");
@@ -164,12 +164,12 @@ internal sealed partial class ConsoleHost {
                 ConfigStore.Ordinary(dir);Directory.Delete(dir,true);
             }
         }
-        var current=new Version(1,0,0,0);
+        var current=new Version(1,0,1,0);
         var json=SampleRelease("v1.10.0");
         var next=ReleaseCheck.Parse(json,current);
         U(next.newer&&next.date=="2026-12-20"&&next.ReleasePage().EndsWith("/tag/v1.10.0"),"newer");
         U(ReleaseCheck.Parse(json,new Version(1,9,9)).newer,"numeric");
-        foreach(string tag in new[]{"v1.0.0","v0.39.0"}){
+        foreach(string tag in new[]{"v1.0.1","v1.0.0"}){
             var prior=ReleaseCheck.Parse(SampleRelease(tag,null,null),current);
             U(!prior.newer&&prior.ReleasePage()==null&&prior.date=="","previous or equal");
         }

@@ -10,7 +10,7 @@ $previous=Join-Path $root 'Previous'
 $shortcut=Join-Path $menu 'Sinan Console.lnk'
 $legacyShortcut=Join-Path $menu 'RouteDeck Console.lnk'
 $entry=Join-Path $current 'RouteDeck.Console.exe'
-$release='1.0.0'
+$release='1.0.1'
 $files=@('RouteDeck.Console.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt')
 $hashes=@() # PACKAGE_HASHES
 if($hashes.Count -ne $files.Count){throw 'Use Setup.ps1 from the console ZIP.'}

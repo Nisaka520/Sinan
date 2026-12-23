@@ -27,7 +27,7 @@ function latestNotice(){
  const r=pref.latest
  if(!r)return ''
  const message=r.busy?'正在核对 GitHub 正式版…':r.error?esc(r.error):r.newer?
-  '发现新版本 '+esc(r.tag)+(r.date?'（发布于 '+esc(r.date)+'）':''):'当前已是最新版本 1.0.0'
+  '发现新版本 '+esc(r.tag)+(r.date?'（发布于 '+esc(r.date)+'）':''):'当前已是最新版本 1.0.1'
  const action=r.newer?button('pref:openLatest','前往 GitHub 发布页','right','textBtn'):''
  return '<div class="latestNotice '+(r.error?'amber':'teal')+'" role="status"><span>'+(demo?'模拟 · ':'')+message+'</span>'+action+'</div>'
 }
@@ -50,7 +50,7 @@ function settings(){
  ${kv('运维日志',canSwitch?'切换历史加密 · 其他仅本次会话':'仅本次会话 · 不上传')}
  <p>备份仅限本机当前用户恢复，不含登录凭据和恢复快照。地址遮罩仅影响控制台显示。独立窗口、配置编辑和系统对话框仍可能显示原始信息。</p></section>
  <section class="panel content">${title('版本与更新','shield',button('pref:latest',pref.latest?.busy?'检查中…':'检查新版本','reload','',!!pref.latest?.busy))}
- ${kv('当前版本','<span class="number">1.0.0</span> · '+(demo?'界面演练':'Windows x64'))}
+ ${kv('当前版本','<span class="number">1.0.1</span> · '+(demo?'界面演练':'Windows x64'))}
  ${latestNotice()}
  ${kv(canSwitch?'一体化压缩包':'控制台压缩包',button('pref:check',demo?'查看校验演示':'校验本地包','files',''))}
  ${kv('上次核对',pref.release?releaseBadge(pref.release):'本次尚未核对')}
@@ -103,7 +103,7 @@ function prefAction(action){
   break
  case 'latest':
   if(pref.latest?.busy)return
-  if(demo)receivePreferences({kind:'latest',newer:true,tag:'v1.0.1',date:'2026-12-20'})
+  if(demo)receivePreferences({kind:'latest',newer:true,tag:'v1.0.2',date:'2026-12-20'})
   else{pref.latest={busy:true};draw();send('checkLatest')}
   break
  case 'openLatest':
@@ -123,7 +123,7 @@ function prefAction(action){
   draw();break
  }
  case 'about':
-  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replace(/(id="|url\(#)/g,'$1aboutMark_')}<div><b>司南 Sinan</b><small>1.0.0　/　${demo?'浏览器演练':canSwitch?'Windows x64 切换版':'Windows x64 开发保护版'}</small></div></div>
+  dialog('prefAbout','关于与许可',`<div class="prefBrand">${$('mark').innerHTML.replace(/(id="|url\(#)/g,'$1aboutMark_')}<div><b>司南 Sinan</b><small>1.0.1　/　${demo?'浏览器演练':canSwitch?'Windows x64 切换版':'Windows x64 开发保护版'}</small></div></div>
   <p>个人网络管理中心。${canSwitch?'管理员确认后，由受校验的执行组件修改网关和 DNS。':'这个版本不包含网络写入功能。'}司南采用 GPL-3.0-only，第三方组件保留原许可。源码与版本归档见 GitHub · Nisaka520/Sinan。</p>
   ${demo?'<p>此单文件演练版仅使用本地 HTML、CSS 和 JavaScript。Windows 版附 Microsoft WebView2 SDK 的 LICENSE.txt 与 NOTICE.txt，可在桌面控制台内查看原文。</p>':
   '<details><summary>司南 · GPL-3.0-only</summary><pre tabindex="0" id="gpl"></pre></details><details><summary>WebView2 SDK · LICENSE.txt</summary><pre tabindex="0" id="license"></pre></details><details><summary>第三方声明 · NOTICE.txt</summary><pre tabindex="0" id="notice"></pre></details>'}`)
@@ -137,6 +137,6 @@ function prefAction(action){
   break
  case 'pick':if(!demo&&modalKind==='prefCheck')send('release');break
  case 'bad':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',error:'模拟校验失败。SHA-256 不匹配，请勿使用此包。'});break
- case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'1.0.0',order:0});break
+ case 'good':if(demo&&modalKind==='prefCheck')receivePreferences({kind:'archiveResult',version:'1.0.1',order:0});break
  }
 }

@@ -43,6 +43,7 @@ try{
     }
     if($proc.ExitCode -ne 0){throw "Silent mock host failed $($proc.ExitCode)"}
     $checks=Get-Content -LiteralPath 'work/integrated.log'
+    if(!($checks -match '^PASS locate no prompt')){throw 'Missing manual exit checks'}
     if(!($checks -match '^PASS tray defaults before ready')){throw 'Missing tray lifecycle checks'}
     $checks
     'PASS silent host disposed and message loop stopped'

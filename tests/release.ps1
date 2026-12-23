@@ -61,7 +61,7 @@ if((Test-Path -LiteralPath $acceptance) -and (Test-Path -LiteralPath "$root/dist
     }
     foreach($path in @($agent,$acceptance,"$root/dist/Switch/Sinan.Switch.exe","$root/dist/Switch/RouteDeck.Console.exe",
                       "$root/dist/Console/RouteDeck.Console.exe","$root/dist/Rescue/RouteDeck.Rescue.exe","$root/dist/Live/RouteDeck.Live.exe")){
-        if([Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '1.0.0.0'){throw 'Assembly version mismatch'}
+        if([Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '1.0.1.0'){throw 'Assembly version mismatch'}
     }
-    'PASS 7 assembly versions 1.0.0.0 and 2 embedded recovery hashes'
+    'PASS 7 assembly versions 1.0.1.0 and 2 embedded recovery hashes'
 }

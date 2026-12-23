@@ -9,7 +9,7 @@ using System.Security.Principal;
 using System.Web.Script.Serialization;
 
 #if BOOT_AGENT
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
 #endif
 namespace RouteDeckLive {
 // This record lives only for the duration of an unconfirmed change.

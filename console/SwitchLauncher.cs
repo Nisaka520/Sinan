@@ -27,7 +27,7 @@ internal sealed partial class ConsoleHost {
             return locked;
         }catch{locked.Dispose();throw;}
     }
-    bool switching,hasPending,exitConsent;
+    bool switching,hasPending;
     CancellationTokenSource exitRequest;
 #if DECKTEST
     readonly string switchFolder=Path.GetFullPath(Path.Combine("work","switch-test-"+Guid.NewGuid().ToString("N")));
@@ -51,6 +51,7 @@ internal sealed partial class ConsoleHost {
     }
     bool ApproveSwitchSetting(string text){
 #if DECKTEST
+        settingApprovals++;
         return approveFixture;
 #else
         return Ask(text,"司南网络管理中心");
@@ -68,8 +69,6 @@ internal sealed partial class ConsoleHost {
                 case "switch|read":break;
                 case "switch|locate":
                     if(state==null||state.Problem()!=null||hasPending||exitRequest!=null)return;
-                    if(!exitConsent&&!ApproveSwitchSetting("查询当前出口与定位？将访问 "+SwitchTools.Sources+"。这些站点可看到出口地址。本次会话手动查询不再重复确认，不会定时查询。"))return;
-                    exitConsent=true;
                     StartExitQuery(state,revision);return;
                 case "switch|clear":
                     if(ApproveSwitchSetting("清空本机最近 50 条切换历史？清空后无法撤销，救援快照不受影响。")){
@@ -182,7 +181,7 @@ internal sealed partial class ConsoleHost {
         if(previous!=null){previous.Cancel();Emit(new{kind="exitBusy",busy=false});}
     }
     static object ExitView(SwitchTools.ExitResult x){
-        return new{address=x.Address,location=x.Location,isp=x.Isp,failure=x.Failure};
+        return new{address=x.Address,location=x.Location,isp=x.Isp,host=x.Host,ms=x.Milliseconds,failure=x.Failure};
     }
     async void StartExitQuery(State expected,int generation){
         if(exitRequest!=null)return;
@@ -192,8 +191,8 @@ internal sealed partial class ConsoleHost {
                 Emit(new{kind="exitBusy",busy=true});
 #if DECKTEST
                 await Task.Delay(20);
-                var results=new[]{new SwitchTools.ExitResult("fixture","192.0.2.12",null,null,"示例地区","示例网络"),
-                    new SwitchTools.ExitResult("fixture","203.0.113.12",null,null,"日本 · 东京","Example Transit")};
+                var results=new[]{new SwitchTools.ExitResult(SwitchTools.Domestic,"192.0.2.12",null,null,"示例地区","示例网络",180),
+                    new SwitchTools.ExitResult(SwitchTools.GeoBackup,"203.0.113.12",null,null,"日本 · 东京","Example Transit",420)};
 #else
                 var results=await SwitchTools.CheckedExits(expected,request.Token,
                     abroad=>SwitchTools.Exit(expected.ip,abroad,request.Token),()=>ReadOnlyProbe.Read(0));

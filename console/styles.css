@@ -364,11 +364,17 @@ button{appearance:none}
 /* On-demand exit and local gateway snapshots */
 .onlinePanel{display:grid;grid-template-columns:1fr 1fr;align-items:start}
 .onlinePanel>div,.serviceBox,.serviceInfo>div,.exitItem{min-width:0}
-.onlinePanel>.serviceBox{border-left:1px solid var(--border-strong)}
+.onlinePanel>.serviceBox{align-self:stretch;border-left:1px solid var(--border-strong)}
 .onlinePanel .panelHead,.servicePanel .panelHead{min-height:49px;padding-block:6px}
 .onlinePanel .textBtn{padding-inline:6px;font-size:12px}
 .exitDetails,.serviceInfo{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px var(--pad) 16px;overflow-wrap:anywhere}
 .exitItem,.serviceInfo>div{display:grid;align-content:start;gap:5px;font-size:13px}
+.exitBox .panelHead{flex-wrap:wrap}
+.exitBox .panelHead h2{white-space:nowrap}
+.exitNote{grid-column:1/-1;border-top:1px solid var(--border-strong);margin:0;padding:8px var(--pad);font-size:11px;line-height:1.55;color:var(--text-muted)}
+.exitItem .exitMeta{font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.exitItem .exitFailure{color:var(--sem-danger,#fa807b)}
+.exitItem .exitFallback{font-size:13px;line-height:1.45;font-weight:500}
 .exitItem b{font-size:15px;color:var(--text-primary)}
 .exitItem span,.serviceBox small,.exitItem small{font-size:12px;color:var(--text-secondary)}
 .exitItem code{font:12px var(--font-mono);color:var(--text-primary)}

@@ -85,10 +85,14 @@ function drawCompact(){
  const proxy=split&&proxyView.current?.proxy
  const node=proxy&&!proxyStale()?serviceRoute(proxy).node:null
  const measure=split&&canQuickGateway&&!watch.gateway.active&&!watch.gateway.pending
+ const info=active>=0&&!issue&&!switchBusy&&!loading&&!modeWarning
+ const locate=info&&(active===0||!canQuickGateway)
+ const reading=info&&exitPair?.[active]
  const status=issue?button('compactIssue',esc(message),'','quickAlert'):
   node?`${dot(lineHealth(node)?.tone||'muted')}<span class="quickName">${proxyAlias(node.id)}</span>${node.delay?' · '+node.delay+' ms':''}`:
-  esc(split&&gatewayError?'联查失败 · 请展开核对设置':message)
- const refresh=measure?button('gatewayQuick',gatewayBusy?'联查中…':'测节点','reload','quickMeasure',!gatewayReady(true)):''
+  reading?compactExit(reading,active):esc(split&&gatewayError?'联查失败 · 请展开核对设置':message)
+ const refresh=measure?button('gatewayQuick',gatewayBusy?'联查中…':'测节点','reload','quickMeasure',!gatewayReady(true)):
+  locate?button('sw:locate',exitBusy?'查询中…':'查出口','globe','quickMeasure',busy||exitBusy):''
  $('main').innerHTML=`<div class="quickRoutes">${routes}</div><div class="quickStatus" role="status"><span class="quickReading">${status}</span>${refresh}</div>`
 }
 function header(){
@@ -115,7 +119,7 @@ function nav(){
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　1.0.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　1.0.1</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(canSwitch?switchActions():noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -168,7 +172,8 @@ function switchHistoryPane(){
 }
 function switchAction(k){
  if(!canSwitch||demo||switchBusy||modalKind)return
- if(compact&&(!['direct','split'].includes(k)||compactIssue()))return
+ if(compact&&(!['direct','split','locate'].includes(k)||compactIssue()))return
+ if(compact&&k==='locate'&&(modeWarning||probing||observing||gatewayBusy||which()<0||which()===1&&canQuickGateway))return
  if(k==='locate'){if(!exitBusy&&!loading&&!pathIssue()&&snapshot!=='pending')send('switch|locate');return}
  if(k==='history'){go(3);send('switch|read');return}
  if(k==='clear'){send('switch|clear');return}
@@ -182,17 +187,70 @@ function switchAction(k){
  else if(!['direct','split'].includes(k)||pathIssue()||snapshot==='pending'||match(plans[k==='direct'?0:1]))return
  send('switch|'+k)
 }
+const locationNames=Object.freeze({
+ cn:'中国',china:'中国',hk:'中国香港','hong kong':'中国香港',tw:'中国台湾',taiwan:'中国台湾',
+ mo:'中国澳门',macao:'中国澳门',macau:'中国澳门',jp:'日本',japan:'日本',sg:'新加坡',singapore:'新加坡',
+ us:'美国',usa:'美国','united states':'美国','united states of america':'美国',kr:'韩国','south korea':'韩国',
+ gb:'英国',uk:'英国','united kingdom':'英国',de:'德国',germany:'德国',nl:'荷兰',netherlands:'荷兰',
+ fr:'法国',france:'法国',ca:'加拿大',canada:'加拿大',au:'澳大利亚',australia:'澳大利亚',
+ in:'印度',india:'印度',ru:'俄罗斯',russia:'俄罗斯',it:'意大利',italy:'意大利',ch:'瑞士',switzerland:'瑞士',
+ vn:'越南',vietnam:'越南',th:'泰国',thailand:'泰国',my:'马来西亚',malaysia:'马来西亚',
+ tokyo:'东京',osaka:'大阪',seoul:'首尔',taipei:'台北','los angeles':'洛杉矶','san jose':'圣何塞',
+ seattle:'西雅图','new york':'纽约',frankfurt:'法兰克福',london:'伦敦',amsterdam:'阿姆斯特丹',
+ 'san francisco':'旧金山',sydney:'悉尼',paris:'巴黎',toronto:'多伦多',vancouver:'温哥华',
+ beijing:'北京',shanghai:'上海',hangzhou:'杭州',guangzhou:'广州',shenzhen:'深圳'
+})
+function localizeLocation(text){
+ const parts=(text||'').split(/\s*·\s*/).map(part=>{
+  const key=part.toLowerCase()
+  return Object.prototype.hasOwnProperty.call(locationNames,key)?locationNames[key]:part
+ })
+ return [...new Set(parts)].join(' · ')
+}
+function exitRegion(text){
+ const place=localizeLocation(text)
+ if(!place)return ''
+ if(/香港|澳门|台湾|台北/.test(place))return 'away'
+ if(/^(中国|中华人民共和国|大陆|北京|上海|浙江|杭州|广东|广州|深圳)/.test(place))return 'home'
+ const country=place.split(' · ')[0]
+ return Object.values(locationNames).includes(country)?'away':''
+}
+function exitVerdict(local,abroad,active){
+ if(!local?.address&&!abroad?.address)return tag('查询失败','red')
+ if(!local?.address||!abroad?.address)return tag('单侧失败','amber')
+ if(local.address!==abroad.address)return tag('已分流 · 国内外双出口','teal')
+ if(active===0)return tag('直连一致','teal')
+ if(active!==1)return tag('双出口一致','muted')
+ const regions=new Set([exitRegion(local.location),exitRegion(abroad.location)].filter(Boolean))
+ if(regions.size!==1)return tag('双出口一致','amber')
+ return tag(regions.has('home')?'未分流 · 国际源走直连':'全局代理 · 国内源亦经代理','amber')
+}
+function exitTime(x){
+ return Number.isInteger(x?.ms)&&x.ms>=0?' · '+x.ms+' ms':''
+}
+function compactExit(x,active){
+ const label=active?'国际':'直连'
+ if(!x.address)return dot('red')+label+'出口查询失败'
+ const title=localizeLocation(x.location)||'已取得'+label+'出口'
+ return dot(active?'amber':'teal')+'<span class="quickName">'+esc(title)+'</span>'+exitTime(x)
+}
+function exitItem(label,x){
+ const heading='<div class="exitItem"><small>'+label+'出口</small>'
+ if(!x?.address)return heading+'<b class="exitFailure">'+esc(x?.failure||'查询失败')+'</b></div>'
+ const location=localizeLocation(x.location)
+ const title=location||'已取得公网 IP（定位源暂不可用）'
+ const org=location&&x.isp?'<span>'+esc(x.isp)+'</span>':''
+ const meta=x.host?'<small class="exitMeta">'+esc(x.host)+exitTime(x)+'</small>':''
+ return heading+'<b class="'+(location?'':'exitFallback')+'">'+esc(title)+'</b>'+org+'<code>'+ip(x.address)+'</code>'+meta+'</div>'
+}
 function exitPanel(){
  if(!liveFull())return ''
  const [local,abroad]=exitPair||[]
- const both=local?.address&&abroad?.address
- const verdict=both?local.address===abroad.address?tag('双出口一致','muted'):tag('双出口不同 · 已分流','teal'):
-  exitPair?tag('无法对比','muted'):''
- const item=(label,x)=>`<div class="exitItem"><small>${label}出口</small><b>${esc(x?.location||(x?.address?'地区未知':x?.failure||'未取得'))}</b>
- <span>${esc(x?.isp||'运营商未知')}</span><code>${ip(x?.address)}</code></div>`
+ const verdict=exitPair?exitVerdict(local,abroad,which()):''
  const query=button('sw:locate',exitBusy?'查询中…':'查出口与定位','globe','textBtn',exitBusy||loading||switchBusy||!!pathIssue()||snapshot==='pending')
- return `<section class="panel onlinePanel"><div class="exitBox">${panelHead('当前出口',verdict+query)}
- ${exitPair?'<div class="exitDetails">'+item('国内',local)+item('国际',abroad)+'</div>':''}</div>${serviceSummary(true)}</section>`
+ const detail=exitPair?'<div class="exitDetails">'+exitItem('国内',local)+exitItem('国际',abroad)+'</div>':''
+ const note=exitPair?'<p class="exitNote">定位取自第三方 IP 库，广播 IP 可能与实际机房地存在差异，可结合右侧当前服务节点核对。</p>':''
+ return '<section class="panel onlinePanel"><div class="exitBox">'+panelHead('当前出口',verdict+query)+detail+'</div>'+serviceSummary(true)+note+'</section>'
 }
 function routes(){
  return `<section class="panel routes">${panelHead('本机路径',(liveFull()?'':button('risk:open','风险评估','shield','textBtn'))+button('edit','管理方案','edit','textBtn',!state||loading),'IPv4')}
@@ -459,7 +517,7 @@ function act(k){
   send(k==='compact'?'compact|1':'compact|0')
   return
  }
- if(compact&&!['min','close','sw:direct','sw:split','gatewayQuick'].includes(k))return
+ if(compact&&!['min','close','sw:direct','sw:split','sw:locate','gatewayQuick'].includes(k))return
  if(liveFull()&&(/^(drill|startDrill|keepDrill|undoDrill|preview)/.test(k)))return
  if(k.startsWith('sw:'))return switchAction(k.slice(3))
  if(switchBusy&&!k.startsWith('page')&&!['min','max','close','drag','dismiss'].includes(k))return
@@ -545,8 +603,8 @@ function receive(m){
  }break
  case 'switchNotice':if(canSwitch)toast(m.text);break
  case 'switchResult':if(canSwitch){switchBusy=false;switchMessage=m.text;note(m.text,m.ok?'通过':'警告');draw();toast(m.text)}break
- case 'exitBusy':if(liveFull()){exitBusy=m.busy;if(exitBusy)exitPair=null;if(page===0)draw()}break
- case 'switchExits':if(liveFull()&&m.revision===revision&&!loading&&!switchBusy){exitPair=[m.domestic,m.international];if(page===0)draw()}break
+ case 'exitBusy':if(liveFull()){exitBusy=m.busy;if(exitBusy)exitPair=null;if(compact||page===0)draw()}break
+ case 'switchExits':if(liveFull()&&m.revision===revision&&!loading&&!switchBusy){exitPair=[m.domestic,m.international];if(compact||page===0)draw()}break
  case 'windowHidden':invalidateLineReview('closed');break
  case 'watch':case 'watchArchive':case 'watchAge':case 'watchNotify':case 'watchOpen':watchMessage(m);break
  case 'presence':receivePresence(m);break

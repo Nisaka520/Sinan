@@ -3,6 +3,11 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Globalization;
+using System.Threading;
+using System.Diagnostics;
 using System.Text;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -54,15 +59,18 @@ internal static class SwitchTools {
             b[0]==198&&(b[1]==18||b[1]==19||b[1]==51&&b[2]==100)||b[0]==203&&b[1]==0&&b[2]==113)return null;
         return text;
     }
-    internal const string Domestic="myip4.ipip.net", DomesticBackup="4.ipw.cn";
-    internal const string International="api.ipify.org", InternationalBackup="checkip.amazonaws.com";
-    internal const int InternationalBudgetMs=10800;
-    internal const string GeoPrimary="api.ip.sb", GeoBackup="ipwho.is";
-    internal const string Sources=Domestic+"（备用 "+DomesticBackup+"）及 "+GeoPrimary+"（依次备用 "+GeoBackup+"、"+International+"、"+InternationalBackup+"）";
+    internal const string Domestic="myip4.ipip.net",DomesticGeo="ip.useragentinfo.com",DomesticBackup="4.ipw.cn";
+    internal const string GeoPrimary="api-ipv4.ip.sb",GeoBackup="ipwho.is",GeoInfo="ipinfo.io";
+    internal const string International="api4.ipify.org",InternationalBackup="checkip.amazonaws.com";
+    internal const int SiteTimeoutMs=4000,DomesticBudgetMs=3*SiteTimeoutMs+500,InternationalBudgetMs=5*SiteTimeoutMs+500;
+    static readonly string[] HomeSites={Domestic,DomesticGeo,DomesticBackup};
+    static readonly string[] AwaySites={GeoPrimary,GeoBackup,GeoInfo,International,InternationalBackup};
+    internal static readonly string Sources=String.Join("、",HomeSites)+" 及 "+String.Join("、",AwaySites);
     internal sealed class ExitResult {
         internal readonly string Host,Address,Failure,Previous,Location,Isp;
-        internal ExitResult(string host,string address,string failure,string previous=null,string location=null,string isp=null){
-            Host=host;Address=address;Failure=failure;Previous=previous;Location=location;Isp=isp;
+        internal readonly int Milliseconds;
+        internal ExitResult(string host,string address,string failure,string previous=null,string location=null,string isp=null,int ms=0){
+            Host=host;Address=address;Failure=failure;Previous=previous;Location=location;Isp=isp;Milliseconds=ms;
         }
         internal bool Ok { get{return Address!=null;} }
         internal string Display { get{return Host+"   "+(Address??Failure);} }
@@ -134,7 +142,7 @@ internal static class SwitchTools {
         if(!(raw is string))throw new InvalidDataException();
         return SafeField((string)raw);
     }
-    static bool Geo(string host){return host==GeoPrimary||host==GeoBackup;}
+    static bool Geo(string host){return host==DomesticGeo||host==GeoPrimary||host==GeoBackup||host==GeoInfo;}
     internal static ExitResult ParseResponse(string host,string raw,string media){
         return ParseBody(host,raw,media,PublicAddress);
     }
@@ -142,7 +150,7 @@ internal static class SwitchTools {
     internal static ExitResult ParseBody(string host,string raw,string media,Func<string,string> validate){
         var bad=new ExitResult(host,null,"响应无效");
         try{
-            int limit=Geo(host)?4096:512;
+            int limit=BodyLimit(host);
             if(String.IsNullOrEmpty(raw)||raw.Length>limit||new UTF8Encoding(false,true).GetByteCount(raw)>limit)return bad;
             string address=null,location=null,isp=null;
             if(Geo(host)){
@@ -153,10 +161,14 @@ internal static class SwitchTools {
                 address=obj["ip"] as string;
                 var country=Field(obj,"country");var city=Field(obj,"city");
                 if(String.IsNullOrEmpty(country))return bad;
-                location=SafeField(country+(!String.IsNullOrEmpty(city)&&country!=city?" · "+city:""));
-                if(host==GeoPrimary){
+                var province=host==DomesticGeo?Field(obj,"province"):null;
+                location=SafeField(String.Join(" · ",new[]{country,province,city}.Where(s=>!String.IsNullOrEmpty(s)).Distinct()));
+                if(host==GeoPrimary||host==DomesticGeo){
                     isp=Field(obj,"isp");
-                    if(String.IsNullOrEmpty(isp))isp=Field(obj,"organization");
+                    if(host==GeoPrimary&&String.IsNullOrEmpty(isp))isp=Field(obj,"organization");
+                }else if(host==GeoInfo){
+                    string org=obj.TryGetValue("org",out value)&&value!=null?(string)value:null;
+                    if(org!=null)isp=SafeField(Regex.Replace(NormalizeField(org),@"\AAS[0-9]+ ",""));
                 }else if(obj.TryGetValue("connection",out value)&&value!=null){
                     var connection=value as Dictionary<string,object>;
                     if(connection==null)return bad;
@@ -178,65 +190,183 @@ internal static class SwitchTools {
         }catch{return bad;}
     }
     internal static string ParseExit(string host,string raw){return ParseResponse(host,raw,"application/json").Address;}
-    static string Failure(WebException e){
-        switch(e.Status){
-            case WebExceptionStatus.Timeout:case WebExceptionStatus.RequestCanceled:return "超时";
-            case WebExceptionStatus.NameResolutionFailure:return "域名解析失败";
-            case WebExceptionStatus.TrustFailure:case WebExceptionStatus.SecureChannelFailure:return "TLS 失败";
-            default:return "连接失败";
+    // Framing and body limits are independent. Read only one response on a fresh socket.
+    const int HeaderLimit=8192,JsonLimit=8192,TextLimit=512;
+    static int BodyLimit(string host){return Geo(host)?JsonLimit:TextLimit;}
+    static string Line(Stream input,ref int left){
+        var line=new StringBuilder();
+        while(left>0){
+            int ch=input.ReadByte();left--;
+            if(ch=='\r'&&left>0&&input.ReadByte()=='\n'){left--;return line.ToString();}
+            if(ch<32&&ch!='\t'||ch>126)throw new InvalidDataException();
+            line.Append((char)ch);
+        }
+        throw new InvalidDataException();
+    }
+    static void Exact(Stream input,byte[] buffer,int offset,int size){
+        while(size>0){
+            int count=input.Read(buffer,offset,size);
+            if(count==0)throw new InvalidDataException();
+            offset+=count;size-=count;
         }
     }
-    static async Task<ExitResult> Fetch(string local,string host,System.Threading.CancellationToken stop){
-        const int limit=2600;
-        var request=(HttpWebRequest)WebRequest.Create("https://"+host+(host==GeoPrimary?"/geoip":"/"));
-        request.Proxy=null;
-        if(Geo(host))request.Accept="application/json";
-        request.KeepAlive=false;
-        request.AllowAutoRedirect=false;
-        request.UseDefaultCredentials=false;
-        request.Timeout=request.ReadWriteTimeout=limit;
-        request.ConnectionGroupName=Guid.NewGuid().ToString("N");
-        request.UserAgent="Sinan/1.0.0";
-        var point=request.ServicePoint;
-        var prior=point.BindIPEndPointDelegate;
-        point.BindIPEndPointDelegate=delegate(ServicePoint _,IPEndPoint remote,int retry){
-            if(remote.AddressFamily!=AddressFamily.InterNetwork||retry>0)throw new InvalidOperationException();
-            return new IPEndPoint(IPAddress.Parse(local),0);
-        };
+    static string Header(string line,out string value){
+        int pos=line.IndexOf(':');
+        if(pos<=0||!Regex.IsMatch(line.Substring(0,pos),@"\A[!#$%&'*+\-.^_~|0-9a-zA-Z\x60]+\z"))
+            throw new InvalidDataException();
+        value=line.Substring(pos+1).Trim(' ','\t');
+        return line.Substring(0,pos).ToLowerInvariant();
+    }
+    internal static ExitResult DecodeHttp(Stream input,string host,Func<string,string> validate){
+        var bad=new ExitResult(host,null,"响应无效");
+        var large=new ExitResult(host,null,"响应过长");
         try{
-            using(var timeout=System.Threading.CancellationTokenSource.CreateLinkedTokenSource(stop)){
-                timeout.CancelAfter(limit);
-                using(timeout.Token.Register(request.Abort)){
-                    using(var response=(HttpWebResponse)await request.GetResponseAsync().ConfigureAwait(false)){
-                        if(response.StatusCode!=HttpStatusCode.OK)return new ExitResult(host,null,"HTTP "+(int)response.StatusCode);
-                        int cap=Geo(host)?4096:512;
-                        if(response.ContentLength>cap)return new ExitResult(host,null,"响应过长");
-                        using(var stream=response.GetResponseStream()){
-                            var buf=new byte[cap+1];
-                            int n=0,count;
-                            while(n<buf.Length&&(count=await stream.ReadAsync(buf,n,buf.Length-n,timeout.Token).ConfigureAwait(false))>0)n+=count;
-                            if(n>cap)return new ExitResult(host,null,"响应过长");
-                            return ParseResponse(host,new UTF8Encoding(false,true).GetString(buf,0,n),response.ContentType);
-                        }
-                    }
+            int left=HeaderLimit,cap=BodyLimit(host),length=-1;
+            string status=Line(input,ref left);
+            var match=Regex.Match(status,@"\AHTTP/1\.1 ([1-5][0-9]{2}) [\x20-\x7e]*\z");
+            if(!match.Success)return bad;
+            if(match.Groups[1].Value!="200")return new ExitResult(host,null,"HTTP "+match.Groups[1].Value);
+            string media=null,line,value;
+            bool chunked=false,encoded=false;
+            while((line=Line(input,ref left)).Length!=0){
+                switch(Header(line,out value)){
+                    case "content-length":
+                        if(chunked||length>=0||!Regex.IsMatch(value,@"\A[0-9]+\z"))return bad;
+                        if(!Int32.TryParse(value,out length)||length>cap)return large;
+                        break;
+                    case "transfer-encoding":
+                        if(chunked||length>=0||!String.Equals(value,"chunked",StringComparison.OrdinalIgnoreCase))return bad;
+                        chunked=true;break;
+                    case "content-type":
+                        if(media!=null)return bad;
+                        media=value;break;
+                    case "content-encoding":
+                        if(encoded||!String.Equals(value,"identity",StringComparison.OrdinalIgnoreCase))return bad;
+                        encoded=true;break;
                 }
             }
-        }catch(WebException e){
-            using(var r=e.Response as HttpWebResponse)
-                return new ExitResult(host,null,r==null?Failure(e):"HTTP "+(int)r.StatusCode);
-        }catch(OperationCanceledException){return new ExitResult(host,null,"超时");}
+            var bytes=new byte[cap+1];
+            int count=0;
+            if(chunked){
+                // Also bound framing overhead, even for many tiny chunks.
+                int framing=HeaderLimit;
+                while(true){
+                    string size=Line(input,ref framing);
+                    int n;
+                    if(!Regex.IsMatch(size,@"\A[0-9a-fA-F]{1,8}\z")||
+                       !Int32.TryParse(size,NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out n)||n<0)return bad;
+                    if(n==0){
+                        while((line=Line(input,ref left)).Length!=0){
+                            switch(Header(line,out value)){
+                                case "content-length":case "transfer-encoding":case "content-type":case "content-encoding":return bad;
+                            }
+                        }
+                        break;
+                    }
+                    if(n>cap-count)return large;
+                    Exact(input,bytes,count,n);count+=n;
+                    if(Line(input,ref framing).Length!=0)return bad;
+                }
+            }else if(length>=0){
+                Exact(input,bytes,0,length);count=length;
+            }else{
+                int n;
+                while((n=input.Read(bytes,count,bytes.Length-count))!=0){
+                    count+=n;if(count>cap)return large;
+                }
+            }
+            string text=new UTF8Encoding(false,true).GetString(bytes,0,count);
+            return ParseBody(host,text,media,validate);
+        }catch(InvalidDataException){return bad;}
         catch(DecoderFallbackException){return new ExitResult(host,null,"编码无效");}
-        catch{return new ExitResult(host,null,"查询失败");}
-        finally{point.BindIPEndPointDelegate=prior;point.CloseConnectionGroup(request.ConnectionGroupName);}
     }
+    internal static string RequestFor(string host){
+        string path=host==GeoPrimary?"/geoip":host==GeoBackup?"/?lang=zh-CN":
+            host==DomesticGeo||host==GeoInfo?"/json":"/";
+        return "GET "+path+" HTTP/1.1\r\nHost: "+host+"\r\nConnection: close\r\n"+
+            "Accept: application/json\r\nAccept-Encoding: identity\r\nUser-Agent: Sinan/1.0.1\r\n\r\n";
+    }
+    static ExitResult Exchange(Stream stream,string host,Func<string,string> validate){
+        var request=Encoding.ASCII.GetBytes(RequestFor(host));
+        stream.Write(request,0,request.Length);
+        stream.Flush();
+        using(var buffered=new BufferedStream(stream,2048))return DecodeHttp(buffered,host,validate);
+    }
+    internal static IPAddress[] IPv4Only(IPAddress[] records){
+        return records.Where(x=>x.AddressFamily==AddressFamily.InterNetwork).Distinct().ToArray();
+    }
+    // One token covers resolution, connection, handshake and both directions of I/O.
+    static async Task<ExitResult> Timed(string host,int ms,CancellationToken stop,Func<CancellationToken,Task<ExitResult>> start){
+        using(var timer=CancellationTokenSource.CreateLinkedTokenSource(stop)){
+            timer.CancelAfter(ms);
+            var token=timer.Token;
+            var expired=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using(token.Register(()=>expired.TrySetResult(true))){
+                if(!token.IsCancellationRequested){
+                    Task<ExitResult> work=Task.Run(()=>start(token),token);
+                    if(await Task.WhenAny(work,expired.Task).ConfigureAwait(false)==work&&!token.IsCancellationRequested){
+                        try{return await work.ConfigureAwait(false);}
+                        catch(Exception){if(!token.IsCancellationRequested)return new ExitResult(host,null,"连接失败");}
+                    }
+                    Observe(work);
+                }
+                return new ExitResult(host,null,stop.IsCancellationRequested?"已取消":"超时");
+            }
+        }
+    }
+    static ExitResult Connect(IPAddress local,IPAddress[] remote,string host,CancellationToken token,
+                              Func<NetworkStream,ExitResult> exchange,int port){
+        foreach(var address in remote){
+            token.ThrowIfCancellationRequested();
+            using(var socket=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp))
+            using(token.Register(socket.Dispose)){
+                try{
+                    socket.Bind(new IPEndPoint(local,0));
+                    socket.Connect(new IPEndPoint(address,port));
+                }catch(SocketException){continue;}
+                using(var stream=new NetworkStream(socket,false))return exchange(stream);
+            }
+        }
+        return new ExitResult(host,null,"连接失败");
+    }
+    static Task<ExitResult> Fetch(string local,string host,CancellationToken stop){
+        return Timed(host,SiteTimeoutMs,stop,async token=>{
+            IPAddress[] addresses;
+            try{
+                token.ThrowIfCancellationRequested();
+                addresses=IPv4Only(await Dns.GetHostAddressesAsync(host).ConfigureAwait(false));
+            }catch(SocketException){return new ExitResult(host,null,"域名解析失败");}
+            // Framework DNS cannot be interrupted. A late result must never open a socket.
+            token.ThrowIfCancellationRequested();
+            if(addresses.Length==0)return new ExitResult(host,null,"域名解析失败");
+            return Connect(IPAddress.Parse(local),addresses,host,token,stream=>{
+                using(var tls=new SslStream(stream,false)){
+                    try{tls.AuthenticateAsClient(host,null,SslProtocols.Tls12,true);}
+                    catch(AuthenticationException){return new ExitResult(host,null,"TLS 失败");}
+                    catch(IOException){return new ExitResult(host,null,"TLS 失败");}
+                    token.ThrowIfCancellationRequested();
+                    return Exchange(tls,host,PublicAddress);
+                }
+            },443);
+        });
+    }
+#if EXIT_TEST
+    // Only the offline test binaries can use a plaintext loopback fixture.
+    internal static Task<ExitResult> Loopback(int port,int ms,CancellationToken stop){
+        return Timed(International,ms,stop,token=>Task.FromResult(
+            Connect(IPAddress.Loopback,new[]{IPAddress.Loopback},International,token,
+                stream=>Exchange(stream,International,x=>x=="192.0.2.86"?x:null),port)));
+    }
+#endif
     internal static async Task<ExitResult> Lookup(bool abroad,Func<string,Task<ExitResult>> fetch,System.Threading.CancellationToken stop){
-        var hosts=abroad?new[]{GeoPrimary,GeoBackup,International,InternationalBackup}:new[]{Domestic,DomesticBackup};
+        var watch=Stopwatch.StartNew();
+        var hosts=abroad?AwaySites:HomeSites;
         var result=new ExitResult(hosts[0],null,"已取消");
         string previous=null;
         foreach(string host in hosts){
             if(stop.IsCancellationRequested)break;
             var next=await fetch(host).ConfigureAwait(false);
-            result=new ExitResult(host,next.Address,next.Failure,previous,next.Location,next.Isp);
+            result=new ExitResult(host,next.Address,next.Failure,previous,next.Location,next.Isp,(int)watch.ElapsedMilliseconds);
             if(result.Ok)break;
             previous=result.Status+"，备用 ";
         }
@@ -250,20 +380,17 @@ internal static class SwitchTools {
         var actual=await Task.Run(read,stop).ConfigureAwait(false);
         return !stop.IsCancellationRequested&&expected.Same(actual)?results:null;
     }
-    internal static async Task<ExitResult> Exit(string local,bool international,System.Threading.CancellationToken stop=default(System.Threading.CancellationToken)){
+    internal static async Task<ExitResult> Exit(string local,bool international,CancellationToken stop=default(CancellationToken)){
         string host=international?GeoPrimary:Domestic;
         if(!Addr.Valid(local))return new ExitResult(host,null,"接口不可用");
-        if(stop.IsCancellationRequested)return new ExitResult(host,null,"已取消");
-        try{
-            using(var budget=System.Threading.CancellationTokenSource.CreateLinkedTokenSource(stop)){
-                var token=budget.Token;
-                var query=Task.Run(()=>Lookup(international,h=>Fetch(local,h,token),token));
-                if(await Task.WhenAny(query,Task.Delay(international?InternationalBudgetMs:5600,stop)).ConfigureAwait(false)==query)return await query.ConfigureAwait(false);
-                budget.Cancel();
-                Observe(query);
-                return new ExitResult(host,null,"超时");
-            }
-        }catch{return new ExitResult(host,null,"查询失败");}
+        int limit=international?InternationalBudgetMs:DomesticBudgetMs;
+        var watch=Stopwatch.StartNew();
+        using(var budget=CancellationTokenSource.CreateLinkedTokenSource(stop)){
+            budget.CancelAfter(limit);
+            var result=await Lookup(international,h=>Fetch(local,h,budget.Token),budget.Token).ConfigureAwait(false);
+            if(!budget.IsCancellationRequested)return result;
+            return new ExitResult(result.Host,null,stop.IsCancellationRequested?"已取消":"超时",result.Previous,null,null,(int)watch.ElapsedMilliseconds);
+        }
     }
     static async void Observe(Task work){try{await work.ConfigureAwait(false);}catch{}}
 }

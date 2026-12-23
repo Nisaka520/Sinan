@@ -239,7 +239,7 @@ internal class UiChecks {
             dash.Fill(new Profiles{adapter=req.before.guid,direct=req.before.Current(),split=req.target});
             if(dash.Controls.OfType<Button>().Count(b=>b.Text=="切换…")!=1||
                dash.Controls.OfType<Button>().Count(b=>b.Text=="当前配置")!=1||
-               !dash.Controls.OfType<Label>().Any(l=>l.Text.Contains("网络切换器")&&l.Text.Contains("1.0.0")))
+               !dash.Controls.OfType<Label>().Any(l=>l.Text.Contains("网络切换器")&&l.Text.Contains("1.0.1")))
                 throw new Exception("switcher title or action labels");
             // Render the normal palette on this inert sample. No store or real adapter is attached.
             foreach(var box in dash.Controls.OfType<CheckBox>())box.Enabled=true;

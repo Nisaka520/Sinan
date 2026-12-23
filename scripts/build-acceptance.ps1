@@ -2,7 +2,7 @@
 param([switch]$ReuseSwitchBuild)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
-$out='dist/Acceptance-1.0.0'
+$out='dist/Acceptance-1.0.1'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $mi="/reference:$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\Microsoft.Management.Infrastructure\v4.0_1.0.0.0__31bf3856ad364e35\Microsoft.Management.Infrastructure.dll"
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"

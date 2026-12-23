@@ -1237,7 +1237,7 @@ function harness(){
  $('#report').textContent=JSON.stringify(report(),null,2)
 }
 function settingsPage(){
- return pageHeading(6,'Sinan 1.0.0 · 离线演练版')+fileSection()+
+ return pageHeading(6,'Sinan 1.0.1 · 离线演练版')+fileSection()+
  `<section class="panel"><h2>窗口与托盘</h2>${trayInfo()}</section>
  <section class="panel"><h2>运行边界</h2>
  ${kv([['确认保护',protection],['超时恢复','20 秒'],['设备数据','内存 · 仅主动复制'],['主机连接','仅状态样本 · 无 SSH'],['应用程序','仅精确进程名示例'],['远程更新','关闭 · 离线包']])}

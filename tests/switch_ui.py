@@ -125,11 +125,41 @@ def compact_layout(page, scale):
         return page.evaluate("messages.at(-1)")
     def route(name):
         return page.get_by_role('button',name=name,exact=True)
+    def check_exit(index):
+        status=page.locator('.quickStatus')
+        before=page.evaluate("messages.filter(m=>m==='switch|locate').length")
+        route('查出口').click()
+        assert last()=='switch|locate'
+        page.evaluate("receive({kind:'exitBusy',busy:true});act('sw:locate')")
+        assert route('查询中…').is_disabled() and page.evaluate("messages.filter(m=>m==='switch|locate').length")==before+1
+        page.evaluate("""()=>{window.exits=()=>({kind:'switchExits',revision:2,
+          domestic:{location:'浙江 杭州',address:'192.0.2.86',ms:180},international:{location:'JP · Tokyo',address:'192.0.2.122',ms:420}})
+          receive(exits());receive({kind:'exitBusy',busy:false})}""")
+        assert ('日本 · 东京' if index else '浙江 杭州') in status.inner_text()
+        assert ('420 ms' if index else '180 ms') in status.inner_text()
+        def fits():
+            assert status.evaluate("""s=>s.scrollWidth<=s.clientWidth&&s.scrollHeight<=s.clientHeight&&s.getBoundingClientRect().bottom<=216&&
+              document.documentElement.scrollWidth===380&&document.documentElement.scrollHeight===216&&getComputedStyle(s).whiteSpace==='nowrap'""")
+        fits()
+        page.mouse.move(1,1)
+        page.wait_for_timeout(150)
+        page.screenshot(path='work/compact-'+['direct','split'][index]+'-exit-'+str(int(scale*100))+'.png')
+        page.evaluate("hide=true;draw()")
+        assert '192.0.2.' not in status.inner_html() and ('日本 · 东京' if index else '浙江 杭州') in status.inner_text()
+        page.evaluate("""()=>{hide=false;const v={address:'192.0.2.86',ms:20500,location:'W'.repeat(64)}
+            receive({kind:'switchExits',revision:2,domestic:v,international:v})}""")
+        fits()
+        page.evaluate("receive({kind:'switchExits',revision:2,domestic:{address:'192.0.2.86'},international:{address:'192.0.2.86'}})")
+        assert ('已取得国际出口' if index else '已取得直连出口') in status.inner_text()
+        page.evaluate("receive({kind:'switchExits',revision:2,domestic:{failure:'超时'},international:{failure:'超时'}})")
+        assert ('国际出口查询失败' if index else '直连出口查询失败') in status.inner_text()
+        page.evaluate("receive(exits())")
+        print('PASS compact exit',index,scale,'single click, busy, location, latency, long label, fallback, failure and masking')
     def check(index):
         assert page.locator('body.compact').count()==1
         assert page.locator('#win button:visible').count()==3
-        assert page.locator('button:visible').count()==5
-        assert page.locator('main button:visible').count()==2
+        assert page.locator('button:visible').count()==6
+        assert page.locator('main button:visible').count()==3 and page.locator('.quickRoute').count()==2
         assert page.locator('.quickRoute[aria-pressed=true] small').inner_text()=='当前'
         assert page.locator('.quickRoute').nth(index).is_disabled()
         assert page.locator('.quickRoute').nth(1-index).is_enabled()
@@ -150,6 +180,10 @@ def compact_layout(page, scale):
     assert last()=='compact|1'
     dispatch(True)
     check(0)
+    check_exit(0)
+    page.evaluate("modeWarning='测试状态';draw();act('sw:locate')")
+    assert page.locator('.quickMeasure').count()==0 and '测试状态' in page.locator('.quickReading').inner_text()
+    page.evaluate("modeWarning='';draw()")
     page.locator('.brand').dispatch_event('mousedown',{'button':0})
     assert last()=='drag'
     route('小主机分流').click()
@@ -157,16 +191,19 @@ def compact_layout(page, scale):
     page.evaluate("receive({kind:'switchBusy'});act('sw:direct')")
     assert page.locator('.quickRoute:disabled').count()==2 and '切换中' in page.locator('.quickStatus').inner_text()
     assert last()=='switch|split'
+    page.evaluate("act('sw:locate')")
+    assert last()=='switch|split' and page.locator('.quickMeasure').count()==0
     page.evaluate('''()=>{window.splitConfig={...actual,state:{...actual.state,dns:actual.plans[1].dns,active:[actual.plans[1]]}}
          receive(splitConfig);receive({kind:'switchResult',ok:true,text:'配置已保留'})}''')
-    assert page.locator('.quickStatus').inner_text()=='配置已保留'
+    assert page.locator('.quickReading').inner_text()=='配置已保留'
     page.evaluate('receive(splitConfig)')
     check(1)
+    check_exit(1)
     page.evaluate(Path('console/proxy-fixture.js').read_text(encoding='utf-8-sig'))
     page.evaluate("""()=>{receive({...splitConfig,canQuickGateway:true})
         window.testNode=()=>receive({kind:'gateway',revision:2,labels:serviceLabels,
           result:{...sampleProxy('service'),status:'ok',skipped:0,size:12,counts:[10,0,0,0,0,0,0,0,0,0],stats:[1,0,28,4,38,41],states:['运行中']}})
-        testNode()}""")
+        testNode();receive(exits())}""")
     status=page.locator('.quickStatus')
     for masked in (False,True):
         page.evaluate("v=>{hide=v;draw()}",masked)
@@ -182,7 +219,7 @@ def compact_layout(page, scale):
     page.evaluate("act('gateway');testNode();hide=false;nodeLabels.set('n1','W'.repeat(48));draw()")
     assert status.evaluate("s=>s.scrollWidth<=s.clientWidth&&getComputedStyle(s.querySelector('.quickName')).textOverflow==='ellipsis'")
     page.evaluate("proxyView.current.at-=301000;draw()")
-    assert page.locator('.quickName').count()==0
+    assert '日本 · 东京' in status.inner_text() and 'JP-Node' not in status.inner_text()
     page.evaluate("receive({...splitConfig,canQuickGateway:true,snapshot:'pending'});testNode()")
     assert '快照待核对' in status.inner_text() and page.locator('.quickMeasure').count()==0
     page.evaluate("receive(splitConfig)")
@@ -275,13 +312,46 @@ with sync_playwright() as pw:
         assert action('sw:locate').is_disabled() and page.evaluate("!exitPair")
         page.evaluate("receive({kind:'switchExits',revision:2,...sampleExits()});receive({kind:'exitBusy',busy:false})")
         panel=page.locator('.onlinePanel')
-        assert all(x in panel.inner_text() for x in ['192.0.2.86','192.0.2.122','双出口不同','PROXY','AUTO','JP-Node-A','46 ms','JP-Node-B','8 条','3 条']),panel.inner_text()
+        assert all(x in panel.inner_text() for x in ['192.0.2.86','192.0.2.122','已分流 · 国内外双出口','PROXY','AUTO','JP-Node-A','46 ms','JP-Node-B','8 条','3 条']),panel.inner_text()
         assert action('compact').is_visible()
         assert page.evaluate("document.querySelector('#environment').getBoundingClientRect().right<=document.querySelector('#win').getBoundingClientRect().left")
         assert '100 优' in panel.inner_text() and action('gatewayQuick').inner_text().strip()=='一键联查'
         assert page.locator('#rail nav .nav span').all_text_contents()[:6]==['总览与切换','代理线路','实时流量','健康中心','运维日志','设备拓扑']
         assert action('page9').count()==action('page10').count()==0 and page.locator('#rail .nav').count()==11
-        assert '1.0.0' in page.locator('.version').first.inner_text()
+        assert '1.0.1' in page.locator('.version').first.inner_text()
+        shot('101-overview-split')
+        assert page.evaluate("document.querySelector('.exitBox .tag.teal')!==null")
+        assert all(t in panel.inner_text() for t in ['日本 · 东京','ipwho.is · 420 ms','myip4.ipip.net · 180 ms','第三方 IP 库'])
+        assert page.evaluate("exitPair[1].location==='Japan · Tokyo' && localizeLocation('Test Region')==='Test Region'")
+        expected={'CN':'中国','China':'中国','Hong Kong':'中国香港','HK':'中国香港','Taiwan':'中国台湾','TW':'中国台湾',
+          'Macau':'中国澳门','Macao':'中国澳门','MO':'中国澳门','JP':'日本','Japan':'日本','Singapore':'新加坡','SG':'新加坡',
+          'US':'美国','United States':'美国','South Korea':'韩国','KR':'韩国','GB':'英国','UK':'英国','United Kingdom':'英国',
+          'DE':'德国','Germany':'德国','NL':'荷兰','Netherlands':'荷兰','FR':'法国','France':'法国','CA':'加拿大','Canada':'加拿大',
+          'AU':'澳大利亚','Australia':'澳大利亚','Tokyo':'东京','Osaka':'大阪','Seoul':'首尔','Taipei':'台北','Los Angeles':'洛杉矶',
+          'San Jose':'圣何塞','Seattle':'西雅图','New York':'纽约','Frankfurt':'法兰克福','London':'伦敦','Amsterdam':'阿姆斯特丹'}
+        assert page.evaluate("m=>Object.entries(m).every(([k,v])=>localizeLocation(k)===v)",expected)
+        page.evaluate("""()=>{const a=sampleExits().domestic
+          receive({kind:'switchExits',revision:2,domestic:a,international:{...a,location:'CN · Shanghai',host:'ipwho.is',ms:420}})}""")
+        assert '未分流 · 国际源走直连' in panel.locator('.exitBox .tag.amber').inner_text()
+        shot('101-overview-same')
+        page.evaluate("""()=>{const b=sampleExits().international
+          receive({kind:'switchExits',revision:2,domestic:b,international:b})}""")
+        assert '全局代理 · 国内源亦经代理' in panel.locator('.exitBox .tag.amber').inner_text()
+        assert page.evaluate("""()=>{const a=sampleExits().domestic,b=sampleExits().international
+          return exitVerdict(a,a,0).includes('直连一致')&&exitVerdict(a,a,-1).includes('双出口一致')&&
+            exitVerdict(a,{...b,address:a.address},1).includes('双出口一致')&&
+            ['香港','中国澳门','台湾','HK','MO','TW'].every(s=>exitRegion(s)==='away')}""")
+        page.evaluate("""()=>{const x={address:'192.0.2.86',host:'api4.ipify.org',ms:808}
+          receive({kind:'switchExits',revision:2,domestic:x,international:x})}""")
+        assert '双出口一致' in panel.inner_text() and '已取得公网 IP（定位源暂不可用）' in panel.inner_text()
+        assert '地区未知' not in panel.inner_text() and '运营商未知' not in panel.inner_text()
+        page.evaluate("receive({kind:'switchExits',revision:2,domestic:sampleExits().domestic,international:{failure:'HTTP 403'}})")
+        assert '单侧失败' in panel.inner_text() and 'HTTP 403' in panel.inner_text()
+        page.evaluate("receive({kind:'switchExits',revision:2,domestic:{failure:'超时'},international:{failure:'TLS 失败'}})")
+        assert '查询失败' in panel.locator('.exitBox .tag.red').inner_text() and '运营商未知' not in panel.inner_text()
+        assert 'TLS 失败' in panel.inner_text() and '超时' in panel.inner_text()
+        page.evaluate("receive({kind:'switchExits',revision:2,...sampleExits()})")
+        if width==1440:print('PASS',len(expected),'localized names, all route verdicts, conflict, IP-only, single and dual failure')
         shot('100-overview')
         shot('overview')
         action('hide').click()
@@ -323,7 +393,7 @@ with sync_playwright() as pw:
         assert page.evaluate("messages.at(-1)==='switch|direct'")
         page.evaluate("""()=>{act('page0');const a=sampleExits().domestic
           receive({kind:'switchExits',revision:2,domestic:a,international:a})}""")
-        assert '双出口一致' in panel.inner_text()
+        assert '未分流 · 国际源走直连' in panel.inner_text()
         page.evaluate("""()=>{const a={...sampleExits().domestic,location:"Xi'an",isp:"AT&T"}
           receive({kind:'switchExits',revision:2,domestic:a,international:a});act('hide')}""")
         assert "Xi'an" in panel.inner_text() and 'AT&T' in panel.inner_text() and '192.0.2.86' not in panel.inner_text()
@@ -464,15 +534,15 @@ with sync_playwright() as pw:
             assert page.evaluate('messages.at(-1)')==cmd
         action('pref:latest').click()
         assert action('pref:latest').is_disabled() and page.evaluate("messages.at(-1)==='checkLatest'")
-        page.evaluate("act('pref:latest');receive({kind:'latest',newer:false,tag:'v1.0.0'})")
+        page.evaluate("act('pref:latest');receive({kind:'latest',newer:false,tag:'v1.0.1'})")
         assert page.evaluate("messages.filter(m=>m==='checkLatest').length===1")
-        assert '当前已是最新版本 1.0.0' in page.locator('.latestNotice').inner_text()
+        assert '当前已是最新版本 1.0.1' in page.locator('.latestNotice').inner_text()
         assert action('pref:openLatest').count()==0
         page.evaluate("$('main').scrollTop=0")
         shot('100-settings-full')
         action('pref:latest').click()
-        page.evaluate("receive({kind:'latest',newer:true,tag:'v1.0.1',date:'2026-12-20'})")
-        assert '发现新版本 v1.0.1（发布于 2026-12-20）' in page.locator('.latestNotice').inner_text()
+        page.evaluate("receive({kind:'latest',newer:true,tag:'v1.0.2',date:'2026-12-20'})")
+        assert '发现新版本 v1.0.2（发布于 2026-12-20）' in page.locator('.latestNotice').inner_text()
         assert '校验本地包' in page.locator('.prefGrid').inner_text()
         page.evaluate("$('main').scrollTop=0")
         shot('100-update-new')

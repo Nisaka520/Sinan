@@ -70,7 +70,7 @@ internal static class LocalAcceptance {
         }
         Directory.CreateDirectory(Root);
         report=Path.Combine(Root,DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+mode+".txt");
-        File.WriteAllText(report,"Sinan 1.0.0  /  "+mode+Environment.NewLine,Encoding.UTF8);
+        File.WriteAllText(report,"Sinan 1.0.1  /  "+mode+Environment.NewLine,Encoding.UTF8);
         Note("本轮报告仅记录状态，不写入地址和凭据。");
     }
     static Change Prepare(State s,Profiles p){
@@ -140,7 +140,7 @@ internal static class LocalAcceptance {
                                   SwitchTools.Exit(job.before.ip,true,stopQueries.Token));
             var time=Stopwatch.StartNew();
             while(!pair.Wait(100)){
-                if(cancelled()||time.ElapsedMilliseconds>=SwitchTools.InternationalBudgetMs+700){
+                if(cancelled()||time.ElapsedMilliseconds>=Math.Max(SwitchTools.DomesticBudgetMs,SwitchTools.InternationalBudgetMs)+700){
                     stopQueries.Cancel();
                     Note("出口查询已中止。");
                     return false;

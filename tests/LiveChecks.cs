@@ -80,7 +80,86 @@ class Checks{
     static LinuxSnapshot SimulatedQuery(string mode,int ms){
         return HostProbe.Exchange(new ProcessStartInfo(Application.ExecutablePath,"--linux-fixture "+mode),ms);
     }
+#if EXIT_TEST
+    static void ExitLoopback(int status,bool slow,bool cancel){
+        var listener=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
+        listener.Start();
+        try{
+            using(var stop=new CancellationTokenSource()){
+                var server=Task.Run(async ()=>{
+                    using(var peer=await listener.AcceptTcpClientAsync())
+                    using(var stream=peer.GetStream())
+                    using(var input=new StreamReader(stream,Encoding.ASCII)){
+                        string line,headers="";
+                        while(!String.IsNullOrEmpty(line=await input.ReadLineAsync()))headers+=line+"\r\n";
+                        var reply=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+" Test\r\nContent-Length: 10\r\n"+
+                            (status==302?"Location: /next\r\n":"")+"\r\n");
+                        await stream.WriteAsync(reply,0,reply.Length);
+                        if(cancel)stop.Cancel();
+                        await Task.Delay(slow?450:45);
+                        try{var data=Encoding.ASCII.GetBytes("192.0.2.86");await stream.WriteAsync(data,0,data.Length);}
+                        catch(IOException){}
+                        return headers+"\r\n"==SwitchTools.RequestFor(SwitchTools.International);
+                    }
+                });
+                int port=((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+                var watch=Stopwatch.StartNew();
+                var result=SwitchTools.Lookup(true,async h=>{
+                    var response=await SwitchTools.Loopback(port,slow?200:2500,stop.Token);
+                    stop.Cancel(); // End the fixture chain after this one attempt.
+                    return response;
+                },stop.Token).GetAwaiter().GetResult();
+                watch.Stop();
+                Check(server.Wait(3000)&&server.Result&&!listener.Pending(),"IPv4 loopback request and no redirects");
+                if(cancel)Check(result.Failure=="已取消"&&watch.ElapsedMilliseconds<2000,"external cancellation interrupts body");
+                else if(slow)Check(result.Failure=="超时"&&result.Milliseconds>=120&&result.Milliseconds<1500,"deadline interrupts body");
+                else if(status==302)Check(result.Failure=="HTTP 302","loopback redirect refusal");
+                else Check(result.Ok&&result.Address=="192.0.2.86"&&result.Milliseconds>=25,"exit elapsed milliseconds");
+            }
+        }finally{listener.Stop();}
+    }
+#endif
+    static void TestExitHttp(){
+        const string ip="192.0.2.86",ok="HTTP/1.1 200 OK\r\n";
+        Func<string,SwitchTools.ExitResult> parse=wire=>{
+            using(var input=new MemoryStream(Encoding.UTF8.GetBytes(wire)))
+                return SwitchTools.DecodeHttp(input,SwitchTools.International,x=>x==ip?x:null);
+        };
+        var both=SwitchTools.IPv4Only(new[]{System.Net.IPAddress.IPv6Loopback,System.Net.IPAddress.Loopback,System.Net.IPAddress.Loopback});
+        Check(both.Length==1&&both[0].Equals(System.Net.IPAddress.Loopback)&&
+            SwitchTools.IPv4Only(new[]{System.Net.IPAddress.IPv6Loopback}).Length==0,"AAAA excluded, duplicate A removed");
+        Check(SwitchTools.RequestFor(SwitchTools.GeoBackup).StartsWith("GET /?lang=zh-CN HTTP/1.1\r\nHost: ipwho.is\r\n")&&
+            SwitchTools.RequestFor(SwitchTools.GeoPrimary).StartsWith("GET /geoip ")&&
+            SwitchTools.RequestFor(SwitchTools.GeoInfo).StartsWith("GET /json ")&&
+            SwitchTools.RequestFor(SwitchTools.DomesticGeo).StartsWith("GET /json "),"fixed geo endpoints");
+        var request=SwitchTools.RequestFor(SwitchTools.International);
+        Check(request=="GET / HTTP/1.1\r\nHost: api4.ipify.org\r\nConnection: close\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nUser-Agent: Sinan/1.0.1\r\n\r\n","exact request headers");
+        Check(parse(ok+"Content-Length: 10\r\n\r\n"+ip).Ok&&parse(ok+"\r\n"+ip).Ok,"fixed length and connection close");
+        string limit=ok+"X-Fill: ";
+        limit+=new string('z',8192-limit.Length-4);
+        Check(parse(limit+"\r\n\r\n"+ip).Ok&&!parse(limit+"Z\r\n\r\n"+ip).Ok,"8192 byte header boundary");
+        const string chunks="Transfer-Encoding: chunked\r\n\r\n";
+        Check(parse(ok+chunks+"4\r\n192.\r\n6\r\n0.2.86\r\n0\r\n\r\n").Ok,"multi-chunk body");
+        Check(parse(ok+chunks+"A\r\n"+ip+"\r\n0\r\nX-End: yes\r\n\r\n").Ok,"hex size and safe trailer");
+        foreach(var malformed in new[]{"Z","-1","FFFFFFFF","A\r\n"+ip,"A\r\n"+ip+"\r\n0\r\n","a\r\n"+ip+"\r\n0\r\nContent-Length: 0\r\n\r\n",
+            "B\r\n"+ip+"\r\n0\r\n\r\n","a\r\n"+ip+"!\r\n0\r\n\r\n","201\r\n","5\r\n192.0\r\n1fc\r\n"})
+            Check(!parse(ok+chunks+malformed).Ok,"bad chunk rejected");
+        foreach(string header in new[]{"Content-Length: 11","Content-Length: +10","Content-Length: 10\r\nContent-Length: 10",
+            "Content-Length: 10\r\nTransfer-Encoding: chunked","Transfer-Encoding: gzip","Content-Encoding: br"," Content-Length: 10",
+            "X: "+new string('A',8192),"Content-Length : 10","X: a\0b","X: y\nY: x"})
+            Check(!parse(ok+header+"\r\n\r\n"+ip).Ok,"bad HTTP framing");
+        Check(!parse(ok+"Content-Length: 0\r\n\r\n").Ok,"empty fixed-length body");
+        Check(parse(ok+"Content-Length: 513\r\n\r\n").Failure=="响应过长","text length refused before body");
+        Check(parse("HTTP/1.1 403 Forbidden\r\n\r\n").Failure=="HTTP 403","explicit status");
+        Check(!parse("HTTP/1.1 2000 OK\r\n\r\n"+ip).Ok,"invalid status");
+#if EXIT_TEST
+        ExitLoopback(200,false,false);ExitLoopback(302,false,false);
+        ExitLoopback(200,true,false);ExitLoopback(200,false,true);
+#endif
+    }
     static void TestExitLookup(){
+        int initial=count;
+        TestExitHttp();
         const string local=SwitchTools.Domestic,primary=SwitchTools.GeoPrimary,backup=SwitchTools.GeoBackup;
         const string ip="192.0.2.86", json="application/json; charset=utf-8";
         const string sample=@"{""ip"":""192.0.2.86"",""country"":""日本"",""city"":""东京"",""organization"":""Example Transit""}";
@@ -110,13 +189,26 @@ class Checks{
         Check(fallback.Address==ip&&fallback.Isp==wide.Substring(0,64),"clip nested ISP without fallback");
         var domestic=parse(local,"当前 IP："+ip+" 来自于：中国 Xi'an AT&T"+exact);
         Check(domestic.Ok&&domestic.Location=="中国 Xi'an"&&domestic.Isp=="AT&T"+new String('x',60),"split before clipping domestic carrier");
-        Check(SwitchTools.InternationalBudgetMs>=4*2600,"international budget covers four attempts");
+        Check(SwitchTools.InternationalBudgetMs>=5*4000&&SwitchTools.DomesticBudgetMs>=3*4000&&SwitchTools.SiteTimeoutMs==4000,"budgets cover full chains");
+        var province=parse(SwitchTools.DomesticGeo,sample.Replace("日本","中国").Replace("东京","杭州").Replace("\"city\"","\"province\":\"浙江\",\"city\"").Replace("organization","isp"));
+        Check(province.Location=="中国 · 浙江 · 杭州"&&province.Isp=="Example Transit","domestic JSON province city ISP");
+        var org=sample.Replace("organization","org").Replace("Example Transit","AS13335 Cloudflare");
+        Check(parse(SwitchTools.GeoInfo,org).Isp=="Cloudflare"&&parse(SwitchTools.GeoInfo,org.Replace("AS13335 ","")).Isp=="Cloudflare","ipinfo AS prefix");
+        Check(!parse(SwitchTools.GeoInfo,org.Replace("Cloudflare","<tag>")).Ok,"invalid org");
+        string chinese=sample.Insert(1,"\"success\":true,\"note\":\""+new String('测',1850)+"\",");
+        Check(Encoding.UTF8.GetByteCount(chinese)>4096&&parse(backup,chinese).Location=="日本 · 东京"&&!parse(backup,chinese.Replace("true","false")).Ok,"4-8 KiB UTF8 and success required");
+        string full=chinese.PadRight(chinese.Length+8192-Encoding.UTF8.GetByteCount(chinese));
+        Check(parse(backup,full).Ok&&!parse(backup,full+" ").Ok,"8192 byte JSON boundary");
+        using(var stream=new MemoryStream(Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n2000\r\n"+full+"\r\n0\r\n\r\n")))
+            Check(SwitchTools.DecodeHttp(stream,backup,mock).Ok,"8 KiB chunked UTF8 body");
+        using(var stream=new MemoryStream(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 8193\r\n\r\n")))
+            Check(SwitchTools.DecodeHttp(stream,backup,mock).Failure=="响应过长","JSON length refused before body");
         foreach(var value in new[]{"<script>",@"\u0022",@"abc\u0000",@"\u003Cscript\u003E",@"\u202e","192.0.2.86",wide+"<",wide+">",wide+@"\n",wide+"192.0.2.86",wide+@"\u2028",wide+@"\u0022"}){
             Check(!parse(primary,sample.Replace("东京",value)).Ok,"unsafe city");
             Check(!parse(primary,sample.Replace("Example Transit",value)).Ok,"unsafe provider");
         }
         foreach(var body in new[]{"",null,"<html>"+ip+"</html>",sample+sample,sample+"x",sample.Replace(ip,"192.0.2.87"),
-            sample.Replace("日本",""),sample.Replace("city","country"),sample.Replace("日本",new String('x',4096)),
+            sample.Replace("日本",""),sample.Replace("city","country"),sample.Replace("日本",new String('x',8192)),
             sample.Replace("日本","日\n本"),sample.Replace("\"日本\"","[]"),sample.Replace("}",",}"),sample.Replace("}",",\"success\":false}")})
             Check(!parse(primary,body).Ok,"invalid JSON or geo payload");
         foreach(var body in new[]{"",null,"<html>"+ip+"</html>","当前 IP："+ip+"  来自于：测试 "+ip,"当前 IP："+ip+" 来自于：<b>",
@@ -125,7 +217,7 @@ class Checks{
             Check(!parse(SwitchTools.International,body).Ok,"reject malformed plain IPv4");
         }
         foreach(bool abroad in new[]{false,true}){
-            var order=abroad?new[]{primary,backup,SwitchTools.International,SwitchTools.InternationalBackup}:new[]{local,SwitchTools.DomesticBackup};
+            var order=abroad?new[]{primary,backup,SwitchTools.GeoInfo,SwitchTools.International,SwitchTools.InternationalBackup}:new[]{local,SwitchTools.DomesticGeo,SwitchTools.DomesticBackup};
             for(int win=0;win<=order.Length;win++){
                 var visited=new List<string>();
                 var answer=SwitchTools.Lookup(abroad,h=>{
@@ -142,7 +234,15 @@ class Checks{
                 Check(!answer.Ok&&visits==1,"cancel prevents second outbound request");
             }
         }
+        int calls=0;
+        var elapsed=SwitchTools.Lookup(false,async h=>{
+            calls++;
+            if(calls==1){await Task.Delay(60);return new SwitchTools.ExitResult(h,null,"超时");}
+            return new SwitchTools.ExitResult(h,ip,null);
+        },CancellationToken.None).GetAwaiter().GetResult();
+        Check(calls==2&&elapsed.Host==SwitchTools.DomesticGeo&&elapsed.Milliseconds>=35,"cumulative timing includes failed site");
         Check(!SwitchTools.Exit("invalid",true).GetAwaiter().GetResult().Ok,"reject invalid local binding");
+        Console.WriteLine("PASS "+(count-initial)+" exit checks");
     }
     sealed class MemoryStartup:IStartupStore {
         internal string value;

@@ -55,7 +55,7 @@ internal sealed class ReleaseCheck {
     }
 #if DECKTEST
     internal static Task<ReleaseCheck> LocalTest(int port,int timeout){
-        return Fetch(new Uri("http://127.0.0.1:"+port+"/"),timeout,new Version(1,0,0));
+        return Fetch(new Uri("http://127.0.0.1:"+port+"/"),timeout,new Version(1,0,1));
     }
 #endif
     static async Task<ReleaseCheck> Fetch(Uri endpoint,int timeout,Version current){
@@ -63,7 +63,7 @@ internal sealed class ReleaseCheck {
             UseDefaultCredentials=false,SslProtocols=SslProtocols.Tls12})
         using(var client=new HttpClient(handler))
         using(var cancel=new CancellationTokenSource(timeout)){
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Sinan/1.0.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Sinan/1.0.1");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             try{
                 using(var response=await client.GetAsync(endpoint,HttpCompletionOption.ResponseHeadersRead,cancel.Token).ConfigureAwait(false)){

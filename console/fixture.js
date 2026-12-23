@@ -1,6 +1,6 @@
 'use strict'
-window.sampleExits=()=>({domestic:{address:'192.0.2.86',location:'中国 · 上海',isp:'示例宽带'},
- international:{address:'192.0.2.122',location:'日本 · 东京',isp:'Example Transit'}})
+window.sampleExits=()=>({domestic:{address:'192.0.2.86',location:'中国 · 上海',isp:'示例宽带',host:'myip4.ipip.net',ms:180},
+ international:{address:'192.0.2.122',location:'Japan · Tokyo',isp:'Example Transit',host:'ipwho.is',ms:420}})
 window.sampleDeck=(()=>{
  let versions=[],turn=0
  function remember(wire,when){

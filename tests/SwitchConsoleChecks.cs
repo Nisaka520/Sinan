@@ -29,6 +29,7 @@ internal sealed partial class ConsoleHost {
         public string Read(){return value;}
         public void Set(string command){value=command;}
     }
+    int settingApprovals;
     bool wasVisible,approveFixture=true;
     int calls;
     async Task<int> SimulateCompanion(string arg){
@@ -172,8 +173,15 @@ internal sealed partial class ConsoleHost {
             if(calls!=0)throw new Exception("switch argument injection");
             var web=view.CoreWebView2;
             await Expect("!exitBusy && !exitPair");
+            approveFixture=false;
+            int prompts=settingApprovals;
             await web.ExecuteScriptAsync("act('sw:locate')");
             await Expect("!exitBusy && exitPair?.[0].location==='示例地区' && exitPair[0].isp==='示例网络'");
+            await Expect("exitPair[0].ms===180 && exitPair[1].ms===420 && exitPair[1].host==='ipwho.is' && Object.keys(exitPair[0]).sort().join(',')==='address,failure,host,isp,location,ms'");
+            if(settingApprovals!=prompts)throw new Exception("manual locate prompted");
+            await Dispatch("switch|exit1");
+            if(settingApprovals!=prompts+1||SwitchPrefs.Load(switchFolder).AutoCheckExit)throw new Exception("automatic query bypassed approval");
+            approveFixture=true;
             await web.ExecuteScriptAsync("act('sw:split')");
             await Expect("!switchBusy && switchMessage.includes('自动保留') && switchData.rows.length===1");
             if(calls!=1||!timer.Enabled||inDialog)throw new Exception("refresh and resume");
@@ -234,7 +242,7 @@ internal sealed partial class ConsoleHost {
             await Expect("switchMessage.includes('已撤销') && !switchBusy");
             if(calls!=3||wasVisible)throw new Exception("tray action count");
             File.WriteAllText(Path.Combine("work","integrated.log"),
-                "PASS advanced nav default, on/off reload, invalid value and size, preservation\r\nPASS tray defaults before ready, full and compact hide, left activation request, right menu, double click, complete exit, opt-out reload, restore and corrupt fallback\r\nPASS compact startup, DPI, tray, maximize, custom size, persistence, strict dispatch, direct bridge\r\nPASS silent WebView, strict dispatch, mock direct/split/restore, timer resume, feedback, history, clear confirmation, preferences, quiet/strict path alerts, corrupt preference isolation, fake startup, tray exit requested");
+                "PASS locate no prompt, six exit fields, auto query approval required\r\nPASS advanced nav default, on/off reload, invalid value and size, preservation\r\nPASS tray defaults before ready, full and compact hide, left activation request, right menu, double click, complete exit, opt-out reload, restore and corrupt fallback\r\nPASS compact startup, DPI, tray, maximize, custom size, persistence, strict dispatch, direct bridge\r\nPASS silent WebView, strict dispatch, mock direct/split/restore, timer resume, feedback, history, clear confirmation, preferences, quiet/strict path alerts, corrupt preference isolation, fake startup, tray exit requested");
             Environment.ExitCode=0;
             // Return from the WebView2 callback before processing a native tray click.
             BeginInvoke((Action)delegate{
