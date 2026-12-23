@@ -39,6 +39,15 @@ internal sealed partial class Catalog {
         }catch(CryptographicException){throw err;}
          catch(ArgumentException){throw err;}
          catch(InvalidOperationException){throw err;}
+        var b=Read();
+        Check(version==b.revision,"设备库已更新，请刷新后重试。");
+        return PreviewRows(b,rows);
+    }
+    internal static Book ReadDevices(string file){
+        if(!File.Exists(file))return new Book();
+        using(var c=new Catalog(new LocalDb(file,true)))return c.Read();
+    }
+    internal static void CheckRows(Asset[] rows){
         Check(rows!=null&&rows.Length<=Max,"设备备份格式有误。");
         var source=new Book();
         foreach(var a in rows){
@@ -47,8 +56,10 @@ internal sealed partial class Catalog {
             source.records.Add(a.id,a);
         }
         Validate(source);
-        var b=Read();
-        Check(version==b.revision,"设备库已更新，请刷新后重试。");
+    }
+    internal static PendingMerge PreviewRows(Book b,Asset[] rows){
+        CheckRows(rows);
+        int version=b.revision;
         var occupied=new HashSet<string>(b.records.Values.Where(x=>!x.archived).Select(x=>x.group+"\0"+x.host),StringComparer.OrdinalIgnoreCase);
         var add=rows.Where(x=>!b.records.ContainsKey(x.id)&&(x.archived||!occupied.Contains(x.group+"\0"+x.host))).ToArray();
         Check(add.Length+b.records.Count<=Max,"导入后将超过 256 台设备，未写入。");

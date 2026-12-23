@@ -470,6 +470,18 @@ internal sealed partial class ConsoleHost:Form {
         }
         if(command.StartsWith("prefs|",StringComparison.Ordinal)){SavePreferences(command.Substring(6));return;}
         if(command=="notices"){ReadNotices();return;}
+        if(command=="configBackup"||command=="configRestore"){
+#if !DECKTEST
+            await TransferConfiguration(command=="configRestore");
+#endif
+            return;
+        }
+        if(command=="checkLatest"||command=="openLatest"){
+#if !DECKTEST
+            if(command=="checkLatest")await CheckLatest();else OpenLatest();
+#endif
+            return;
+        }
         if(command=="release"){
 #if !DECKTEST
             await CheckRelease();

@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 [assembly: AssemblyTitle("司南 Sinan · 离线演练")]
 [assembly: AssemblyProduct("Sinan Offline")]
-[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
 
 class RouteDeck : Form {
     readonly WebView2 view = new WebView2();

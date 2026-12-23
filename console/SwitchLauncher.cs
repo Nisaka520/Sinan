@@ -46,7 +46,7 @@ internal sealed partial class ConsoleHost {
         }).ToArray();
         bool? startup=null;
         try{startup=Startup.Enabled(startupStore,startupPath);}catch{}
-        Emit(new{kind="switchStatus",compact,compactDefault=prefs.CompactWindow,quietPath=QuietPath(),autoKeep=prefs.AutoKeepSaved,autoExit=prefs.AutoCheckExit,startup,rows,damaged=history.Damaged});
+        Emit(new{kind="switchStatus",compact,compactDefault=prefs.CompactWindow,quietPath=QuietPath(),advanced=AdvancedNavigation(),autoKeep=prefs.AutoKeepSaved,autoExit=prefs.AutoCheckExit,startup,rows,damaged=history.Damaged});
         UpdateWatchTray();
     }
     bool ApproveSwitchSetting(string text){
@@ -84,6 +84,8 @@ internal sealed partial class ConsoleHost {
                     break;
                 case "switch|compact1":case "switch|compact0":
                     prefs.CompactWindow=command=="switch|compact1";prefs.Save(switchFolder);break;
+                case "switch|advanced1":case "switch|advanced0":
+                    WriteFlag(AdvancedFile,false,command=="switch|advanced1");break;
                 case "switch|quiet1":case "switch|quiet0":
                     SaveQuietPath(command=="switch|quiet1");break;
                 case "switch|keep1":case "switch|keep0":

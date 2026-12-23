@@ -61,7 +61,11 @@ internal sealed partial class ConsoleHost {
         check(CanQuickGateway(),"matched");
         foreach(string extra in new[]{"|","|192.0.2.2","|operator|22","|password","\n"}){await Dispatch(cmd+extra);check(calls==0,"closed command");}
         MockLogin=()=>null;
+        // The missing-login reply posts a second, asynchronous manual gateway command.
+        // Drain that fixture before starting the subsequent failure checks.
+        await view.CoreWebView2.ExecuteScriptAsync("gatewaySample=null");
         await Dispatch(cmd);
+        await Expect("!gatewayBusy && gatewaySample?.size===3");
         check(!CanQuickGateway()&&calls==0&&!GatewayReading,"manual fallback");
         MockLogin=()=>login;
         state=Fake.Fixture();state.dns=new[]{"192.0.2.250"};

@@ -20,13 +20,44 @@ internal sealed class ReadOnlyProbe:IDisposable {
         if(ipv4==null||ipv4.Index<1)throw new InvalidOperationException("原网卡 IPv4 尚未就绪。");
         return ipv4.Index;
     }
-    readonly Process child;
-    int sequence;
+    PowerShellProbe fallback;
+    bool disposed;
     internal readonly int adapter;
+    internal ReadOnlyProbe(int index){
+        if(index<0)throw new ArgumentException();
+        adapter=index;
+    }
     internal static State Read(int index){
         using(var session=new ReadOnlyProbe(index))return session.Next();
     }
-    internal ReadOnlyProbe(int index){
+    internal State Next(){
+        if(disposed)throw new ObjectDisposedException("ReadOnlyProbe");
+        if(fallback!=null)return fallback.Next();
+        return PreferNative(()=>NativeProbe.Read(adapter),()=>{
+            fallback=new PowerShellProbe(adapter);
+            return fallback.Next();
+        });
+    }
+    internal static State PreferNative(Func<State> read,Func<State> legacy){
+        try{return read();}
+        catch(NativeProbe.NoRoute){throw;}
+        catch(Exception e){
+            if(e is OutOfMemoryException || e is System.Threading.ThreadAbortException ||
+               e is AccessViolationException || e is StackOverflowException)throw;
+            // Never merge a partial native snapshot with an older observation.
+            return legacy();
+        }
+    }
+    public void Dispose(){
+        if(!disposed && fallback!=null)fallback.Dispose();
+        disposed=true;
+    }
+}
+internal sealed class PowerShellProbe:IDisposable {
+    readonly Process child;
+    int sequence;
+    internal readonly int adapter;
+    internal PowerShellProbe(int index){
         if(index<0)throw new ArgumentException();
         adapter=index;
         string body;

@@ -261,7 +261,7 @@ function openLineReview(groupId,candidateId){
  if(!plan.original)reasons.unshift(reviewOnly?'当前选择未知，请重新读取线路。':'当前选择未知，无法模拟回退。')
  if(core.observedBlocked)reasons.unshift('核心应用已观察到直连或拒绝。')
  if(core.draftBlocked)reasons.unshift(draft?'草稿未保护全部核心应用，请先在策略验证中核对。':'草稿不可读，无法核实代理要求。')
- const policy=draft&&!hide&&core.draftBlocked?button('lineReview:policy','策略验证','branch','textBtn'):''
+ const policy=draft&&!hide&&core.draftBlocked&&showPlanning()?button('lineReview:policy','策略验证','branch','textBtn'):''
  dialog('lineReview',reviewOnly?'线路变更前核对':'线路切换风险预检',`<div class="lineReview">
   <div class="lineReviewHead"><div><strong>${proxyAlias(groupId)}</strong><small>${preflight.age===null?'时间未知':`联查快照 · ${Math.floor(preflight.age)} 秒前`}</small></div>
    ${tag(plan.blocked?(reviewOnly?'核对未通过':'演练预检未通过'):plan.review?'需人工复核':reviewOnly?'核对通过':'可离线演练',tone)}</div>

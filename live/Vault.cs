@@ -9,6 +9,18 @@ public sealed class Profiles {
     public string adapter;
     public Plan direct,split;
 }
+// Serialize profile and switch preference writers with the unified restore.
+internal sealed class ConfigurationLock:IDisposable {
+    readonly System.Threading.Mutex gate;
+    internal ConfigurationLock(string name=@"Local\RouteDeck.Config.1"){
+        gate=new System.Threading.Mutex(false,name);
+        try{
+            try{if(!gate.WaitOne(1500))throw new IOException("其他窗口正在保存设置。");}
+            catch(System.Threading.AbandonedMutexException){}
+        }catch{gate.Dispose();throw;}
+    }
+    public void Dispose(){gate.ReleaseMutex();gate.Dispose();}
+}
 internal static class Vault {
     static readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RouteDeck","Live");
     static string FileName(string key){return Path.Combine(root,key+".bin");}
@@ -18,6 +30,9 @@ internal static class Vault {
         return Data.Decode<T>(File.ReadAllText(FileName(key)));
     }
     public static void Save(string key,object item,bool createOnly=false){
+        using(key=="profiles"?new ConfigurationLock():null)SaveFile(key,item,createOnly);
+    }
+    static void SaveFile(string key,object item,bool createOnly){
         Directory.CreateDirectory(root);
         var path=FileName(key);
         var temp=Path.Combine(root,Guid.NewGuid().ToString("N")+".tmp");

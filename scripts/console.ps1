@@ -7,6 +7,7 @@ $sdk='vendor/webview2'
 foreach($folder in @('dist/Console','work/Console-Test')){
     Copy-Item "$sdk/*.dll","$sdk/*.txt" -Destination $folder
 }
+$mi="/reference:$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\Microsoft.Management.Infrastructure\v4.0_1.0.0.0__31bf3856ad364e35\Microsoft.Management.Infrastructure.dll"
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe','/win32icon:assets\preview.ico','/main:RouteDeckLive.ConsoleHost',
     '/resource:work\console.html,console.html','/resource:live\Inspect.ps1,Inspect.ps1','/resource:live\Status.sh,Status.sh',
@@ -17,10 +18,10 @@ $common='/nologo','/platform:x64','/codepage:65001','/optimize+','/target:winexe
     '/resource:console\ConnectionSummary.ps1,ConnectionSummary.ps1','.\console\ConnectionSummary.cs',
     '/resource:console\ProbeGateway.py,ProbeGateway.py','/resource:console\GatewaySession.py,GatewaySession.py','.\console\Gateway.cs',
     '/resource:LICENSE,project-license.txt','/resource:vendor\webview2\LICENSE.txt,component-license.txt','/resource:vendor\webview2\NOTICE.txt,component-notice.txt','.\console\Preferences.cs',
-    '/reference:System.Web.Extensions.dll','/reference:System.Security.dll','/reference:System.Core.dll',
+    $mi,'/reference:System.Web.Extensions.dll','/reference:System.Security.dll','/reference:System.Core.dll','/reference:System.Runtime.Serialization.dll','/reference:System.Net.Http.dll',
     '/reference:vendor\webview2\Microsoft.Web.WebView2.Core.dll','/reference:vendor\webview2\Microsoft.Web.WebView2.WinForms.dll',
-    '.\live\Engine.cs','.\live\Main.cs','.\live\Preview.cs','.\live\WindowsLink.cs','.\live\Vault.cs','.\live\Monitor.cs',
-    '.\live\HostProbe.cs','.\live\LinuxStatus.cs','.\live\Health.cs','.\console\ConsoleHost.cs','.\console\Catalog.cs','.\console\AssetBridge.cs','.\console\Transfer.cs','.\console\RuleDraft.cs','.\console\RuleJournal.cs','.\console\PolicyFiles.cs'
+    '.\live\Engine.cs','.\live\Main.cs','.\live\Preview.cs','.\live\WindowsLink.cs','.\live\NativeProbe.cs','.\live\Vault.cs','.\live\Monitor.cs',
+    '.\live\HostProbe.cs','.\live\LinuxStatus.cs','.\live\Health.cs','.\console\ConsoleHost.cs','.\console\Catalog.cs','.\console\AssetBridge.cs','.\console\Transfer.cs','.\console\ConfigBackup.cs','.\console\ReleaseCheck.cs','.\console\RuleDraft.cs','.\console\RuleJournal.cs','.\console\PolicyFiles.cs'
 & $compiler /define:DECK /out:dist\Console\RouteDeck.Console.exe @common
 if ($LASTEXITCODE -ne 0){throw 'Console build failed'}
 if($WithSwitcher){
@@ -35,7 +36,7 @@ if($WithSwitcher){
     if ($LASTEXITCODE -ne 0){throw 'Switch console build failed'}
     Copy-Item "$sdk/*.dll","$sdk/*.txt" -Destination $folder
 }
-$consoleTests='.\tests\ConsoleChecks.cs','.\tests\CatalogChecks.cs','.\tests\CloudChecks.cs','.\tests\GatewayWatchChecks.cs','.\tests\HealthWatchChecks.cs','.\tests\AppRouteChecks.cs','.\tests\ProxySnapshotChecks.cs','.\tests\ProxyChecks.cs','.\tests\TrafficChecks.cs','.\tests\CoverageLocalChecks.cs','.\tests\CoverageChecks.cs','.\tests\InsightReportChecks.cs','.\tests\InsightChecks.cs','.\tests\PolicyTrialChecks.cs','.\tests\TrialPanelChecks.cs'
+$consoleTests='.\tests\BackupUpdateChecks.cs','.\tests\ConsoleChecks.cs','.\tests\CatalogChecks.cs','.\tests\CloudChecks.cs','.\tests\GatewayWatchChecks.cs','.\tests\HealthWatchChecks.cs','.\tests\AppRouteChecks.cs','.\tests\ProxySnapshotChecks.cs','.\tests\ProxyChecks.cs','.\tests\TrafficChecks.cs','.\tests\CoverageLocalChecks.cs','.\tests\CoverageChecks.cs','.\tests\InsightReportChecks.cs','.\tests\InsightChecks.cs','.\tests\PolicyTrialChecks.cs','.\tests\TrialPanelChecks.cs'
 & $compiler /define:DECK,DECKTEST /out:work\Console-Test\ConsoleChecks.exe @common @consoleTests
 if ($LASTEXITCODE -ne 0){throw 'Console checks failed to compile'}
 if($WithSwitcher){

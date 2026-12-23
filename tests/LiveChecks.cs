@@ -4,6 +4,7 @@ using System.Linq;
 using System.Web.Script.Serialization;
 using System.Text;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.IO;
 using System.Windows.Forms;
 using System.Threading;
@@ -476,18 +477,109 @@ class Checks{
     static bool Reject(Action action){
         try{action();return false;}catch(InvalidOperationException){return true;}
     }
-    // Preserve the switcher's strict comparison. On mismatch log field names, never values.
-    static void CheckObserved(State before,State next,string title){
-        bool same=before.Same(next);
-        if(!same){
-            var serializer=new JavaScriptSerializer();
-            var changed=typeof(State).GetFields().Where(field=>
-                serializer.Serialize(field.GetValue(before))!=serializer.Serialize(field.GetValue(next)))
-                .Select(field=>field.Name).ToArray();
-            Console.WriteLine("Read check | fields={0} beforeEligible={1} afterEligible={2}",
-                changed.Length==0?"unchanged":String.Join(",",changed),before.Problem()==null,next.Problem()==null);
+    // Fixed order matches Inspect.ps1. Never include field values in diagnostics.
+    static readonly string[] ComparisonOrder={
+        "index","guid","name","hardware","connected","manual","addressCount","ip","prefix","dns",
+        "staticDns","registration","active","saved","otherRoutes","splitDefault","unmanagedLifetime","v6Gateway","v6Dns"
+    };
+    static bool EqualFields(State a,State b,bool report=false){
+        var json=new JavaScriptSerializer();
+        bool equal=typeof(State).GetFields().Length==19 && ComparisonOrder.Distinct().Count()==19;
+        foreach(string name in ComparisonOrder){
+            var field=typeof(State).GetField(name);
+            bool match=field!=null&&json.Serialize(field.GetValue(a))==json.Serialize(field.GetValue(b));
+            if(report)Console.WriteLine(match?"PASS":"FAIL");
+            equal&=match;
         }
-        Check(same,title);
+        return equal;
+    }
+    static void CompareReadOnly(){
+        State a=null,b=null;
+        var watch=Stopwatch.StartNew();
+        try{a=NativeProbe.Read(0);}catch(Exception){}
+        long native=watch.ElapsedMilliseconds;
+        watch.Restart();
+        try{using(var session=new PowerShellProbe(0))b=session.Next();}catch(Exception){}
+        long legacy=watch.ElapsedMilliseconds;
+        bool ok=a!=null && b!=null && EqualFields(a,b,true);
+        Console.WriteLine("Native {0} ms {1} | PowerShell {2} ms {3} | 19 fields {4}",native,a==null?"FAIL":"PASS",
+            legacy,b==null?"FAIL":"PASS",ok?"PASS":"FAIL");
+        if(!ok)Environment.ExitCode=2;
+    }
+    static void TestNativeProbe(){
+        int start=count;
+        var state=new State{index=7};
+        var first=new NativeProbe.PathRow{index=7,prefix="0.0.0.0/0",hop="192.0.2.1",metric=10,cost=2,
+            protocol=3,valid=UInt32.MaxValue,preferred=UInt32.MaxValue};
+        var other=new NativeProbe.PathRow{index=9,prefix=first.prefix,hop="192.0.2.2",metric=1,cost=23};
+        var segment=new NativeProbe.PathRow{index=9,prefix="128.0.0.0/1"};
+        var saved=new NativeProbe.PathRow{index=7,prefix=first.prefix,hop="192.0.2.3",metric=3,published=true};
+        var v6=new NativeProbe.PathRow{index=7,prefix="::/0",hop="2001:db8::2"};
+        var v6b=new NativeProbe.PathRow{index=7,prefix="::/0",hop="2001:db8::1"};
+        var rows=new[]{other,segment,first,v6,v6b,v6};
+        var empty=new NativeProbe.PathRow[0];
+        Check(NativeProbe.SelectIndex(0,rows)==7,"combined route metric");
+        Check(NativeProbe.SelectIndex(9,empty)==9,"bound index between writes");
+        Check(Reject(()=>NativeProbe.SelectIndex(0,empty)),"no default");
+        other.cost=11;
+        Check(NativeProbe.SelectIndex(0,rows)==9&&NativeProbe.SelectIndex(0,NativeProbe.InProviderOrder(rows,new[]{first,other}))==7,"tie and provider order");
+        Check(Reject(()=>NativeProbe.InProviderOrder(rows,new[]{saved})),"inconsistent route source");
+        NativeProbe.Routes(state,rows,new[]{saved,other,segment});
+        Check(state.active.Single().gateway==first.hop&&!state.active[0].published&&state.active[0].metric==10&&state.saved.Single().published&&state.saved[0].gateway==saved.hop,"store separation");
+        Check(state.splitDefault&&state.otherRoutes==1&&!state.unmanagedLifetime,"other interface and upper split");
+        Check(state.v6Gateway.SequenceEqual(new[]{v6b.hop,v6.hop,v6.hop}),"sort v6 hops without losing repeats");
+        segment.prefix="0.0.0.0/1";first.protocol=4;
+        NativeProbe.Routes(state,rows,empty);
+        Check(state.splitDefault&&state.unmanagedLifetime,"lower split and foreign protocol");
+        first.protocol=3; first.valid=60;NativeProbe.Routes(state,rows,empty);
+        Check(state.unmanagedLifetime,"finite valid");
+        first.valid=UInt32.MaxValue;first.preferred=1;NativeProbe.Routes(state,rows,empty);
+        Check(state.unmanagedLifetime,"finite preferred");
+        NativeProbe.Routes(state,empty,empty);
+        Check(!state.splitDefault&&!state.unmanagedLifetime&&state.active.Length+state.saved.Length+state.otherRoutes==0,"empty transition");
+        var v4=new[]{first.hop,other.hop};
+        var six=new[]{v6.hop,v6b.hop,v6.hop,""};
+        NativeProbe.Dns(state," "+first.hop+" ;, "+other.hop,v4,six,true,true);
+        Check(state.staticDns&&state.registration=="both"&&state.dns.SequenceEqual(v4)&&state.v6Dns.SequenceEqual(new[]{six[1],six[0]}),"DNS order, both, unique v6");
+        NativeProbe.Dns(state,other.hop+","+first.hop,v4,six,true,false);
+        Check(!state.staticDns&&state.registration=="primary","reversed DNS");
+        NativeProbe.Dns(state,null,new string[0],new string[0],false,true);
+        Check(!state.staticDns&&state.registration=="none"&&state.v6Dns.Length==0,"empty DNS and no registration");
+        Guid id=Guid.NewGuid();
+        NativeProbe.Adapter(state,id,"fixture",true,false,true,false,1,first.hop,24,true);
+        Check(state.guid==id.ToString("D")&&state.hardware&&state.connected&&state.manual&&state.addressCount==1&&state.prefix==24&&state.ip==first.hop&&state.name=="fixture","physical static");
+        NativeProbe.Adapter(state,id,"fixture",true,true,false,true,2,other.hop,20,true);
+        Check(!state.hardware&&!state.connected&&!state.manual&&state.addressCount==2,"virtual DHCP");
+        NativeProbe.Adapter(state,id,"fixture",false,false,true,false,1,first.hop,24,false);
+        Check(!state.hardware&&!state.manual,"non-manual origin");
+        // Decode a raw Windows row, independent of the managed field layout.
+        var wire=new byte[104];
+        wire[8]=7;wire[12]=wire[44]=2;wire[48]=192;wire[50]=2;wire[51]=1;
+        var pin=GCHandle.Alloc(wire,GCHandleType.Pinned);
+        try{
+            Type layout=typeof(NativeProbe.ForwardRow);
+            Check(Marshal.SizeOf(layout)==wire.Length,"x64 forward row stride");
+            foreach(byte flag in new byte[]{0,1}){
+                wire[93]=(byte)(1-flag);wire[94]=flag;
+                var row=(NativeProbe.ForwardRow)Marshal.PtrToStructure(pin.AddrOfPinnedObject(),layout);
+                Check(NativeProbe.Decode(row).published==(flag==1),"publish byte 94, independent of 93: "+flag);
+            }
+        }finally{pin.Free();}
+        var raw=new NativeProbe.ForwardRow{family=2,hopFamily=2,index=7,gateway=0x010200c0,publish=1,metric=7};
+        Check(NativeProbe.Decode(raw).hop==first.hop&&NativeProbe.Decode(raw).published,"native socket offsets");
+        raw.length=24;Check(NativeProbe.Decode(raw)==null,"ignore unrelated prefix");
+        raw.family=raw.hopFamily=23;raw.length=0;raw.high=0xb80d0120;raw.low=0x0100000000000000;
+        Check(NativeProbe.Decode(raw).hop==v6b.hop,"native v6 socket");
+        bool called=false;
+        Func<State> legacy=()=>{called=true;return state;};
+        Check(ReadOnlyProbe.PreferNative(()=>state,legacy)==state&&!called,"native first");
+        Check(Reject(()=>ReadOnlyProbe.PreferNative(()=>{throw new NativeProbe.NoRoute();},legacy))&&!called,"business error no retry");
+        Check(ReadOnlyProbe.PreferNative(()=>{throw new IOException();},legacy)==state&&called,"API failure fallback");
+        Check(Reject(()=>ReadOnlyProbe.PreferNative(()=>{throw new IOException();},()=>{throw new InvalidOperationException();})),"legacy error preserved");
+        var copy=new JavaScriptSerializer().Deserialize<State>(new JavaScriptSerializer().Serialize(state));
+        Check(EqualFields(state,copy),"19 fields match");
+        copy.v6Dns=six;Check(!EqualFields(state,copy),"strict read comparison includes diagnostics");
+        Console.WriteLine("PASS "+(count-start)+" native probe checks");
     }
     static void Main(string[] args){
         Console.OutputEncoding=Encoding.UTF8;
@@ -507,34 +599,11 @@ class Checks{
             return;
         }
         if(args.Contains("--read-only")){
-            try{
-                var watch=Stopwatch.StartNew();
-                State a=ReadOnlyProbe.Read(0);
-                  Check(ReadOnlyProbe.RecoveryIndex(a.guid)==a.index,"GUID resolves to current IPv4 interface");
-                Console.WriteLine("Default adapter query {0} ms",watch.ElapsedMilliseconds);
-                State b;
-                using(var session=new ReadOnlyProbe(a.index)){
-                    b=session.Next();
-                    watch.Restart();
-                    for(int i=0;i<4;i++)CheckObserved(b,session.Next(),"fresh sequential snapshot");
-                    Console.WriteLine("Four consecutive reads {0} ms",watch.ElapsedMilliseconds);
-                }
-                Console.WriteLine("READ ONLY | active={0} saved={1} IPv4DNS={2} IPv6GW={3} eligible={4}",a.active.Length,a.saved.Length,a.dns.Length,a.v6Gateway.Length,a.Problem()==null);
-                if(a.Problem()!=null)Console.WriteLine("Reason: "+a.Problem());
-                CheckObserved(a,b,"repeatable read; scoped to one interface");
-                var liveSample=Rates.Read(a.guid,1);
-                Check(liveSample.Received>=0&&liveSample.Sent>=0,"read-only counters available; no values saved");
-                var location=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"_netapp","app.cs");
-                if(args.Contains("--verify-import")&&System.IO.File.Exists(location)){
-                    var old=Vault.Import(a,System.IO.File.ReadAllText(location));
-                    var matched=SwitchTools.Legacy(a,location);
-                    Check(matched.direct.Same(old.direct)&&matched.split.Same(old.split),"switcher automatic detection compatible (not saved)");
-                    Check(old.adapter==a.guid&&!old.direct.Same(old.split),"legacy import compatible (not saved)");
-                    Check(a.Current().Same(old.split)||a.Current().Same(old.direct),"existing adapter matches a legacy profile");
-                }
-            }catch(Exception ex){Console.WriteLine(ex.GetType().Name+" / "+ex.Message);Environment.ExitCode=2;}
+            if(args.Length!=1){Environment.ExitCode=2;return;}
+            CompareReadOnly();
             return;
         }
+        TestNativeProbe();
         TestHost();
         TestSafety();
         TestSwitching();

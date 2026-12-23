@@ -224,7 +224,7 @@ function watchPage(){
  <span class="flex"></span>${n?`<time>${date(watch.history.slice(-watch.range)[0].at)} — ${date(watch.history.at(-1).at)}</time>`:''}</div>
  </section>
  <section class="panel content watchHistory">
- ${panelHead('监测时间线',button('watch:cases','事件中心','history','textBtn')+button('insight:open','智能运维','radar','textBtn')+button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'最近 120 条')}
+ ${panelHead('监测时间线',button('watch:cases','事件中心','history','textBtn')+(showPlanning()?button('insight:open','智能运维','radar','textBtn'):'')+button('watch:filter',watch.alertsOnly?'查看全部':'仅看异常','history','textBtn')+button('watch:clear','清空','','textBtn',!watch.events.length&&!n),'最近 120 条')}
  ${list.length?`<div class="watchList">${list.map(e=>`<div class="watchRow"><time>${date(e.when)}</time>${tag(watchLabel[e.source],watchTone(e.level))}<span>${esc(e.title)}${e.result?' · '+esc(e.result):''}</span></div>`).join('')}</div>`:
  `<div class="watchPlaceholder">${watch.alertsOnly?'没有异常记录':'监测开启后，在这里查看异常和恢复时间。'}</div>`}
  </section>

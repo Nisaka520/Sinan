@@ -101,15 +101,21 @@ function header(){
  $('win').innerHTML=(liveFull()?button('compact','小窗口','compact','plain',false,'切换为极简小窗口'):'')+button('hide','',hide?'hidden':'eye','iconOnly',false,hide?'显示网络地址':'隐藏网络地址')+
  button('rescue','离线救援','rescue','plain')+(demo?'':`<span class="divider"></span>`+['min','max','close'].map((k,i)=>button(k,'',k,'winBtn',false,['最小化','最大化或还原','关闭'][i])).join(''))
 }
+function showPlanning(){return !liveFull()||switchData.advanced===true}
+function dailyDestination(){
+ if(showPlanning())return
+ if(page===9||page===10)page=0
+ if(proxyView.tab>2)proxyView.tab=0
+}
 function nav(){
  const item=i=>`<button class="nav ${page===i?'selected':''}" data-act="page${i}" title="${pages[i]}" aria-label="${pages[i]}" ${page===i?'aria-current="page"':''}>${icon(symbols[i],19)}<span>${pages[i]}</span>${i===5&&snapshot==='pending'?dot('red'):i===11&&watchStatus()?dot(watchStatus()):''}</button>`
- $('rail').innerHTML=`<nav><label>网络</label>${[0,11,1,2,12,10,9,3].map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
+ $('rail').innerHTML=`<nav><label>网络</label>${(showPlanning()?[0,11,1,2,12,10,9,3]:[0,12,2,11,3,1]).map(item).join('')}<hr><label>管理</label>${item(7)}${item(8)}${item(4)}${item(5)}</nav>
  <div class="railEnd"><button class="safeCard" data-act="page5" title="${canSwitch?'查看保护与恢复快照':'查看断网保护'}">${icon('shield',23)}<span><strong>${canSwitch?'切换保护':'开发保护已锁定'}</strong><small>${canSwitch?(snapshot==='pending'?'待核对快照':'管理员确认 · 可撤销'):'网关与 DNS 写入已禁用'}</small></span></button>${item(6)}</div>`
 }
 function footer(){
  $('foot').innerHTML=`<span>${dot(state&&!readingError?'teal':loading?'amber':'muted')}${loading?'读取中':readingError?'流量采样中断':state?'配置已读取':'未取得配置'}</span>
  <span class="footInfo">${state?esc(state.name)+'　/　'+(state.manual?'静态 IPv4':'自动 / 其他'):''}</span><span class="flex"></span>
- <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　0.39.0</span>`
+ <span>${icon('clock',13)}${stamp?'上次刷新 '+date(stamp):'等待刷新'}</span><span class="version">Sinan　1.0.0</span>`
 }
 function heading(){
  const right=page===12?proxyActions():page===11?watchActions():page===10?ruleHeading():page===9?insightHeading():page>=7?assetHeading():page===0?button('refresh',loading?'读取中':'刷新配置','reload','',loading,'刷新配置  Ctrl+R')+(canSwitch?switchActions():noDirect()?button('risk:open','核对路径','shield','primary'):button('probe',probing?'检测中':'检测入口','radar','primary',!state||loading||probing,'检测 HTTPS 入口  Ctrl+Shift+T')):
@@ -166,8 +172,8 @@ function switchAction(k){
  if(k==='locate'){if(!exitBusy&&!loading&&!pathIssue()&&snapshot!=='pending')send('switch|locate');return}
  if(k==='history'){go(3);send('switch|read');return}
  if(k==='clear'){send('switch|clear');return}
- if(['keep','exit','startup','quiet','compact'].includes(k)){
-  const old={compact:switchData.compactDefault,keep:switchData.autoKeep,exit:switchData.autoExit,startup:switchData.startup,quiet:switchData.quietPath}[k]
+ if(['keep','exit','startup','quiet','compact','advanced'].includes(k)){
+  const old={advanced:switchData.advanced,compact:switchData.compactDefault,keep:switchData.autoKeep,exit:switchData.autoExit,startup:switchData.startup,quiet:switchData.quietPath}[k]
   if(typeof old==='boolean')send('switch|'+k+(old?'0':'1'))
   return
  }
@@ -333,6 +339,7 @@ function safety(){
  ${kv('独立恢复','RouteDeck.Rescue.exe')}<p>写入版在切换后提供 20 秒确认期。服务入口连续两次检测失败、主程序退出或确认超时将尝试恢复。开发版不会触发真实写入和回退。</p></section>`
 }
 function draw(reset=false){
+ dailyDestination()
  if(compact)return drawCompact()
  const saved=$('main').scrollTop
  nav();footer()
@@ -445,6 +452,7 @@ function go(i){
  page=i;hover=-1;draw(true);$('main').focus({preventScroll:true})
 }
 function act(k){
+ if(!showPlanning()&&(k==='insight:open'||k==='lineReview:policy'||k.startsWith('link:')))return
  if(k==='full'||k==='compactIssue'||k==='compact'){
   if(demo||modalKind||switchBusy||(!compact&&!liveFull()))return
   compactTarget=k==='compactIssue'?compactIssue():''
@@ -529,7 +537,12 @@ function receive(m){
  case 'apps':case 'appsScan':case 'appsError':receiveApps(m);break
  case 'windowMode':windowMode(m);break
  case 'switchBusy':if(canSwitch){switchBusy=true;exitPair=null;exitBusy=false;draw();toast('等待管理员确认及保护复核…')}break
- case 'switchStatus':if(canSwitch){switchData=m;if(compact||[0,3,6].includes(page))draw()}break
+ case 'switchStatus':if(canSwitch){
+  const wasAdvanced=showPlanning()
+  switchData=m
+  if(wasAdvanced!==showPlanning())draw(true)
+  else if(compact||[0,3,6].includes(page))draw()
+ }break
  case 'switchNotice':if(canSwitch)toast(m.text);break
  case 'switchResult':if(canSwitch){switchBusy=false;switchMessage=m.text;note(m.text,m.ok?'通过':'警告');draw();toast(m.text)}break
  case 'exitBusy':if(liveFull()){exitBusy=m.busy;if(exitBusy)exitPair=null;if(page===0)draw()}break
@@ -571,7 +584,7 @@ function receive(m){
   if(compact||page===5||page===12||page===2&&coverage.tab)draw()
   if(page===9)insightChanged()
   break
- case 'preferences':case 'settingsError':case 'archiveResult':case 'notices':receivePreferences(m);break
+ case 'preferences':case 'settingsError':case 'archiveResult':case 'latest':case 'notices':receivePreferences(m);break
  case 'ruleVersion':case 'rulePruned':case 'policyFileError':receiveArchive(m);break
  case 'ruleDraft':case 'ruleNotice':
   receiveRules(m);invalidateLineReview('draft')

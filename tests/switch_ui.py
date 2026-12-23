@@ -97,7 +97,7 @@ def app_slots(page):
     assert page.locator('#appFilter option').count()==11
     page.select_option('#appFilter','4')
     assert page.locator('[data-app] b').all_inner_texts()==['Code','Code']
-    page.evaluate("act('proxy:tab:3')")
+    page.evaluate("receive({...switchData,kind:'switchStatus',advanced:true});act('proxy:tab:3')")
     assert page.locator('[data-compare]').count()==3
     page.evaluate("act('proxy:tab:0')")
     assert page.locator('[data-usage]').count()==3
@@ -233,12 +233,18 @@ with sync_playwright() as pw:
                 page.screenshot(path='work/sinan-'+name+'.png')
             assert not page.evaluate("""()=>[...document.querySelectorAll('.railEnd,.safeCard,.strip,.routes,.route,.routeOps,.switchRow,.heading,.prefGrid,.p0,.p3,.p5,.p6,.pathAlert,.onlinePanel,.exitItem,.serviceTrail,.serviceLoads,.serviceBox')]
                 .some(n=>n.clientWidth && n.scrollWidth>n.clientWidth+2)"""),(name,width)
+        def all_pages():
+            assert page.locator('#rail .nav').count()==13
+            page.evaluate("act('page12')")
+            assert page.locator('.proxyToolbar .seg button').count()==5 and action('page10').count()==2
+            page.evaluate("act('page0')")
+        all_pages()
         assert action('sw:split').count()==0 and not page.evaluate("messages.some(m=>m.startsWith('switch|'))")
         assert action('preview1').count()==1 and action('risk:open').count()>=1
         page.evaluate("act('page5')")
         assert action('drill').count()==1 and action('drillReport').count()==1
         page.evaluate("""()=>{act('page0');receive({...conf,canSwitch:true,hasProfiles:true,reference:['unset','unset','unset']})
-          window.daily={kind:'switchStatus',quietPath:true,autoKeep:true,autoExit:false,startup:false,rows:[
+          window.daily={kind:'switchStatus',advanced:false,quietPath:true,autoKeep:true,autoExit:false,startup:false,rows:[
           {when:Date.now()-120000,action:'直连',result:'自动保留',ms:5212,summary:'最终复核通过'},
           {when:Date.now()-960000,action:'分流',result:'已保留',ms:8690,summary:'配置回读通过'},
           {when:Date.now()-3600000,action:'直连',result:'已撤销',ms:3480,summary:'用户撤销并恢复'}]}
@@ -273,6 +279,10 @@ with sync_playwright() as pw:
         assert action('compact').is_visible()
         assert page.evaluate("document.querySelector('#environment').getBoundingClientRect().right<=document.querySelector('#win').getBoundingClientRect().left")
         assert '100 优' in panel.inner_text() and action('gatewayQuick').inner_text().strip()=='一键联查'
+        assert page.locator('#rail nav .nav span').all_text_contents()[:6]==['总览与切换','代理线路','实时流量','健康中心','运维日志','设备拓扑']
+        assert action('page9').count()==action('page10').count()==0 and page.locator('#rail .nav').count()==11
+        assert '1.0.0' in page.locator('.version').first.inner_text()
+        shot('100-overview')
         shot('overview')
         action('hide').click()
         assert all(x in panel.inner_text() for x in ['日本 · 东京','示例宽带','中国 · 上海','Example Transit','策略组 01','节点 02'])
@@ -283,6 +293,9 @@ with sync_playwright() as pw:
         assert 'JP-Node' not in page.locator('#main').inner_html() and '节点 01' in page.locator('#main').inner_text()
         action('hide').click()
         assert 'JP-Node-B' in page.locator('.serviceLoads').inner_text()
+        assert page.locator('.proxyToolbar .seg button').all_text_contents()==['策略组','节点延迟','分流记录']
+        assert action('page10').count()==0
+        shot('100-proxy')
         shot('proxy')
         page.evaluate("""()=>{for(const ms of [48,45,51]){
           const result=structuredClone(gatewaySample)
@@ -360,6 +373,33 @@ with sync_playwright() as pw:
         page.evaluate("receive({kind:'watch',source:'local',stage:'stopped',revision:2,when:Date.now()})")
         quiet()
         page.evaluate("act('page9')")
+        assert page.evaluate("page===0")
+        page.evaluate("act('page11')")
+        assert action('insight:open').count()==0
+        page.evaluate("act('page6')")
+        action('sw:advanced').click()
+        assert page.evaluate("messages.at(-1)==='switch|advanced1'")
+        page.evaluate("receive({...daily,advanced:true})")
+        assert action('sw:advanced').get_attribute('aria-checked')=='true'
+        action('sw:advanced').click()
+        assert page.evaluate("messages.at(-1)==='switch|advanced0'")
+        page.evaluate("receive(daily)")
+        for dest in [9,10]:
+            page.evaluate("dest=>{receive({...daily,advanced:true});act('page'+dest)}",dest)
+            assert page.evaluate('page')==dest
+            page.evaluate('receive(daily)')
+            assert page.evaluate('page===0') and page.locator('.routes').is_visible()
+        for tab in [3,4]:
+            page.evaluate("tab=>{receive({...daily,advanced:true});act('page12');act('proxy:tab:'+tab)}",tab)
+            assert page.locator('.proxyToolbar .seg button').count()==5 and action('page10').count()==2
+            assert page.evaluate('proxyView.tab')==tab
+            page.evaluate("receive(daily);act('proxy:tab:4')")
+            assert page.evaluate('page===12 && proxyView.tab===0') and action('proxy:tab:0').is_visible()
+        page.evaluate("receive({...daily,advanced:null});act('page6')")
+        assert action('sw:advanced').is_disabled() and '已保留原文件' in page.locator('#main').inner_text()
+        page.evaluate("receive({...daily,advanced:true});act('page9')")
+        assert page.evaluate('page===9')
+        page.evaluate("receive(daily)")
         assert page.locator('#insightScenario').count()==0
         page.evaluate("act('page2');act('cover:tab:3');act('cover:demo')")
         assert action('cover:demo').count()==0 and page.evaluate('!coverage.example')
@@ -417,6 +457,32 @@ with sync_playwright() as pw:
         assert action('pref:undo').is_disabled() and action('pref:save').is_disabled()
         action('sw:compact').click()
         assert page.evaluate("messages.at(-1)==='switch|compact1' && !compact")
+        assert action('sw:advanced').get_attribute('aria-checked')=='false'
+        assert not page.evaluate("messages.some(m=>['checkLatest','openLatest','configBackup','configRestore'].includes(m))")
+        for key,cmd in [('backup','configBackup'),('restore','configRestore')]:
+            action('pref:'+key).click()
+            assert page.evaluate('messages.at(-1)')==cmd
+        action('pref:latest').click()
+        assert action('pref:latest').is_disabled() and page.evaluate("messages.at(-1)==='checkLatest'")
+        page.evaluate("act('pref:latest');receive({kind:'latest',newer:false,tag:'v1.0.0'})")
+        assert page.evaluate("messages.filter(m=>m==='checkLatest').length===1")
+        assert '当前已是最新版本 1.0.0' in page.locator('.latestNotice').inner_text()
+        assert action('pref:openLatest').count()==0
+        page.evaluate("$('main').scrollTop=0")
+        shot('100-settings-full')
+        action('pref:latest').click()
+        page.evaluate("receive({kind:'latest',newer:true,tag:'v1.0.1',date:'2026-12-20'})")
+        assert '发现新版本 v1.0.1（发布于 2026-12-20）' in page.locator('.latestNotice').inner_text()
+        assert '校验本地包' in page.locator('.prefGrid').inner_text()
+        page.evaluate("$('main').scrollTop=0")
+        shot('100-update-new')
+        action('pref:openLatest').click()
+        assert page.evaluate("messages.at(-1)==='openLatest'")
+        action('pref:latest').click()
+        page.evaluate("receive({kind:'latest',error:'暂时无法核对 GitHub 版本，本机功能不受影响。'})")
+        assert action('pref:openLatest').count()==0 and '无法核对' in page.locator('.latestNotice').inner_text()
+        page.evaluate("pref.latest=null;draw(true)")
+        shot('100-settings')
         shot('settings')
         assert '一体化压缩包' in page.locator('body').inner_text() and 'Setup.ps1' not in page.locator('body').inner_text()
         for key, expected in [('keep','keep0'),('exit','exit1'),('startup','startup1'),('quiet','quiet0')]:
@@ -430,10 +496,17 @@ with sync_playwright() as pw:
         assert not page.evaluate("compact || messages.includes('compact|1')")
         assert page.evaluate("!tray && prefsWire()==='0|0|60' && restoreWire()==='0|0|60'")
         assert page.locator('[data-act^="sw:"]').count()==0
+        for actionName in ['backup','restore','latest','openLatest']:
+            action('pref:'+actionName).click()
+        assert '模拟' in page.locator('.latestNotice').inner_text()
+        assert not page.evaluate("messages.some(m=>['checkLatest','openLatest','configBackup','configRestore'].includes(m))")
+        all_pages()
         page.evaluate("act('page5')")
         assert action('drill').count()==1 and action('drillReport').count()==1
         assert not page.evaluate("messages.some(m=>m.startsWith('switch|'))")
         page.close()
+    print('PASS config backup and restore buttons, explicit update only, single request, latest/new/error, demo isolation')
+    print('PASS daily nav, 6 network destinations, 3/5 tabs, both redirects, corrupt flag, full readonly/demo on 4 layouts')
     print('PASS tray toggle, save, restore default and demo isolation on 4 layouts')
     for scale in [1,1.25]:
         page=browser.new_page(viewport={'width':380,'height':216},device_scale_factor=scale,offline=True)

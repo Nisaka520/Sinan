@@ -93,20 +93,26 @@ internal sealed partial class ConsoleHost {
 #if SWITCH
     // Independent of the display and switching preferences used by older builds.
     string PathAlertFile {get{return Path.Combine(switchFolder??SwitchFiles.Root,"path-alert.v1");}}
-    bool? QuietPath(){
+    string AdvancedFile {get{return Path.Combine(switchFolder??SwitchFiles.Root,"advanced-nav.v1");}}
+    internal static bool? ReadFlag(string path,bool initial){
         try{
-            var value=SwitchFiles.Read(PathAlertFile,1)[0];
+            var value=SwitchFiles.Read(path,1)[0];
             if(value==0||value==1)return value==1;
-        }catch(FileNotFoundException){return true;}
-        catch(DirectoryNotFoundException){return true;}
-        catch(IOException){}catch(UnauthorizedAccessException){}
+        }catch(FileNotFoundException){return initial;}
+        catch(DirectoryNotFoundException){return initial;}
+        catch(InvalidDataException){}catch(IOException){}catch(UnauthorizedAccessException){}
         return null;
     }
-    void SaveQuietPath(bool quiet){
-        if(!QuietPath().HasValue)throw new InvalidDataException();
-        SwitchFiles.Write(PathAlertFile,new byte[]{(byte)(quiet?1:0)});
-        if(QuietPath()!=quiet)throw new IOException();
+    internal static void WriteFlag(string path,bool initial,bool enabled){
+        using(new ConfigurationLock()){
+            if(!ReadFlag(path,initial).HasValue)throw new InvalidDataException();
+            SwitchFiles.Write(path,new byte[]{(byte)(enabled?1:0)});
+            if(ReadFlag(path,initial)!=enabled)throw new IOException();
+        }
     }
+    bool? QuietPath(){return ReadFlag(PathAlertFile,true);}
+    void SaveQuietPath(bool quiet){WriteFlag(PathAlertFile,true,quiet);}
+    bool? AdvancedNavigation(){return ReadFlag(AdvancedFile,false);}
 #endif
     string PreferenceFile {
         get{

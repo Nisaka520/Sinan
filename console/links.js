@@ -10,6 +10,7 @@ function membership(token){
  return {device,status}
 }
 function assetPolicyRow(d){
+ if(!showPlanning())return ''
  if(hide)return kv('分流方案','已隐藏')
  const i=memberOwner(d.id),p=profiles.list[i],valid=p&&p.members.includes(deviceToken(d))&&!d.archived
  if(d.archived&&!p)return ''

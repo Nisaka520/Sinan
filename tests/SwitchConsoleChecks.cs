@@ -164,6 +164,7 @@ internal sealed partial class ConsoleHost {
         try{
             await Expect("canSwitch && state && switchData.autoKeep && switchData.startup===false");
             if(Visible||wasVisible||!silent)throw new Exception("unexpected visible window");
+            await TestBackupAndUpdate("full");
             await TestTrayPreferences();
             await TestCompact();
             await Dispatch("switch|split|192.0.2.1");
@@ -186,6 +187,27 @@ internal sealed partial class ConsoleHost {
             await Expect("switchData.rows.length===0");
             await web.ExecuteScriptAsync("act('page6');act('sw:keep')");
             await Expect("switchData.autoKeep===false");
+            await Expect("switchData.advanced===false && !showPlanning()");
+            if(AdvancedNavigation()!=false||File.Exists(AdvancedFile))throw new Exception("fresh nav default");
+            await web.ExecuteScriptAsync("act('sw:advanced')");
+            await Expect("switchData.advanced===true && showPlanning()");
+            if(AdvancedNavigation()!=true||File.ReadAllBytes(AdvancedFile).Single()!=1)throw new Exception("nav persistence");
+            await Dispatch("switch|read");
+            await Expect("switchData.advanced===true");
+            await Dispatch("switch|advanced0");
+            await Expect("switchData.advanced===false");
+            if(AdvancedNavigation()!=false||File.ReadAllBytes(AdvancedFile).Single()!=0)throw new Exception("nav off");
+            foreach(var bytes in new[]{new byte[0],new byte[]{0,1},new byte[]{2}}){
+                File.WriteAllBytes(AdvancedFile,bytes);
+                await Dispatch("switch|read");
+                await Expect("switchData.advanced===null && !showPlanning() && document.querySelector('[data-act=\"sw:advanced\"]').disabled");
+                if(AdvancedNavigation()!=null||!File.ReadAllBytes(AdvancedFile).SequenceEqual(bytes))throw new Exception("corrupt nav");
+                try{WriteFlag(AdvancedFile,false,true);throw new Exception("corrupt nav saved");}catch(InvalidDataException){}
+                if(!File.ReadAllBytes(AdvancedFile).SequenceEqual(bytes))throw new Exception("corrupt nav replaced");
+            }
+            File.Delete(AdvancedFile);
+            await Dispatch("switch|read");
+            await Expect("switchData.advanced===false");
             await Expect("switchData.quietPath===true");
             await web.ExecuteScriptAsync("act('sw:quiet')");
             await Expect("switchData.quietPath===false");
@@ -212,13 +234,14 @@ internal sealed partial class ConsoleHost {
             await Expect("switchMessage.includes('已撤销') && !switchBusy");
             if(calls!=3||wasVisible)throw new Exception("tray action count");
             File.WriteAllText(Path.Combine("work","integrated.log"),
-                "PASS tray defaults before ready, full and compact hide, left activation request, right menu, double click, complete exit, opt-out reload, restore and corrupt fallback\r\nPASS compact startup, DPI, tray, maximize, custom size, persistence, strict dispatch, direct bridge\r\nPASS silent WebView, strict dispatch, mock direct/split/restore, timer resume, feedback, history, clear confirmation, preferences, quiet/strict path alerts, corrupt preference isolation, fake startup, tray exit requested");
+                "PASS advanced nav default, on/off reload, invalid value and size, preservation\r\nPASS tray defaults before ready, full and compact hide, left activation request, right menu, double click, complete exit, opt-out reload, restore and corrupt fallback\r\nPASS compact startup, DPI, tray, maximize, custom size, persistence, strict dispatch, direct bridge\r\nPASS silent WebView, strict dispatch, mock direct/split/restore, timer resume, feedback, history, clear confirmation, preferences, quiet/strict path alerts, corrupt preference isolation, fake startup, tray exit requested");
             Environment.ExitCode=0;
             // Return from the WebView2 callback before processing a native tray click.
             BeginInvoke((Action)delegate{
                 tray.ContextMenuStrip.Items.Cast<ToolStripItem>().Single(i=>i.Text=="完全退出").PerformClick();
             });
         }finally{
+            if(File.Exists(AdvancedFile))File.Delete(AdvancedFile);
             if(File.Exists(PathAlertFile))File.Delete(PathAlertFile);
             if(Directory.Exists(switchFolder)){
                 File.Delete(Path.Combine(switchFolder,"prefs.v1"));

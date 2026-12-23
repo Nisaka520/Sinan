@@ -33,6 +33,7 @@ internal sealed partial class ConsoleHost {
         File.WriteAllText(Path.Combine("work","console-read.log"),"PASS real read-only renderer, display masking, live counters and local Insight preview");
 #else
         await Expect("!demo && state && plans[1] && which()===0 && !loading");
+        await TestBackupAndUpdate("readonly");
         TestCatalog();
         TestInsightReport();
         TestPolicyTrial();

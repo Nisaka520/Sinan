@@ -360,8 +360,8 @@ function proxyPage(){
  const v=proxyView
  const caption=v.tab===1?'统计取已展示代理节点最近 5 分钟内的最后一条有效延迟，不随筛选改变。未发起测速。':'组号只在本次快照中有效。既有连接的出口可能与当前选择不同。嵌套组的连接数不能相加。延迟取自历史记录。'
  const hint=data&&v.tab<2?`<div class="hint">${icon('info',15)}<span>${caption}</span></div>`:''
- return `<div class="proxyToolbar">${seg(['策略组','节点延迟','分流记录','草稿核对','变更前核对'],'proxy:tab:',v.tab)}
-  <span class="flex"></span>${button('page10','分流草稿','branch','textBtn')}${button('page4','小主机','linux','textBtn')}</div>
+ return `<div class="proxyToolbar">${seg(showPlanning()?['策略组','节点延迟','分流记录','草稿核对','变更前核对']:['策略组','节点延迟','分流记录'],'proxy:tab:',v.tab)}
+  <span class="flex"></span>${showPlanning()?button('page10','分流草稿','branch','textBtn'):''}${button('page4','小主机','linux','textBtn')}</div>
  ${data&&v.tab<2&&liveFull()?'<section class="panel servicePanel">'+serviceSummary()+'</section>':''}
  ${data&&v.tab!==4?proxySummary(data):''}
  ${v.tab===4?lineSafetyPage():v.tab===3?proxyCompare():v.tab===2?proxyRecords():!data?proxyEmpty():v.tab===0?proxyGroups(data):proxyNodes(data)}
@@ -376,7 +376,7 @@ function proxyAction(key){
   return
  }
  if(what==='group'&&v.current?.proxy?.groups.some(g=>g.id===arg))v.group=arg
- else if(what==='tab'&&/^[01234]$/.test(arg))v.tab=+arg
+ else if(what==='tab'&&/^[01234]$/.test(arg)&&(showPlanning()||+arg<=2))v.tab=+arg
  else if(['pin','unpin','safety'].includes(what))return lineSafetyAction(what,arg)
  else if(what==='filter'&&/^[0-3]$/.test(arg))v.filter=+arg
  else if(what==='sort')v.sort=v.sort!==true

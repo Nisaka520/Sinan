@@ -10,17 +10,17 @@ import sys
 root=Path(__file__).resolve().parent.parent
 os.chdir(root)
 dist=Path('dist')
-out=dist/'release'/'0.39.0'
+out=dist/'release'/'1.0.0'
 out.mkdir(exist_ok=True,parents=True)
-demo='Sinan-0.3.0-Offline-x64.zip'
-live='Sinan-Developer-0.39.0-x64.zip'
-rescue='Sinan-Rescue-0.39.0-x64.zip'
-linux='Sinan-Linux-Guard-0.5.0.zip'
-source='Sinan-0.39.0-Source.zip'
-console='Sinan-Console-0.39.0-x64.zip'
-preview='Sinan-0.39.0.html'
-page='Sinan-0.3.0.html'
-switch='Sinan-Switch-0.39.0-x64.zip'
+demo='Sinan-1.0.0-Offline-x64.zip'
+live='Sinan-Developer-1.0.0-x64.zip'
+rescue='Sinan-Rescue-1.0.0-x64.zip'
+linux='Sinan-Linux-Guard-1.0.0.zip'
+source='Sinan-1.0.0-Source.zip'
+console='Sinan-Console-1.0.0-x64.zip'
+preview='Sinan-1.0.0.html'
+page='Sinan-1.0.0-Offline.html'
+switch='Sinan-Switch-1.0.0-x64.zip'
 with_switcher='--with-switcher' in sys.argv
 if not with_switcher and (out/switch).exists():
     raise RuntimeError('Existing switch bundle in this directory, rebuild with --with-switcher or move that bundle first')
@@ -83,7 +83,7 @@ runtime=[(exe,exe.name)]+[(dist/'Console'/f,f) for f in demos[1:]]
 template=Path('scripts/Setup.ps1').read_text(encoding='utf-8-sig')
 hashes=','.join("'"+sha256(p.read_bytes()).hexdigest()+"'" for p,_ in runtime)
 setup=Path('work/Setup.ps1')
-assert "$release='0.39.0'" in template and template.count('@() # PACKAGE_HASHES')==1
+assert "$release='1.0.0'" in template and template.count('@() # PACKAGE_HASHES')==1
 setup.write_text(template.replace('@() # PACKAGE_HASHES','@('+hashes+')'),encoding='utf-8-sig')
 archive(console,runtime+[(setup,'Setup.ps1')]+
         [(f,f) for f in lab]+
@@ -120,7 +120,7 @@ if with_switcher:
             [('live/切换版.md','先读我-司南网络管理中心.md'),('断网自救.md','断网自救.md')])
 include=['tests/SwitchConsoleChecks.cs','live/DirectSwitch.cs','scripts/boot-evidence.ps1','tests/boot-evidence.ps1','live/BootRecovery.cs','live/SwitchPrefs.cs','live/SwitchHistory.cs','tests/BootChecks.cs','tests/LocalAcceptance.cs','scripts/acceptance.exe.config','scripts/accept-local.ps1','scripts/build-acceptance.ps1','scripts/实机验收说明.md','live/SwitchTools.cs','live/切换版.md','console/SwitchLauncher.cs','tests/switch.ps1','tests/switch_ui.py','README.md','docs/console.png','项目进度.md','验收记录.md','package.json','.gitignore','.gitattributes',
  'assets/mark.svg','assets/preview.ico','desktop/RouteDeck.cs','desktop/Guard.cs','desktop/演练说明.md',
- 'live/Engine.cs','live/Inspect.ps1','live/Main.cs','live/Monitor.cs','live/Vault.cs','live/WindowsLink.cs',
+ 'live/Engine.cs','live/Inspect.ps1','live/Main.cs','live/Monitor.cs','live/Vault.cs','live/WindowsLink.cs','live/NativeProbe.cs',
  'live/Worker.cs','live/Preview.cs','live/Status.sh','live/HostProbe.cs','live/LinuxStatus.cs','live/使用说明.md','scripts/bundle.ps1','scripts/desktop.ps1','scripts/icon.py',
  'scripts/live.ps1','scripts/package.py','scripts/verify.ps1','src/app.js','src/model.js','src/guard.js',
  'src/inventory.js','src/workspace.js','src/files.js','src/profile.js','src/policy.js','src/index.html',
@@ -133,6 +133,7 @@ include+=['console/'+f for f in ['ConsoleHost.cs','app.js','icons.js','styles.cs
          'Transfer.cs','RuleDraft.cs','ops.css','ops.js','rules.js','Harness.md']]
 include+=['tests/ops_ui.py','scripts/check_report.py','tests/profiles_ui.py','console/profiles.js','console/profiles.css']
 include+=['tests/CatalogChecks.cs','tests/assets_ui.py']
+include+=['console/ConfigBackup.cs','console/ReleaseCheck.cs','tests/BackupUpdateChecks.cs']
 include+=['console/Preferences.cs','console/preferences.js','console/preferences.css','tests/settings_ui.py','tests/release.ps1','scripts/Setup.ps1','tests/setup.ps1']
 include+=['console/PathReference.cs','console/ExerciseReport.cs','console/links.js','console/risk.js',
           'console/review.css','tests/safety_ui.py']

@@ -21,3 +21,15 @@ dialog:has(.prefBrand) pre{white-space:pre-wrap;overflow-wrap:anywhere;user-sele
  .prefGrid .panelHead{gap:6px}
 }
 @media(max-width:760px){.prefGrid{grid-template-columns:minmax(0,1fr)}}
+
+.backupActions,.latestNotice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.backupActions button{flex:1;padding:0 8px;white-space:nowrap}
+.latestNotice{justify-content:space-between;font-size:13px;line-height:1.5}
+.latestNotice span{overflow-wrap:anywhere}
+.latestNotice .textBtn{font-size:12px}
+.prefGrid .switchPrefs .kv{min-height:43px}
+@media(max-width:1100px){.backupActions button{font-size:12px;padding:0 5px}.backupActions .icon{display:none}}
+.latestNotice.teal>span{color:#4fd2c2}
+.latestNotice.amber>span{color:var(--sem-warn)}
+.prefGrid .content:has(.backupActions,.latestNotice) .kv{min-height:42px}
+.prefGrid .content:has(.backupActions,.latestNotice) p{margin-top:7px}
